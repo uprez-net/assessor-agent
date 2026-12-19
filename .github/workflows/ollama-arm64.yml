@@ -94,91 +94,81 @@ jobs:
           $machine = [BitConverter]::ToUInt16($header, $pe + 4)
           "PE machine: 0x{0:X4}" -f $machine
           if ($machine -ne 0xAA64) { throw "ollama.exe is not ARM64 (0xAA64)" }
-      - name: start Ollama on 127.0.0.1
+      # One step from start to stop: on Windows the runner ends the processes a step started when
+      # that step finishes, so a server started in one step is gone in the next. The engagement
+      # is a throwaway with synthetic settings only; `aa destroy` also removes its Credential
+      # Manager entries. The log printed at the end holds only the synthetic prompts below.
+      - name: Ollama serves aa, chat and embeddings
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $env:OLLAMA_MODELS = Join-Path $env:RUNNER_TEMP "ollama-models"
           $log = Join-Path $env:RUNNER_TEMP "ollama"
           $server = Start-Process -FilePath $env:OLLAMA_EXE -ArgumentList "serve" -PassThru `
             -NoNewWindow -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
-          "OLLAMA_PID=$($server.Id)" >> $env:GITHUB_ENV
-          "OLLAMA_MODELS=$env:OLLAMA_MODELS" >> $env:GITHUB_ENV
-          foreach ($attempt in 1..60) {
-            try {
-              $version = Invoke-RestMethod "$env:OLLAMA_BASE/api/version"
-              "Ollama $($version.version) is ready"
-              exit 0
-            } catch { Start-Sleep -Seconds 1 }
-          }
-          Get-Content "$log.err" -Tail 100
-          throw "Ollama did not answer on $env:OLLAMA_BASE within 60 s"
-      # Through the REST API, not the `ollama` CLI: on Windows the CLI looks for the desktop app
-      # ("could not locate ollama app") when its own check of the server fails.
-      - name: pull the models
-        run: |
-          if ($null -eq (Get-Process -Id $env:OLLAMA_PID -ErrorAction SilentlyContinue)) {
-            throw "the Ollama server (pid $env:OLLAMA_PID) is no longer running"
-          }
-          "Ollama $((Invoke-RestMethod "$env:OLLAMA_BASE/api/version").version) still answers"
-          foreach ($model in $env:CHAT_MODEL, $env:EMBED_MODEL) {
-            $pulled = Invoke-RestMethod -Method Post -Uri "$env:OLLAMA_BASE/api/pull" `
-              -ContentType "application/json" -Body (@{ model = $model; stream = $false } | ConvertTo-Json)
-            "pull ${model}: $($pulled.status)"
-            if ($pulled.status -ne "success") { throw "pulling $model failed" }
-          }
-          foreach ($model in (Invoke-RestMethod "$env:OLLAMA_BASE/api/tags").models) {
-            "$($model.name)  $($model.digest)  $($model.size) bytes"
-          }
-      - name: the OpenAI-compatible API answers, plain, structured and embeddings
-        run: |
           function Send-Json($path, $body) {
-            Invoke-RestMethod -Method Post -Uri "$env:OLLAMA_BASE/v1/$path" `
+            Invoke-RestMethod -Method Post -Uri "$env:OLLAMA_BASE/$path" `
               -ContentType "application/json" -Body ($body | ConvertTo-Json -Depth 10)
           }
-          $plain = Send-Json "chat/completions" @{
-            model = $env:CHAT_MODEL; max_tokens = 32
-            messages = @(@{ role = "user"; content = "Say OK." })
+          try {
+            $ready = $false
+            foreach ($attempt in 1..60) {
+              try {
+                "Ollama $((Invoke-RestMethod "$env:OLLAMA_BASE/api/version").version) is ready"
+                $ready = $true
+                break
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw "Ollama did not answer on $env:OLLAMA_BASE within 60 s" }
+
+            # Through the REST API, not the `ollama` CLI, which on Windows looks for the desktop app.
+            foreach ($model in $env:CHAT_MODEL, $env:EMBED_MODEL) {
+              $pulled = Send-Json "api/pull" @{ model = $model; stream = $false }
+              "pull ${model}: $($pulled.status)"
+              if ($pulled.status -ne "success") { throw "pulling $model failed" }
+            }
+            foreach ($model in (Invoke-RestMethod "$env:OLLAMA_BASE/api/tags").models) {
+              "model: $($model.name)  $($model.digest)  $($model.size) bytes"
+            }
+
+            $plain = Send-Json "v1/chat/completions" @{
+              model = $env:CHAT_MODEL; max_tokens = 32
+              messages = @(@{ role = "user"; content = "Say OK." })
+            }
+            "chat: $($plain.model): $($plain.choices[0].message.content)"
+            if ([string]::IsNullOrWhiteSpace($plain.choices[0].message.content)) { throw "empty chat reply" }
+            $schema = @{
+              type = "object"; additionalProperties = $false; required = @("outcome")
+              properties = @{ outcome = @{ type = "string"; enum = @("Effective", "Ineffective") } }
+            }
+            $structured = Send-Json "v1/chat/completions" @{
+              model = $env:CHAT_MODEL; max_tokens = 64
+              messages = @(@{ role = "user"; content = "Synthetic control: patches applied in ten days, required within fourteen. Give the outcome as JSON." })
+              response_format = @{ type = "json_schema"; json_schema = @{ name = "finding"; strict = $true; schema = $schema } }
+            }
+            $finding = $structured.choices[0].message.content | ConvertFrom-Json
+            "structured: outcome $($finding.outcome)"
+            if ($finding.outcome -notin @("Effective", "Ineffective")) { throw "reply does not match the schema" }
+            $embedded = Send-Json "v1/embeddings" @{ model = $env:EMBED_MODEL; input = "synthetic evidence text" }
+            $dimensions = $embedded.data[0].embedding.Count
+            "embeddings: $($embedded.model): $dimensions dimensions"
+            if ($dimensions -lt 512) { throw "fewer dimensions than aa stores (512)" }
+
+            $env:AA_DATA_DIR = Join-Path $env:RUNNER_TEMP "aa-data"
+            $env:AA_PASSPHRASE_FILE = Join-Path $env:RUNNER_TEMP "passphrase"
+            "synthetic-ci-passphrase-0123456789" | Set-Content -Path $env:AA_PASSPHRASE_FILE
+            $init = bun apps/cli/src/main.ts init --name ollama-arm64 --class NC --no-recovery `
+              --endpoint "$env:OLLAMA_BASE/v1" --provider ollama --model $env:CHAT_MODEL --json | ConvertFrom-Json
+            $id = $init.engagementId
+            bun apps/cli/src/main.ts model set --engagement $id --role embeddings --provider ollama `
+              --model $env:EMBED_MODEL --json | Out-Null
+            foreach ($role in "chat", "embeddings") {
+              $report = bun apps/cli/src/main.ts model test --engagement $id --role $role --json | ConvertFrom-Json
+              "aa model test --role ${role}: $($report.provider) $($report.model) at $($report.host), server model $($report.serverModel), $($report.latencyMs) ms, dimensions $($report.dimensions)"
+              if ($report.provider -ne "ollama") { throw "unexpected provider $($report.provider)" }
+            }
+            bun apps/cli/src/main.ts destroy --engagement $id --yes --json | Out-Null
+          } finally {
+            Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+            "--- Ollama log (last 60 lines) ---"
+            Get-Content "$log.err" -Tail 60 -ErrorAction SilentlyContinue
           }
-          "chat: $($plain.model): $($plain.choices[0].message.content)"
-          if ([string]::IsNullOrWhiteSpace($plain.choices[0].message.content)) { throw "empty chat reply" }
-          $schema = @{
-            type = "object"; additionalProperties = $false; required = @("outcome")
-            properties = @{ outcome = @{ type = "string"; enum = @("Effective", "Ineffective") } }
-          }
-          $structured = Send-Json "chat/completions" @{
-            model = $env:CHAT_MODEL; max_tokens = 64
-            messages = @(@{ role = "user"; content = "Synthetic control: patches applied in ten days, required within fourteen. Give the outcome as JSON." })
-            response_format = @{ type = "json_schema"; json_schema = @{ name = "finding"; strict = $true; schema = $schema } }
-          }
-          $finding = $structured.choices[0].message.content | ConvertFrom-Json
-          "structured: outcome $($finding.outcome)"
-          if ($finding.outcome -notin @("Effective", "Ineffective")) { throw "reply does not match the schema" }
-          $embedded = Send-Json "embeddings" @{ model = $env:EMBED_MODEL; input = "synthetic evidence text" }
-          $dimensions = $embedded.data[0].embedding.Count
-          "embeddings: $($embedded.model): $dimensions dimensions"
-          if ($dimensions -lt 512) { throw "fewer dimensions than aa stores (512)" }
-      # A throwaway engagement with synthetic settings only; destroyed at the end, which also
-      # removes its Credential Manager entries.
-      - name: aa drives Ollama through its own client
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $env:AA_DATA_DIR = Join-Path $env:RUNNER_TEMP "aa-data"
-          $env:AA_PASSPHRASE_FILE = Join-Path $env:RUNNER_TEMP "passphrase"
-          "synthetic-ci-passphrase-0123456789" | Set-Content -Path $env:AA_PASSPHRASE_FILE
-          $endpoint = "$env:OLLAMA_BASE/v1"
-          $init = bun apps/cli/src/main.ts init --name ollama-arm64 --class NC --no-recovery `
-            --endpoint $endpoint --provider ollama --model $env:CHAT_MODEL --json | ConvertFrom-Json
-          $id = $init.engagementId
-          bun apps/cli/src/main.ts model set --engagement $id --role embeddings --provider ollama `
-            --model $env:EMBED_MODEL --json | Out-Null
-          foreach ($role in "chat", "embeddings") {
-            $report = bun apps/cli/src/main.ts model test --engagement $id --role $role --json | ConvertFrom-Json
-            "aa model test --role ${role}: $($report.provider) $($report.model) at $($report.host), server model $($report.serverModel), $($report.latencyMs) ms, dimensions $($report.dimensions)"
-            if ($report.provider -ne "ollama") { throw "unexpected provider $($report.provider)" }
-          }
-          bun apps/cli/src/main.ts destroy --engagement $id --yes --json | Out-Null
-      # The log holds only the synthetic prompts above.
-      - name: Ollama log
-        if: always() && env.OLLAMA_PID != ''
-        run: |
-          Stop-Process -Id $env:OLLAMA_PID -ErrorAction SilentlyContinue
-          Get-Content (Join-Path $env:RUNNER_TEMP "ollama.err") -Tail 100 -ErrorAction SilentlyContinue
