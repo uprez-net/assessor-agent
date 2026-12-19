@@ -89,8 +89,8 @@ The endpoints for `aa` are `http://127.0.0.1:8080/v1` (chat) and `http://127.0.0
 
 ## Ollama
 
-Ollama suits laptops. It runs as a background service. Ollama on Windows ARM64 has not been
-verified with `aa` yet.
+Ollama suits laptops. It runs as a background service. Its native Windows ARM64 build works
+with `aa`, chat and embeddings (checked in CI on Windows on Arm; decision 0001, #76).
 
 1. On a connected machine, download the installer for the offline machine from the Ollama
    releases page on GitHub (`ollama/ollama`): the macOS app, the Windows installer, or the Linux
