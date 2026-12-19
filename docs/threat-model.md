@@ -324,6 +324,10 @@ escapes the kill, though not the data limit.
   registry (`bun install --frozen-lockfile`) and Hugging Face (model files at a fixed commit, each
   checked by SHA-256 on every run). `llama-server` binds to 127.0.0.1 and `aa`'s evaluation sends
   only the bundled synthetic pack (`docs/gpu-tuning.md`).
+- CI-only network access for the Ollama Windows arm64 check (`.github/workflows/ollama-arm64.yml`,
+  #76; not product code, no secrets). The runner downloads one Ollama release from GitHub,
+  checked by SHA-256, and two small models from Ollama's registry by tag. Ollama binds to
+  127.0.0.1, and every prompt and engagement in the job is synthetic.
 - `aa doctor --engagement <id>` (P6-T4) probes the engagement's chat and embeddings endpoints
   with one `GET models` each, with no key and no evidence, through the same allow-list and
   transport as a model call, so a certificate this machine does not trust fails the check. With
