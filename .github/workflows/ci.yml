@@ -414,6 +414,32 @@ jobs:
           echo "$out"
           grep -q '"libc": "musl"' <<<"$out"
           grep -A1 '"name": "ocr"' <<<"$out" | grep -q '"status": "ok"'
+          # #80: musl's SQLite has every setting the store needs, and with no Secret Service the
+          # keychain check is skipped for the passphrase fallback, not failed.
+          grep -A1 '"name": "sqlite"' <<<"$out" | grep -q '"status": "ok"'
+          grep -A1 '"name": "keychain"' <<<"$out" | grep -q '"status": "skipped"'
+      # #80: the passphrase-only fallback end to end on musl: a synthetic engagement is created
+      # with no keychain, unlocked with the passphrase, read from SQLite, its audit log verified
+      # against the key init printed, and destroyed. Nothing leaves the throwaway container.
+      - name: passphrase-only engagement in alpine:3, networking blocked
+        if: env.BUILT == 'true'
+        run: |
+          docker run --rm --network none -v "$PWD/bin:/opt/aa:ro" aa-musl-base sh -euc '
+            umask 077
+            export AA_DATA_DIR=/root/aa-data AA_PASSPHRASE_FILE=/root/passphrase
+            printf "%s\n" "synthetic-ci-passphrase-0123456789" > "$AA_PASSPHRASE_FILE"
+            field() { sed -n "s/.*\"$1\": \"\([^\"]*\)\".*/\1/p"; }
+            init="$(/opt/aa/aa init --name musl-smoke --class NC --no-recovery --json </dev/null)"
+            echo "$init" | grep -q "\"keychain\": false"
+            id="$(echo "$init" | field engagementId)"
+            key="$(echo "$init" | field auditPublicKey)"
+            /opt/aa/aa unlock --engagement "$id" --json </dev/null | grep -q "\"via\": \"passphrase\""
+            /opt/aa/aa memory list --engagement "$id" --json </dev/null | grep -q "\"items\": \[\]"
+            /opt/aa/aa audit verify --engagement "$id" --public-key "$key" --json </dev/null \
+              | grep -q "\"status\": \"intact\""
+            /opt/aa/aa destroy --engagement "$id" --yes --json </dev/null >/dev/null
+            echo "musl: passphrase-only engagement created, unlocked, read, verified and destroyed"
+          '
       - name: aa controls list --class NC --json in alpine:3, networking blocked
         if: env.BUILT == 'true'
         run: |

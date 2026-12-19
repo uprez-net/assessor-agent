@@ -1,6 +1,6 @@
 # 0001: Platform spike (P0-T5)
 
-- **Status:** results recorded; three decisions open for a human (#75, #76, #77)
+- **Status:** results recorded; every decision closed (#75, #76, #77). The checks that still need a person at a real machine are tracked in #225 (see "Follow-up, 19 December 2026").
 - **Task:** P0-T5, issue #13, PR #74
 - **Evidence:** CI run [49610014006](https://github.com/nabeel-w/assessor-agent/actions/runs/49610014006) (commit f12b1fe), workflow `.github/workflows/spike.yml`, JSON results in the run's `spike-results-*` artefacts and in each `run (...)` job log. Earlier runs on the same PR: [49607967816](https://github.com/nabeel-w/assessor-agent/actions/runs/49607967816) (found the Windows SQLite close issue) and [49609262106](https://github.com/nabeel-w/assessor-agent/actions/runs/49609262106) (repeated the darwin-x64 keychain failure).
 - **Bun:** 1.4.4 (38afee6c8) on every runner.
@@ -80,8 +80,8 @@ Shared CI runners are noisy: darwin-x64 ranged from 252 to 521 ms in the recorde
 | Ink and tesseract.js in compiled binaries | Workaround: ESM bytecode, `react-devtools-core` stub, tesseract worker entrypoint and inlined WASM. Approved on #77 (2026-12-16); all four are in `tools/build` (BUILD-SPEC, Build rules). Since PR #105's review (B1) the stub is Ink's own DevTools module, compiled in as an empty module, so neither React DevTools nor Ink's hook that dials `localhost:8097` is in the binary | human |
 | msgreader default import | Workaround in `packages/parse` code (P2) | P2 task |
 | Headless Linux keychain | Spec fallback (passphrase-only unlock) stands | none |
-| `eng` OCR data has no approved source | Open: #75 | human |
-| bge-small licence, Ollama Windows arm64 | Open: #76 | human |
+| `eng` OCR data has no approved source | `@tesseract.js-data/eng`, pinned and embedded through `packages/assets` (owner decision on #75, 2026-12-16; P2-T5) | human |
+| bge-small licence, Ollama Windows arm64 | MIT, from the model card; Ollama checked on `windows-11-arm` by `.github/workflows/ollama-arm64.yml` (#76; "Follow-up, 19 December 2026") | human |
 | macOS SQLite | System SQLite is enough; no custom SQLite | none |
 | Argon2id | Keep `node:crypto` `argon2Sync`; hash-wasm fallback not needed | none |
 | `Bun.secrets` | Keep; @napi-rs/keyring fallback not needed | none |
@@ -92,6 +92,20 @@ Shared CI runners are noisy: darwin-x64 ranged from 252 to 521 ms in the recorde
 - **Keychain prompts on real machines**: CI keychains are unlocked and have no user. Still to try by hand: macOS with a signed and notarized binary (prompt text, "Always allow", behaviour after an update changes the signature), Windows with a roaming profile, Linux desktops with KDE Wallet instead of GNOME Keyring.
 - **musl builds**: the spike ran only the six first-class targets.
 - **Actual OCR** and the two items in #76.
+
+## Follow-up, 19 December 2026 (#76, #80)
+
+What CI or the published sources now settle, and what still needs a person.
+
+| Item | Result | How |
+|---|---|---|
+| bge-small-en-v1.5 licence | **pass**: MIT | The model card's licence field is `mit`, and its README says "FlagEmbedding is licensed under the MIT License. The released models can be used for commercial purposes free of charge." The upstream repository (`FlagOpen/FlagEmbedding`) is MIT. The model's Hugging Face repository has no LICENSE file of its own, so a firm that documents the model should cite the model card. The model is documented, not bundled, so the licence gate (`check:licence`, packages only) does not list it. |
+| Ollama on Windows arm64 | **pass** | `.github/workflows/ollama-arm64.yml` on `windows-11-arm`, run [50502714419](https://github.com/uprez-net/assessor-agent/actions/runs/50502714419): Ollama v0.40.24's `ollama-windows-arm64.zip` (SHA-256 checked) is a native ARM64 executable (PE machine `0xAA64`) and serves on 127.0.0.1. `/v1/chat/completions` answered plainly and with `json_schema` structured output (`qwen2.5:0.5b`, digest `a8b0c515…`), and `/v1/embeddings` returned 1,024 dimensions (`qwen3-embedding:0.6b`, digest `ac6da0df…`). `aa model test` passed for chat (190 ms) and embeddings (80 ms) through `aa`'s own client. The tier's 20B+ chat model does not fit a CI runner, so a small stand-in was used; the server, API and client path are the same. One finding: on Windows, the `ollama` CLI looks for the desktop app when its check of the server fails, so headless setups should use the REST API or the installer's background app. |
+| musl: SQLite on Alpine | **pass** | CI's `smoke-musl` job (x64 and arm64, `alpine:3`, networking blocked) requires `aa doctor --offline` to report the `sqlite` check as ok, and creates, unlocks, reads and verifies an engagement. |
+| musl: keychain fallback on Alpine | **pass** | The same job requires the `keychain` check to be skipped (no Secret Service), not failed, then runs an engagement end to end with the passphrase only: `aa init` reports `"keychain": false`, `aa unlock` reports `"via": "passphrase"`, `aa audit verify` with the key init printed reports `intact`, and `aa destroy` removes it. |
+| tesseract.js start with networking blocked | **pass** | Covered since P2-T5: CI runs `aa doctor --offline` from the binary under `unshare --net` on Linux and in `alpine:3` with `--network none`, and requires the `ocr` check, which reads a self-test image with the embedded language data, to be ok. |
+| Ink in real Windows terminals and macOS Terminal | still needs a person | #225 (with #162's review-screen check) |
+| Keychain prompts on real machines | still needs a person | #225: signed and notarised macOS build, Windows roaming profile, KDE Wallet |
 
 ## Appendix: every result
 
