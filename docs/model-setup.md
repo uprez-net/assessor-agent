@@ -77,7 +77,8 @@ One binary, no daemon, prebuilt for all six platforms, MIT licensed.
    ```
 
    Qwen3-Embedding uses the last token's state (`--pooling last`). For bge-small-en-v1.5 use
-   `--pooling cls` instead.
+   `--pooling cls` instead. bge-small-en-v1.5 is MIT licensed (the model card of
+   `BAAI/bge-small-en-v1.5` on Hugging Face; #76).
 
 6. Check both answer, still offline: `curl http://127.0.0.1:8080/health` and
    `curl http://127.0.0.1:8081/health` must print `{"status":"ok"}`, and

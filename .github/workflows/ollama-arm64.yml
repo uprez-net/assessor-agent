@@ -1,0 +1,174 @@
+# Ollama on Windows arm64 (issue #76; BUILD-SPEC, Package decisions: "Ollama for laptops (Windows
+# arm64 verify)"). Owner decision on #76 (19 December 2026): settle it with a CI check run once on
+# GitHub's windows-11-arm runner, recorded in docs/decisions/0001-platform-spike.md. Like the
+# llama-server contract tests (#110), CI may download a pinned server and small models for this
+# check only; nothing here is bundled, and `aa` itself never downloads a model server or weights.
+#
+# What it checks:
+# - the pinned Ollama Windows arm64 build is a native ARM64 executable (PE machine 0xAA64), not an
+#   x64 build running under emulation;
+# - it serves the OpenAI-compatible `/v1/chat/completions` (plain and `json_schema` structured
+#   output, which `aa` relies on) and `/v1/embeddings` on 127.0.0.1;
+# - `aa`, from source on the same runner, drives both through its own client: `aa init` with the
+#   Ollama endpoint, `aa model set` for embeddings, and `aa model test` for each role.
+#
+# When it runs: on pull requests that change this file, and by hand. No schedule: it downloads
+# about 1.5 GB, and the result only changes with a new Ollama build.
+#
+# Pinned download (the only place it is recorded): Ollama v0.40.24 (17 December 2026),
+# `ollama-windows-arm64.zip`, MIT licence, from the project's GitHub releases. The SHA-256 is the
+# digest GitHub publishes for the release asset
+# (`gh api repos/ollama/ollama/releases/tags/v0.40.24`, `assets[].digest`), checked before the
+# archive is unpacked. The models come from Ollama's registry by tag; `ollama pull` checks each
+# layer's digest, and the step prints the model ids so the record names exactly what ran:
+# - qwen2.5:0.5b, a small chat model (Apache-2.0), standing in for the tier's 20B+ model, which a
+#   CI runner cannot hold;
+# - qwen3-embedding:0.6b, the embedding model BUILD-SPEC chose (Apache-2.0).
+name: Ollama (Windows arm64)
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - .github/workflows/ollama-arm64.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ollama-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege (principle P3): the job only reads the repo.
+permissions:
+  contents: read
+
+env:
+  OLLAMA_URL: https://github.com/ollama/ollama/releases/download/v0.40.24/ollama-windows-arm64.zip
+  OLLAMA_SHA256: e10e01b07c6d50cd744e3e4c8d0cd9e03ffc0b5e4c3c0ef810d82c6f072b7e6e
+  # Ollama binds to this machine only, its default address.
+  OLLAMA_HOST: 127.0.0.1:11434
+  OLLAMA_BASE: http://127.0.0.1:11434
+  CHAT_MODEL: qwen2.5:0.5b
+  EMBED_MODEL: qwen3-embedding:0.6b
+
+jobs:
+  ollama:
+    name: ollama (windows-11-arm)
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: download the pinned Ollama build and check its SHA-256
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ProgressPreference = "SilentlyContinue"
+          $zip = Join-Path $env:RUNNER_TEMP "ollama.zip"
+          Invoke-WebRequest -Uri $env:OLLAMA_URL -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($hash -ne $env:OLLAMA_SHA256) { throw "SHA-256 mismatch: got $hash" }
+          $dir = Join-Path $env:RUNNER_TEMP "ollama"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          # Windows' own bsdtar unpacks zip archives far faster than Expand-Archive.
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $dir
+          $exe = Get-ChildItem -Path $dir -Recurse -Filter ollama.exe | Select-Object -First 1
+          if ($null -eq $exe) { throw "no ollama.exe in the archive" }
+          "OLLAMA_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: ollama.exe is a native ARM64 executable
+        run: |
+          "runner: $env:PROCESSOR_ARCHITECTURE"
+          if ($env:PROCESSOR_ARCHITECTURE -ne "ARM64") { throw "not an ARM64 runner" }
+          $stream = [IO.File]::OpenRead($env:OLLAMA_EXE)
+          try {
+            $header = [byte[]]::new(4096)
+            [void]$stream.Read($header, 0, $header.Length)
+          } finally { $stream.Dispose() }
+          $pe = [BitConverter]::ToInt32($header, 0x3C)
+          $machine = [BitConverter]::ToUInt16($header, $pe + 4)
+          "PE machine: 0x{0:X4}" -f $machine
+          if ($machine -ne 0xAA64) { throw "ollama.exe is not ARM64 (0xAA64)" }
+      - name: start Ollama on 127.0.0.1
+        run: |
+          $env:OLLAMA_MODELS = Join-Path $env:RUNNER_TEMP "ollama-models"
+          $log = Join-Path $env:RUNNER_TEMP "ollama"
+          $server = Start-Process -FilePath $env:OLLAMA_EXE -ArgumentList "serve" -PassThru `
+            -NoNewWindow -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+          "OLLAMA_PID=$($server.Id)" >> $env:GITHUB_ENV
+          "OLLAMA_MODELS=$env:OLLAMA_MODELS" >> $env:GITHUB_ENV
+          foreach ($attempt in 1..60) {
+            try {
+              $version = Invoke-RestMethod "$env:OLLAMA_BASE/api/version"
+              "Ollama $($version.version) is ready"
+              exit 0
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          Get-Content "$log.err" -Tail 100
+          throw "Ollama did not answer on $env:OLLAMA_BASE within 60 s"
+      - name: pull the models
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:NO_COLOR = "1"
+          & $env:OLLAMA_EXE pull $env:CHAT_MODEL
+          & $env:OLLAMA_EXE pull $env:EMBED_MODEL
+          & $env:OLLAMA_EXE list
+      - name: the OpenAI-compatible API answers, plain, structured and embeddings
+        run: |
+          function Send-Json($path, $body) {
+            Invoke-RestMethod -Method Post -Uri "$env:OLLAMA_BASE/v1/$path" `
+              -ContentType "application/json" -Body ($body | ConvertTo-Json -Depth 10)
+          }
+          $plain = Send-Json "chat/completions" @{
+            model = $env:CHAT_MODEL; max_tokens = 32
+            messages = @(@{ role = "user"; content = "Say OK." })
+          }
+          "chat: $($plain.model): $($plain.choices[0].message.content)"
+          if ([string]::IsNullOrWhiteSpace($plain.choices[0].message.content)) { throw "empty chat reply" }
+          $schema = @{
+            type = "object"; additionalProperties = $false; required = @("outcome")
+            properties = @{ outcome = @{ type = "string"; enum = @("Effective", "Ineffective") } }
+          }
+          $structured = Send-Json "chat/completions" @{
+            model = $env:CHAT_MODEL; max_tokens = 64
+            messages = @(@{ role = "user"; content = "Synthetic control: patches applied in ten days, required within fourteen. Give the outcome as JSON." })
+            response_format = @{ type = "json_schema"; json_schema = @{ name = "finding"; strict = $true; schema = $schema } }
+          }
+          $finding = $structured.choices[0].message.content | ConvertFrom-Json
+          "structured: outcome $($finding.outcome)"
+          if ($finding.outcome -notin @("Effective", "Ineffective")) { throw "reply does not match the schema" }
+          $embedded = Send-Json "embeddings" @{ model = $env:EMBED_MODEL; input = "synthetic evidence text" }
+          $dimensions = $embedded.data[0].embedding.Count
+          "embeddings: $($embedded.model): $dimensions dimensions"
+          if ($dimensions -lt 512) { throw "fewer dimensions than aa stores (512)" }
+      # A throwaway engagement with synthetic settings only; destroyed at the end, which also
+      # removes its Credential Manager entries.
+      - name: aa drives Ollama through its own client
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:AA_DATA_DIR = Join-Path $env:RUNNER_TEMP "aa-data"
+          $env:AA_PASSPHRASE_FILE = Join-Path $env:RUNNER_TEMP "passphrase"
+          "synthetic-ci-passphrase-0123456789" | Set-Content -Path $env:AA_PASSPHRASE_FILE
+          $endpoint = "$env:OLLAMA_BASE/v1"
+          $init = bun apps/cli/src/main.ts init --name ollama-arm64 --class NC --no-recovery `
+            --endpoint $endpoint --provider ollama --model $env:CHAT_MODEL --json | ConvertFrom-Json
+          $id = $init.engagementId
+          bun apps/cli/src/main.ts model set --engagement $id --role embeddings --provider ollama `
+            --model $env:EMBED_MODEL --json | Out-Null
+          foreach ($role in "chat", "embeddings") {
+            $report = bun apps/cli/src/main.ts model test --engagement $id --role $role --json | ConvertFrom-Json
+            "aa model test --role ${role}: $($report.provider) $($report.model) at $($report.host), server model $($report.serverModel), $($report.latencyMs) ms, dimensions $($report.dimensions)"
+            if ($report.provider -ne "ollama") { throw "unexpected provider $($report.provider)" }
+          }
+          bun apps/cli/src/main.ts destroy --engagement $id --yes --json | Out-Null
+      # The log holds only the synthetic prompts above.
+      - name: Ollama log
+        if: always() && env.OLLAMA_PID != ''
+        run: |
+          Stop-Process -Id $env:OLLAMA_PID -ErrorAction SilentlyContinue
+          Get-Content (Join-Path $env:RUNNER_TEMP "ollama.err") -Tail 100 -ErrorAction SilentlyContinue
