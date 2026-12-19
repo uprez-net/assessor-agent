@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Assessor Agent 0.2.1 for windows-x64. Made by tools/release (decision 0009); do not edit. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Assessor Agent" Manufacturer="Uprez" Version="0.2.1" UpgradeCode="D55609E9-344D-461D-872A-6E4E5C9D4E8C" Scope="perUserOrMachine" Language="1033" Compressed="yes">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Assessor Agent is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/uprez-net/assessor-agent" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run setup now (aa setup)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <WixVariable Id="WixUILicenseRtf" Value="notice.rtf" />
+    <ui:WixUI Id="WixUI_Minimal" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="RunSetup" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+    <CustomAction Id="RunSetup" Directory="BINFOLDER" ExeCommand="&quot;[BINFOLDER]aa.exe&quot; setup" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Assessor Agent">
+        <Directory Id="BINFOLDER" Name="bun-windows-x64" />
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main" Title="Assessor Agent">
+      <Files Directory="INSTALLFOLDER" Include="!(bindpath.payload)\**" />
+      <Component Id="PathPerUser" Directory="INSTALLFOLDER" Condition="NOT (ALLUSERS = 1)">
+        <Environment Id="PathPerUser" Name="PATH" Value="[BINFOLDER]" Part="last" Action="set" System="no" Permanent="no" />
+        <RegistryValue Root="HKCU" Key="Software\Uprez\Assessor Agent" Name="PathPerUser" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="PathPerMachine" Directory="INSTALLFOLDER" Condition="ALLUSERS = 1">
+        <Environment Id="PathPerMachine" Name="PATH" Value="[BINFOLDER]" Part="last" Action="set" System="yes" Permanent="no" />
+        <RegistryValue Root="HKLM" Key="Software\Uprez\Assessor Agent" Name="PathPerMachine" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="StartMenuShortcut" Name="Assessor Agent" Description="Open aa, the Assessor Agent app" Target="[BINFOLDER]aa.exe" WorkingDirectory="BINFOLDER" />
+        <RegistryValue Root="HKMU" Key="Software\Uprez\Assessor Agent" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

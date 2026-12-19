@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family: -apple-system, sans-serif">
+<h2>Assessor Agent 0.2.1 is installed</h2>
+<p>Terminal opens with <code>aa setup</code>, which checks the model server, the keychain and the installation. If it does not open, open Terminal and run <code>aa setup</code>.</p>
+<p>To uninstall: <code>sudo /usr/local/assessor-agent/uninstall.sh</code>. Your settings and engagements are kept.</p>
+<p>This installer is not signed yet: your system may warn that the publisher cannot be verified. Check the file against SHA256SUMS from the release before you run it (INSTALLERS.md).</p>
+<p>darwin-arm64</p>
+</body></html>

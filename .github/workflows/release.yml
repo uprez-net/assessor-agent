@@ -4,8 +4,11 @@
 # verify -> two clean builds -> reproducible (identical SHA-256) -> hardened-runtime (no secrets)
 # -> on a v* tag only, in the `release` environment: sign (release-sign.yml: sign-macos,
 # signed-macos, sign-windows) -> draft (no secrets; the offline bundle, P7-T2) -> offline install
-# check on six platforms with networking blocked -> sign-sums (minisign) -> assets (one archive per
-# target attached to the tag's GitHub release, which release-publish.yml made from the changelog).
+# check on six platforms with networking blocked -> installers (Phase 13, decision 0009: .msi, .pkg,
+# .deb, .rpm, .apk, install.sh; unsigned) -> installer check on all eight targets with networking
+# blocked -> the installers join the draft -> sign-sums (minisign) -> assets (one archive per
+# target and every installer attached to the tag's GitHub release, which release-publish.yml made
+# from the changelog).
 # A tag run is a pushed v* tag, or a run on a v* tag that release-publish.yml starts after a
 # release pull request merges into main. Pull requests, the nightly run and manual runs on a
 # branch never sign.
@@ -31,6 +34,7 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/release-sign.yml
       - docs/offline-install.md
+      - docs/install.md
       - docs/model-setup.md
 
 concurrency:
@@ -48,6 +52,15 @@ env:
   # Ed25519 keys (minisign.key); 0.12 knows only Ed25519.
   MINISIGN_VERSION: "2.0.1"
   MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
+  # Installer packaging tools (decision 0009, CI only, never project dependencies), pinned by
+  # version and SHA-256 like minisign. nfpm builds the .deb, .rpm and .apk from one definition
+  # (github.com/goreleaser/nfpm release tarball). WiX 5.0.2 builds the .msi: the last release
+  # before WiX's Open Source Maintenance Fee; the SHA-256 is of each NuGet package.
+  NFPM_VERSION: "2.49.2"
+  NFPM_SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+  WIX_VERSION: "5.0.2"
+  WIX_SHA256: f30ef0c74e2a986126539c5780be93ac24e8136eaf723b1937b26272703ae173
+  WIX_UI_SHA256: 5ef2c707614b9f70b6bbadd2d4abcb4124efee215e9b16bfbc80113079a604c7
   # Signing runs only on a v* tag, pushed or started by hand or by release-publish.yml: never for
   # a pull request, the nightly run or a manual run on a branch. The signing jobs also need the
   # `release` environment, which the owner limits to v* tags with a required reviewer
@@ -455,13 +468,351 @@ jobs:
           sudo pfctl -a com.apple/aa-offline -F all || true
           if [ -n "${PF_TOKEN:-}" ]; then sudo pfctl -X "$PF_TOKEN" || true; fi
 
+  # Phase 13 (decision 0009): the installers, built from the draft's binaries (the signed ones on a
+  # tag run) on the runner each format needs. They are not signed yet: there are no certificates
+  # (docs/install.md says so). The packaging tools are CI only, pinned by version and SHA-256.
+  installers:
+    name: build installers (${{ matrix.family }})
+    needs: [verify, draft]
+    if: ${{ !cancelled() && needs.draft.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: linux
+            runner: ubuntu-24.04
+            targets: --target bun-linux-x64 --target bun-linux-arm64 --target bun-linux-x64-musl --target bun-linux-arm64-musl
+          - family: macos
+            runner: macos-15
+            targets: --target bun-darwin-arm64 --target bun-darwin-x64
+          - family: windows
+            runner: windows-latest
+            targets: --target bun-windows-x64 --target bun-windows-arm64
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGETS: ${{ matrix.targets }}
+      SIGNING: ${{ needs.verify.outputs.signing }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+          # Never restore the toolchain from the Actions cache in a release build.
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.draft.outputs.name }}
+          path: dist/draft
+      - name: nfpm (pinned by SHA-256)
+        if: matrix.family == 'linux'
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/nfpm"
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/nfpm.tar.gz" \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "${NFPM_SHA256}  $tools/nfpm.tar.gz" | sha256sum --check --strict
+          tar -xzf "$tools/nfpm.tar.gz" -C "$tools" nfpm
+          echo "NFPM=$tools/nfpm" >> "$GITHUB_ENV"
+      - name: WiX Toolset and its UI extension (pinned by SHA-256)
+        if: matrix.family == 'windows'
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP "wix"
+          $feed = Join-Path $tools "feed"
+          New-Item -ItemType Directory -Force $feed | Out-Null
+          $packages = @(
+            @{ Id = "wix"; Sha = $env:WIX_SHA256 },
+            @{ Id = "wixtoolset.ui.wixext"; Sha = $env:WIX_UI_SHA256 }
+          )
+          foreach ($package in $packages) {
+            $file = Join-Path $feed "$($package.Id).$($env:WIX_VERSION).nupkg"
+            Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/$($package.Id)/$($env:WIX_VERSION)" -OutFile $file
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+            if ($actual -ne $package.Sha) { throw "SHA-256 mismatch for $($package.Id): $actual" }
+          }
+          # Only the checked files: the tool is installed from this folder and nowhere else.
+          $config = Join-Path $tools "nuget.config"
+          Set-Content -Path $config -Value "<configuration><packageSources><clear /><add key=`"pinned`" value=`"$feed`" /></packageSources></configuration>"
+          dotnet tool install wix --version $env:WIX_VERSION --tool-path (Join-Path $tools "bin") --configfile $config
+          if ($LASTEXITCODE -ne 0) { throw "dotnet tool install failed" }
+          $ui = Join-Path $tools "ui"
+          Copy-Item (Join-Path $feed "wixtoolset.ui.wixext.$($env:WIX_VERSION).nupkg") (Join-Path $tools "ui.zip")
+          Expand-Archive -Path (Join-Path $tools "ui.zip") -DestinationPath $ui
+          "WIX=$(Join-Path $tools 'bin\wix.exe')" >> $env:GITHUB_ENV
+          "WIX_UI_EXT=$(Join-Path $ui 'wixext5\WixToolset.UI.wixext.dll')" >> $env:GITHUB_ENV
+      - name: SOURCE_DATE_EPOCH is the commit time
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: build the installers
+        # TARGETS is a list of --target flags; word splitting is meant.
+        run: bun run release installer --from dist/draft --out dist/installers $TARGETS
+      - name: notice that the installers are unsigned
+        if: env.SIGNING == 'true' && matrix.family != 'linux'
+        run: echo "::notice title=Installers unsigned::The ${{ matrix.family }} installers are not code-signed (decision 0009); docs/install.md tells users to check SHA256SUMS."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.family }}
+          path: dist/installers/
+          if-no-files-found: error
+          retention-days: 14
+
+  # Phase 13 exit criterion: each installer installs silently with networking blocked (as in
+  # bundle-check), aa passes --version, doctor --offline and setup --non-interactive, the
+  # installer runs again over itself (the upgrade path), and the uninstall leaves nothing of the
+  # program behind while the user's settings (a file in the data root) remain.
+  installer-check:
+    name: installer check (${{ matrix.target }})
+    needs: [draft, installers]
+    if: ${{ !cancelled() && needs.installers.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: bun-linux-x64, family: linux }
+          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, family: linux }
+          - { runner: ubuntu-24.04, target: bun-linux-x64-musl, family: linux, musl: true }
+          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64-musl, family: linux, musl: true }
+          - { runner: macos-15-intel, target: bun-darwin-x64, family: macos }
+          - { runner: macos-15, target: bun-darwin-arm64, family: macos }
+          - { runner: windows-latest, target: bun-windows-x64, family: windows }
+          - { runner: windows-11-arm, target: bun-windows-arm64, family: windows }
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      CHECKS_SH: tools/release/ci/aa-checks.sh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/release/ci
+            tools/release/macos
+      - uses: actions/download-artifact@v8
+        with:
+          name: installers-${{ matrix.family }}
+          path: installers
+      - name: platform name
+        run: echo "PLATFORM=${TARGET#bun-}" >> "$GITHUB_ENV"
+
+      # Linux, glibc: .deb on the host, .rpm in fedora with --network none, install.sh on the host.
+      - name: .deb (install, check, again, remove)
+        if: runner.os == 'Linux' && !matrix.musl
+        run: |
+          set -euo pipefail
+          sudo install -d -m 700 /tmp/aa-data && sudo sh -c 'umask 077 && echo keep > /tmp/aa-data/keep'
+          deb="$(ls installers/assessor-agent-*-"$PLATFORM".deb)"
+          sudo dpkg -i "$deb"
+          test -L /usr/bin/aa
+          "$CHECKS_SH" "bundle sandbox ocr" sudo env AA_DATA_DIR=/tmp/aa-data unshare --net /usr/bin/aa
+          sudo dpkg -i "$deb"
+          /usr/bin/aa --version
+          sudo dpkg -r assessor-agent
+          test ! -e /usr/bin/aa && test ! -e /opt/assessor-agent
+          sudo test -f /tmp/aa-data/keep
+      - name: .rpm in fedora (install, check, again, remove)
+        if: runner.os == 'Linux' && !matrix.musl
+        run: |
+          set -euo pipefail
+          rpm="$(basename "$(ls installers/assessor-agent-*-"$PLATFORM".rpm)")"
+          docker run -d --name aa-rpm --network none -v "$PWD/installers:/pkg:ro" fedora:42 sleep infinity
+          inside() { docker exec aa-rpm "$@"; }
+          inside sh -c 'umask 077 && mkdir /root/aa-data && echo keep > /root/aa-data/keep'
+          inside rpm -i "/pkg/$rpm"
+          inside test -L /usr/bin/aa
+          "$CHECKS_SH" "bundle ocr" docker exec -e AA_DATA_DIR=/root/aa-data aa-rpm /usr/bin/aa
+          inside rpm -U --replacepkgs "/pkg/$rpm"
+          inside rpm -e assessor-agent
+          inside sh -c 'test ! -e /usr/bin/aa && test ! -e /opt/assessor-agent && test -f /root/aa-data/keep'
+          docker rm -f aa-rpm > /dev/null
+      - name: install.sh (install, check, again, uninstall)
+        if: runner.os == 'Linux' && !matrix.musl
+        run: |
+          set -euo pipefail
+          script="$(ls installers/assessor-agent-*-"$PLATFORM"-install.sh)"
+          sh "$script" --non-interactive
+          test -L "$HOME/.local/bin/aa"
+          "$CHECKS_SH" "bundle sandbox ocr" sudo env AA_DATA_DIR=/tmp/aa-data unshare --net "$HOME/.local/bin/aa"
+          sh "$script" --non-interactive
+          sh "$script" --uninstall
+          test ! -e "$HOME/.local/bin/aa" && test ! -e "$HOME/.local/lib/assessor-agent"
+          sudo test -f /tmp/aa-data/keep
+
+      # Linux, musl: .apk and install.sh in alpine:3 with --network none (INSTALL.md, Alpine).
+      - name: .apk and install.sh in alpine:3 (install, check, again, remove)
+        if: matrix.musl
+        run: |
+          set -euo pipefail
+          docker run --name aa-musl-base alpine:3 apk add --no-cache libstdc++ libgcc > /dev/null
+          docker commit aa-musl-base aa-musl-base > /dev/null
+          docker rm aa-musl-base > /dev/null
+          apk="$(basename "$(ls installers/assessor-agent-*-"$PLATFORM".apk)")"
+          script="$(basename "$(ls installers/assessor-agent-*-"$PLATFORM"-install.sh)")"
+          docker run -d --name aa-apk --network none -v "$PWD/installers:/pkg:ro" aa-musl-base sleep infinity
+          inside() { docker exec aa-apk "$@"; }
+          inside sh -c 'umask 077 && mkdir /root/aa-data && echo keep > /root/aa-data/keep'
+          inside apk add --allow-untrusted --no-network "/pkg/$apk"
+          inside test -L /usr/bin/aa
+          "$CHECKS_SH" "bundle ocr" docker exec -e AA_DATA_DIR=/root/aa-data aa-apk /usr/bin/aa
+          inside apk add --allow-untrusted --no-network "/pkg/$apk"
+          inside apk del assessor-agent
+          inside sh -c 'test ! -e /usr/bin/aa && test ! -e /opt/assessor-agent'
+          inside sh "/pkg/$script" --non-interactive
+          "$CHECKS_SH" "bundle ocr" docker exec -e AA_DATA_DIR=/root/aa-data aa-apk /root/.local/bin/aa
+          inside sh "/pkg/$script" --non-interactive
+          inside sh "/pkg/$script" --uninstall
+          inside sh -c 'test ! -e /root/.local/bin/aa && test ! -e /root/.local/lib/assessor-agent && test -f /root/aa-data/keep'
+          docker rm -f aa-apk > /dev/null
+
+      # macOS: the .pkg with `installer`, aa run as `nobody` with pf dropping its packets.
+      - name: .pkg (install)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          sudo installer -pkg "$(ls installers/assessor-agent-*-"$PLATFORM".pkg)" -target /
+          test -L /usr/local/bin/aa
+          sudo -u nobody sh -c 'umask 077 && mkdir /tmp/aa-data && echo keep > /tmp/aa-data/keep'
+      - name: block outbound networking for nobody (macOS pf)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          probe() { sudo -u nobody curl -sS --max-time 10 -o /dev/null https://github.com; }
+          probe
+          echo 'block drop out quick proto { tcp, udp } from any to any user nobody' > "$RUNNER_TEMP/aa-offline.pf"
+          token="$(sudo pfctl -E 2>&1 | sed -n 's/^Token : //p')"
+          echo "PF_TOKEN=$token" >> "$GITHUB_ENV"
+          sudo pfctl -a com.apple/aa-offline -f "$RUNNER_TEMP/aa-offline.pf"
+          if probe; then
+            echo "::error title=Installer check::the pf rule did not block networking for nobody"
+            exit 1
+          fi
+      - name: .pkg (check, JIT probe, again, uninstall)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          checks="$PWD/$CHECKS_SH"
+          probe="$(cat tools/release/macos/jit-probe.cjs)"
+          cd /tmp
+          "$checks" "bundle sandbox ocr" sudo -u nobody env HOME=/tmp/aa-home TMPDIR=/tmp/ AA_DATA_DIR=/tmp/aa-data /usr/local/bin/aa
+          BUN_BE_BUN=1 /usr/local/bin/aa -e "$probe"
+          cd "$GITHUB_WORKSPACE"
+          sudo installer -pkg "$(ls installers/assessor-agent-*-"$PLATFORM".pkg)" -target /
+          sudo /usr/local/assessor-agent/uninstall.sh
+          fail() { echo "::error title=Installer check::$1"; exit 1; }
+          if [ -e /usr/local/bin/aa ] || [ -L /usr/local/bin/aa ]; then fail "the aa link is still there"; fi
+          if [ -e /usr/local/assessor-agent ]; then fail "the program folder is still there"; fi
+          if pkgutil --pkg-info net.uprez.assessor-agent > /dev/null 2>&1; then
+            fail "the package receipt is still there"
+          fi
+          # The data root is nobody's and owner-only, so only root can look inside it.
+          sudo test -f /tmp/aa-data/keep || fail "the data root lost its marker"
+      - name: remove the pf rule (macOS)
+        if: always() && runner.os == 'macOS'
+        run: |
+          sudo pfctl -a com.apple/aa-offline -F all || true
+          if [ -n "${PF_TOKEN:-}" ]; then sudo pfctl -X "$PF_TOKEN" || true; fi
+
+      # Windows: the .msi per user with msiexec /qn, aa blocked by a firewall rule.
+      - name: .msi (install per user)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem "installers\assessor-agent-*-$env:PLATFORM.msi").FullName
+          "MSI=$msi" >> $env:GITHUB_ENV
+          $data = Join-Path $env:RUNNER_TEMP "aa-data"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content -Path (Join-Path $data "keep") -Value "keep"
+          "AA_DATA_DIR=$data" >> $env:GITHUB_ENV
+          $log = Join-Path $env:RUNNER_TEMP "install.log"
+          $run = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Get-Content $log -Tail 80; throw "msiexec /i exited with $($run.ExitCode)" }
+          $bin = Join-Path $env:LOCALAPPDATA "Programs\Assessor Agent\$env:TARGET"
+          $aa = Join-Path $bin "aa.exe"
+          if (-not (Test-Path $aa)) { Get-Content $log -Tail 80; throw "no $aa" }
+          # WiX writes the folder with a trailing backslash.
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $entries = $userPath -split ";" | ForEach-Object { $_.TrimEnd("\") }
+          if (-not ($entries -contains $bin)) { throw "the user's PATH lacks $bin (it is: $userPath)" }
+          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Assessor Agent.lnk"
+          if (-not (Test-Path $shortcut)) { throw "no Start menu shortcut" }
+          New-NetFirewallRule -DisplayName "aa installer check" -Direction Outbound -Action Block -Program $aa | Out-Null
+          "AA=$aa" >> $env:GITHUB_ENV
+          "AA_BIN=$bin" >> $env:GITHUB_ENV
+      - name: .msi (check)
+        if: runner.os == 'Windows'
+        run: '"$CHECKS_SH" "bundle sandbox ocr" "$AA"'
+      - name: .msi (again over itself, then uninstall)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($step in @("/fa", "/x")) {
+            $run = Start-Process msiexec.exe -ArgumentList "$step `"$env:MSI`" /qn" -Wait -PassThru
+            if ($run.ExitCode -ne 0) { throw "msiexec $step exited with $($run.ExitCode)" }
+          }
+          if (Test-Path $env:AA) { throw "aa.exe is still there" }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\Assessor Agent")) { throw "the install folder is still there" }
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $entries = $userPath -split ";" | ForEach-Object { $_.TrimEnd("\") }
+          if ($entries -contains $env:AA_BIN) { throw "the PATH entry is still there" }
+          if (Test-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Assessor Agent.lnk")) { throw "the shortcut is still there" }
+          if (-not (Test-Path (Join-Path $env:AA_DATA_DIR "keep"))) { throw "the settings were removed" }
+
+  # The installers join the draft once every one of them installed and uninstalled cleanly, and
+  # SHA256SUMS is written again over everything (sign-sums signs this one). The SHA256SUMS each
+  # installer carries is the draft's earlier one, which lists every file it installs.
+  draft-installers:
+    name: add the installers to the draft
+    needs: [draft, bundle-check, installer-check]
+    if: >-
+      !cancelled() && needs.bundle-check.result == 'success'
+      && needs.installer-check.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+          # Never restore the toolchain from the Actions cache in a release build.
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.draft.outputs.name }}
+          path: dist/draft
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          path: dist/draft
+          merge-multiple: true
+      - run: bun run release checksums --out dist/draft
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.draft.outputs.name }}
+          path: dist/draft/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
   # The minisign signature over the final SHA256SUMS. No checkout and no Bun: the only programs
   # that run here are minisign and the shell, and only the signing step sees the key. It waits
   # for the offline install check, so only a bundle that installed on all six platforms is signed.
   sign-sums:
     name: sign SHA256SUMS (minisign)
-    needs: [verify, draft, bundle-check]
-    if: needs.verify.outputs.signing == 'true'
+    needs: [verify, draft, draft-installers]
+    if: needs.verify.outputs.signing == 'true' && needs.draft-installers.result == 'success'
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -560,10 +911,10 @@ jobs:
   # so this job makes a draft for the owner to review and publish.
   assets:
     name: attach the bundle to the release
-    needs: [verify, draft, bundle-check, sign-sums]
+    needs: [verify, draft, draft-installers, sign-sums]
     if: >-
       !cancelled() && needs.verify.outputs.signing == 'true'
-      && needs.bundle-check.result == 'success' && needs.sign-sums.result == 'success'
+      && needs.draft-installers.result == 'success' && needs.sign-sums.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -586,14 +937,15 @@ jobs:
           shared=()
           for path in dist/draft/*; do
             name="$(basename "$path")"
-            case "$name" in bun-*) ;; *) shared+=("$name") ;; esac
+            # The installers are release files of their own, never inside an archive.
+            case "$name" in bun-* | assessor-agent-*) ;; *) shared+=("$name") ;; esac
           done
           for dir in dist/draft/bun-*/; do
             target="$(basename "$dir")"
             tar -C dist/draft -czf "dist/assets/assessor-agent-$VERSION-$target.tar.gz" \
               "$target" "${shared[@]}"
           done
-          cp dist/draft/SHA256SUMS dist/assets/
+          cp dist/draft/SHA256SUMS dist/draft/assessor-agent-* dist/assets/
           if [ -f dist/draft/SHA256SUMS.minisig ]; then cp dist/draft/SHA256SUMS.minisig dist/assets/; fi
           ls -l dist/assets
       - name: upload to the release

@@ -52,6 +52,7 @@ describe("bundle layout", () => {
   test("ships the install, model setup, providers and support guides from docs/", async () => {
     expect(BUNDLE_DOCS.map((doc) => doc.target)).toEqual([
       "INSTALL.md",
+      "INSTALLERS.md",
       "MODEL-SETUP.md",
       "PROVIDERS.md",
       "SUPPORT.md",

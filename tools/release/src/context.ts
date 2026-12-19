@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { staysInRealDist } from "@aa/tools-build/paths";
 import { REPO_ROOT } from "@aa/tools-build/run";
 import { diskRepo, type Repo } from "@aa/tools-checks/repo";
 import { parseEpoch } from "#src/epoch.ts";
@@ -13,6 +14,21 @@ export const fromRoot = (path: string): string => join(REPO_ROOT, path);
 
 /** A failure the user can fix; the CLI prints it and exits 1. */
 export class ReleaseError extends Error {}
+
+/** One line of the release tool's progress on stdout. */
+export const say = (line: string): void => void process.stdout.write(`${line}\n`);
+
+/**
+ * The absolute path of a release folder, or of a file or folder in it, once checked to stay in the
+ * repo's real dist/ with symbolic links followed: nothing is deleted or written through a link
+ * that leads elsewhere, before the build would refuse it.
+ */
+export function inRealDist(path: string): string {
+  if (!staysInRealDist(REPO_ROOT, path)) {
+    throw new ReleaseError(`${path} leads out of dist/ through a symbolic link`);
+  }
+  return fromRoot(path);
+}
 
 /**
  * SOURCE_DATE_EPOCH: the environment's value if set, else the commit time of HEAD, so every

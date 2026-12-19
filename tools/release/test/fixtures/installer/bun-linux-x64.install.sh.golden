@@ -1,0 +1,74 @@
+#!/bin/sh
+# Assessor Agent 0.2.1 for linux-x64: a self-extracting installer.
+# It makes no network call. The payload after the last line is checked before it is used.
+# This installer is not signed yet: your system may warn that the publisher cannot be verified. Check the file against SHA256SUMS from the release before you run it (INSTALLERS.md).
+set -eu
+VERSION='0.2.1'
+PAYLOAD_SHA256='0000000000000000000000000000000000000000000000000000000000000000'
+PAYLOAD_LINE=75
+usage() {
+  echo "usage: sh $0 [--system] [--non-interactive] [--uninstall]"
+  echo "  installs Assessor Agent $VERSION to ~/.local (no root), or /usr/local with --system"
+}
+system=0 interactive=1 action=install
+for arg in "$@"; do
+  case "$arg" in
+    --system) system=1 ;;
+    --non-interactive) interactive=0 ;;
+    --uninstall) action=uninstall ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; echo "unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+if [ "$system" = 1 ]; then
+  root=/usr/local/lib/assessor-agent link=/usr/local/bin/aa
+else
+  root="$HOME"/.local/lib/assessor-agent link="$HOME"/.local/bin/aa
+fi
+bindir=$(dirname "$link")
+remove_link() {
+  if [ -L "$link" ]; then
+    case "$(readlink "$link")" in "$root"/*) rm -f "$link" ;; esac
+  fi
+}
+if [ "$action" = uninstall ]; then
+  remove_link
+  rm -rf "$root"
+  echo "Removed Assessor Agent from $root. Your settings and engagements are kept."
+  exit 0
+fi
+if command -v sha256sum > /dev/null 2>&1; then
+  digest() { sha256sum "$1" | cut -d ' ' -f 1; }
+elif command -v shasum > /dev/null 2>&1; then
+  digest() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
+else
+  echo "refused: no sha256sum or shasum to check the payload with" >&2
+  exit 1
+fi
+work=$(mktemp -d "${TMPDIR:-/tmp}/aa-install.XXXXXX")
+trap 'rm -rf "$work"' EXIT INT TERM
+tail -n "+$PAYLOAD_LINE" "$0" > "$work/payload.tar.gz"
+if [ "$(digest "$work/payload.tar.gz")" != "$PAYLOAD_SHA256" ]; then
+  echo "refused: the payload does not match its SHA-256; download the installer again" >&2
+  exit 1
+fi
+mkdir -p "$(dirname "$root")" "$bindir"
+new="$root.new.$$"
+rm -rf "$new"
+mkdir -p "$new"
+tar -xzf "$work/payload.tar.gz" -C "$new"
+rm -rf "$root"
+mv "$new" "$root"
+ln -sf "$root/bun-linux-x64/aa" "$link"
+echo "Installed Assessor Agent $VERSION in $root; aa is $link"
+case ":${PATH:-}:" in
+  *":$bindir:"*) ;;
+  *) echo "warning: $bindir is not on PATH; add it, for example: export PATH=\"$bindir:\$PATH\"" >&2 ;;
+esac
+if [ "$interactive" = 1 ] && [ -t 0 ] && [ -t 1 ]; then
+  trap - EXIT INT TERM
+  rm -rf "$work"
+  exec "$link" setup
+fi
+echo "Run aa setup to finish."
+exit 0

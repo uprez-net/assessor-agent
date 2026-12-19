@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+if [ "$(id -u)" != 0 ]; then
+  echo "Run it with sudo: sudo /usr/local/assessor-agent/uninstall.sh" >&2
+  exit 1
+fi
+root=/usr/local/assessor-agent
+link=/usr/local/bin/aa
+if [ -L "$link" ]; then
+  case "$(readlink "$link")" in "$root"/*) rm -f "$link" ;; esac
+fi
+rm -rf "$root"
+pkgutil --forget net.uprez.assessor-agent > /dev/null 2>&1 || true
+echo "Removed Assessor Agent. Your settings and engagements are kept."

@@ -1,0 +1,110 @@
+{
+  "name": "assessor-agent",
+  "arch": "amd64",
+  "platform": "linux",
+  "version": "0.2.1",
+  "release": "1",
+  "section": "utils",
+  "priority": "optional",
+  "maintainer": "Uprez",
+  "vendor": "Uprez",
+  "homepage": "https://github.com/uprez-net/assessor-agent",
+  "description": "Assessor Agent: Local-first assistant for IRAP assessors. This installer is not signed yet: your system may warn that the publisher cannot be verified. Check the file against SHA256SUMS from the release before you run it (INSTALLERS.md).",
+  "mtime": "2025-12-19T00:00:00Z",
+  "contents": [
+    {
+      "dst": "/opt/assessor-agent",
+      "type": "dir",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "dst": "/opt/assessor-agent/bun-linux-x64",
+      "type": "dir",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "dst": "/opt/assessor-agent/third-party",
+      "type": "dir",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "dst": "/opt/assessor-agent/third-party/alpha",
+      "type": "dir",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/INSTALL.md",
+      "dst": "/opt/assessor-agent/INSTALL.md",
+      "type": "file",
+      "file_info": {
+        "mode": 420,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/LICENCES.md",
+      "dst": "/opt/assessor-agent/LICENCES.md",
+      "type": "file",
+      "file_info": {
+        "mode": 420,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/SHA256SUMS",
+      "dst": "/opt/assessor-agent/SHA256SUMS",
+      "type": "file",
+      "file_info": {
+        "mode": 420,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/third-party/alpha/LICENSE",
+      "dst": "/opt/assessor-agent/third-party/alpha/LICENSE",
+      "type": "file",
+      "file_info": {
+        "mode": 420,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/bun-linux-x64/aa",
+      "dst": "/opt/assessor-agent/bun-linux-x64/aa",
+      "type": "file",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/opt/assessor-agent/bun-linux-x64/aa",
+      "dst": "/usr/bin/aa",
+      "type": "symlink"
+    }
+  ],
+  "scripts": {
+    "postinstall": "/work/postinstall.sh"
+  }
+}

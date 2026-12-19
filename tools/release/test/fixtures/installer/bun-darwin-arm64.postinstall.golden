@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+root=/usr/local/assessor-agent
+link=/usr/local/bin/aa
+mkdir -p "$(dirname "$link")"
+ln -sf "$root/bun-darwin-arm64/aa" "$link"
+if [ -z "${COMMAND_LINE_INSTALL:-}" ]; then
+  user=$(stat -f %Su /dev/console || true)
+  if [ -n "$user" ] && [ "$user" != root ]; then
+    launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a Terminal "$root/setup.command" || true
+  fi
+fi
+exit 0

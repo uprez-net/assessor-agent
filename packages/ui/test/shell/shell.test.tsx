@@ -94,6 +94,30 @@ describe("the interactive app's screen", () => {
     expect(frame).toContain("locks in 15m");
   });
 
+  test("aa setup's step shows in the header and its choices answer with Enter (P13-T2)", async () => {
+    const { terminal, store } = await shown();
+    store.set({
+      header: { title: "Setup", segments: [{ label: "step", value: "2 of 6 · Model server" }] },
+    });
+    const answer = store.ask({
+      kind: "select",
+      title: "Model server checked",
+      choices: [
+        { value: "continue", label: "Continue" },
+        { value: "again", label: "Check again" },
+        { value: "back", label: "Back" },
+      ],
+      initial: "continue",
+    });
+    await terminal.type(KEYS.down);
+    const frame = terminal.lastFrame();
+    expect(frame).toContain("Setup");
+    expect(frame).toContain("step 2 of 6 · Model server");
+    expect(frame).toContain("Check again");
+    await terminal.type(KEYS.enter);
+    expect(await answer).toEqual({ ok: true, value: "again" });
+  });
+
   test("Enter sends a typed question and keeps it out of the box", async () => {
     const { terminal, calls } = await shown();
     await typeEach(terminal, "Is MFA on?");

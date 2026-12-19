@@ -5,6 +5,11 @@ This guide ships at the top of the offline bundle as `INSTALL.md` (in the reposi
 network, and proving the install with `aa doctor --offline`. Setting up the model server is in
 `MODEL-SETUP.md`, next to this file.
 
+On a machine that can run an installer, `INSTALLERS.md` (next to this file) is shorter: each
+release has an installer per platform that does the steps below and opens `aa setup`. The
+installers are unsigned for now. This guide stays the way to install on an air-gapped machine or
+from an archive.
+
 Nothing in the bundle reaches the network. `aa` never downloads anything; the OCR engine and its
 English language data are compiled into each binary.
 

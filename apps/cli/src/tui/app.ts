@@ -3,12 +3,13 @@ import type { FieldValues, ShellController, ShellStore, ShellView } from "@aa/ui
 import { type IdleTimer, startIdleTimer } from "#src/engagement/idle.ts";
 import { closeEngagement, type OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
-import type { AppControls, TuiAction } from "#src/tui/action.ts";
+import type { ActionContext, AppControls, TuiAction, Work } from "#src/tui/action.ts";
 import { chat } from "#src/tui/chat.ts";
 import { appDeps, stagedDeps } from "#src/tui/deps.ts";
 import { headerOf } from "#src/tui/header.ts";
 import { createInto, destroyFlow, unlockInto } from "#src/tui/lifecycle.ts";
 import { afterFailedUnlock, type Next, pickEngagement, unlockMenu } from "#src/tui/picker.ts";
+import { type GuidedSetup, guidedSetup } from "#src/tui/setup-flow.ts";
 import { type WorkRunner, workRunner } from "#src/tui/work.ts";
 
 export interface TuiOptions {
@@ -18,6 +19,8 @@ export interface TuiOptions {
   /** The idle lock's delay (`AA_IDLE_LOCK_MINUTES`, else 15). */
   readonly idleMinutes: number;
   readonly actions: readonly TuiAction[];
+  /** `aa setup`: the guided setup runs first, then the picker or the new-engagement wizard. */
+  readonly setup?: Omit<GuidedSetup, "offerCreate"> | undefined;
 }
 
 export interface TuiApp {
@@ -226,6 +229,27 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     return false;
   };
 
+  /** What an action or the guided setup is given for one piece of work. */
+  const contextFor = (work: Work): ActionContext => ({
+    store,
+    deps: stagedDeps(deps, work),
+    dataRoot: options.dataRoot,
+    opened,
+    work,
+    app,
+    remembered,
+  });
+
+  /** `aa setup`: the guided steps first; then the picker, or the wizard if it asked for one. */
+  async function setupThenHome(setup: Omit<GuidedSetup, "offerCreate">): Promise<void> {
+    let next: Next = { kind: "pick" };
+    await runWork("Setup", true, async (work) => {
+      const outcome = await guidedSetup(contextFor(work), { ...setup, offerCreate: true });
+      if (outcome === "create") next = { kind: "new" };
+    });
+    if (!store.get().closed) await home(next);
+  }
+
   const controller: ShellController = {
     submit(text) {
       const current = opened;
@@ -239,20 +263,8 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
       const action = options.actions.find((candidate) => candidate.id === actionId);
       if (action === undefined) return notice(`There is no action ${actionId}.`, "error");
       if (!canStart(action.engagement !== false)) return;
-      const current = opened;
       void runWork(action.title, action.cancellable === true, (work) =>
-        action.run(
-          {
-            store,
-            deps: stagedDeps(deps, work),
-            dataRoot: options.dataRoot,
-            opened: current,
-            work,
-            app,
-            remembered,
-          },
-          values,
-        ),
+        action.run(contextFor(work), values),
       );
     },
     answer: (dialogId, answer) => store.answer(dialogId, answer),
@@ -274,6 +286,7 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     controller,
     start() {
       showNoEngagement();
+      if (options.setup !== undefined) return void setupThenHome(options.setup);
       const first: Next =
         options.engagement === undefined
           ? { kind: "pick" }

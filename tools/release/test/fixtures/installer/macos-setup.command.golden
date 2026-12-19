@@ -1,0 +1,3 @@
+#!/bin/sh
+"/usr/local/bin/aa" setup
+exec "${SHELL:-/bin/zsh}" -l

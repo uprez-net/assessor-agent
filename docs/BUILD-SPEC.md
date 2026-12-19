@@ -513,6 +513,7 @@ Outcome vocabulary (from the IRAP assessment framework): Effective, Ineffective,
 
 | Command | Purpose | Model needed |
 |---|---|---|
+| `aa setup [--non-interactive]` | Guided first-run setup: model server, models, keychain, `aa doctor --offline`; stores nothing (Amendment A3) | no |
 | `aa init` | Create an engagement (wizard) | no |
 | `aa model set \| list \| test` | Choose, list or test the chat and embeddings provider; hosted providers need `--allow-hosted` (Amendment A1) | only `test` |
 | `aa unlock` / `aa lock` | Open or close the engagement keys | no |
@@ -642,3 +643,13 @@ Decided by the product owner on 16 December 2026 in issue #101 (option 2), follo
 - What needs the data key moves to the unlock that opens the log for appending: it decrypts every entry and checks that the first is the engagement's creation and that any recovery records add up. `aa audit verify` no longer reports `genesis_missing`; an entry edited on disk shows as `chain_broken` or `head_mismatch` instead.
 - `audit/seal.json` stays plaintext: format version, engagement id, entry count, head hash, signing time, public key and signature. The count and the signing time say how many entries there are and when the last was written; the owner accepted that.
 - The Data security plaintext list and Appendix A are amended to match.
+
+## Amendment A3 (19 December 2026): installers
+
+Asked for by the product owner on 19 December 2026 (epic #213); the details are in decision 0009. Where this amendment and an earlier section disagree, this amendment wins.
+
+- A release ships a native installer for every target next to the archives: `.msi` (Windows), `.pkg` (macOS), `.deb`, `.rpm` and `install.sh` (Linux glibc), `.apk` and `install.sh` (Linux musl). Each installs the target's archive tree, puts `aa` on `PATH` and ends in `aa setup`. Every installer is listed in `SHA256SUMS` and so covered by `SHA256SUMS.minisig`.
+- The installers are unsigned until the code-signing certificates exist. The docs and each installer say so and tell users to check the file against `SHA256SUMS`. Phase 7's signing requirement applies to them once certificates exist.
+- The packaging tools (WiX Toolset, nfpm) are CI only, pinned by version and SHA-256 (Package decisions, Supply chain); they are never project dependencies.
+- `aa setup` stores no setting: models stay configured per engagement through `aa init` and `aa model set`.
+- Exit criteria add an `installer-check` job: every installer installs, passes `aa doctor --offline` and `aa setup --non-interactive` with networking blocked, and uninstalls leaving settings and engagements in place.

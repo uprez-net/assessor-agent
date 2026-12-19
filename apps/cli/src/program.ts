@@ -20,6 +20,7 @@ import { registerRfi } from "#src/commands/rfi.ts";
 import { registerRules } from "#src/commands/rules.ts";
 import { registerSeal } from "#src/commands/seal.ts";
 import { registerSearch } from "#src/commands/search.ts";
+import { registerSetup } from "#src/commands/setup.ts";
 import { registerSupport } from "#src/commands/support.ts";
 import { registerTui } from "#src/commands/tui.ts";
 import { registerUnlockAndLock } from "#src/commands/unlock.ts";
@@ -96,6 +97,7 @@ export function buildProgram(overrides: Partial<ProgramDeps> = {}): Command {
   registerSeal(program, deps);
   registerControls(program, deps);
   registerDoctor(program, deps);
+  registerSetup(program, deps);
   registerSupport(program, deps);
   registerTui(program, deps);
   registerParseWorker(program);

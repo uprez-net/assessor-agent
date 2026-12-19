@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { TARGETS } from "@aa/tools-build/targets";
-import { parseCommand, RELEASE_DIR } from "#src/cli-args.ts";
+import { DRAFT_DIR, INSTALLERS_DIR, parseCommand, RELEASE_DIR } from "#src/cli-args.ts";
 
 describe("parseCommand", () => {
   test("build defaults to every target in dist/release", () => {
@@ -48,6 +48,39 @@ describe("parseCommand", () => {
       ok: true,
       command: { name: "version", tag: "v1.0.0" },
     });
+  });
+
+  test("installer reads the draft and writes the installers of the given targets", () => {
+    expect(parseCommand(["installer", "--target", "bun-windows-x64"])).toEqual({
+      ok: true,
+      command: {
+        name: "installer",
+        fromDir: DRAFT_DIR,
+        outDir: INSTALLERS_DIR,
+        targets: ["bun-windows-x64"],
+      },
+    });
+    expect(
+      parseCommand([
+        "installer",
+        "--from",
+        "dist/d",
+        "--out",
+        "dist/i",
+        "--target",
+        "bun-linux-x64",
+      ]),
+    ).toEqual({
+      ok: true,
+      command: {
+        name: "installer",
+        fromDir: "dist/d",
+        outDir: "dist/i",
+        targets: ["bun-linux-x64"],
+      },
+    });
+    const outside = parseCommand(["installer", "--from", "/tmp/draft"]);
+    expect(outside.ok ? "" : outside.message).toStartWith("not a folder under dist/: /tmp/draft");
   });
 
   test.each([

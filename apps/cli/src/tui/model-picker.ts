@@ -14,7 +14,7 @@ import {
   providerProfile,
   resolveApiKey,
 } from "@aa/llm";
-import type { Choice } from "@aa/ui";
+import type { Choice, ShellStore } from "@aa/ui";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import { activeConfig, engagementPolicy } from "#src/model/config.ts";
 import { askHostedConsent, providerHint } from "#src/model/explain.ts";
@@ -113,11 +113,24 @@ async function modelFor(
     });
     return typed.ok ? typed.value.trim() : null;
   }
-  const answer = await context.store.ask({
+  return chooseOffered(context.store, "Model", listed.value, inUse);
+}
+
+/**
+ * The models a server offers as a dropdown to filter, with a choice to type another name; the
+ * model picker's and `aa setup`'s one list. Null when the assessor backs out (Esc).
+ */
+export async function chooseOffered(
+  store: ShellStore,
+  title: string,
+  offered: readonly string[],
+  inUse: string | undefined,
+): Promise<string | null> {
+  const answer = await store.ask({
     kind: "select",
-    title: `Model (${listed.value.length} offered)`,
+    title: `${title} (${offered.length} offered)`,
     message: "Type to filter.",
-    choices: listed.value.map((name) => ({
+    choices: offered.map((name) => ({
       value: name,
       label: name,
       hint: name === inUse ? "in use" : undefined,

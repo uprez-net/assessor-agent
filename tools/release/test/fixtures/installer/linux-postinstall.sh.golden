@@ -1,0 +1,4 @@
+#!/bin/sh
+echo "Assessor Agent is installed: aa is /usr/bin/aa."
+echo "Run aa setup as your own user (not root) to finish."
+exit 0

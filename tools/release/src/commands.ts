@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type FileDigest, parseSums, SUMS_FILE } from "@aa/core";
-import { staysInRealDist } from "@aa/tools-build/paths";
-import { REPO_ROOT, runBuild } from "@aa/tools-build/run";
+import { runBuild } from "@aa/tools-build/run";
 import type { Target } from "@aa/tools-build/targets";
 import { EMBEDDED_DATA } from "@aa/tools-checks/embedded-data";
 import { BUNDLE_DOCS, licenceFiles, missingFiles } from "#src/bundle.ts";
@@ -10,14 +9,17 @@ import { compareSums, describeDiff, isIdentical } from "#src/checksums.ts";
 import type { Command } from "#src/cli-args.ts";
 import {
   fromRoot,
+  inRealDist,
   ReleaseError,
   readProduct,
   repo,
   resolveEpoch,
   runtimeVersion,
+  say,
 } from "#src/context.ts";
 import { epochToIso, reproducibleEnv } from "#src/epoch.ts";
 import { listFiles, writeSums } from "#src/files.ts";
+import { buildInstallers } from "#src/installer/build.ts";
 import { readInventory } from "#src/inventory.ts";
 import {
   disallowed,
@@ -34,20 +36,6 @@ import { type PackageNotices, packageNotices, THIRD_PARTY_DIR } from "#src/third
 /** Exit codes of the CLI contract: 1 for something the user can fix, 3 for a failed build. */
 export const EXIT_USER = 1;
 export const EXIT_INTERNAL = 3;
-
-const say = (line: string) => process.stdout.write(`${line}\n`);
-
-/**
- * The absolute path of a release folder, or of a file or folder in it, once checked to stay in the
- * repo's real dist/ with symbolic links followed: nothing is deleted or written through a link
- * that leads elsewhere, before the build would refuse it.
- */
-function inRealDist(path: string): string {
-  if (!staysInRealDist(REPO_ROOT, path)) {
-    throw new ReleaseError(`${path} leads out of dist/ through a symbolic link`);
-  }
-  return fromRoot(path);
-}
 
 /** Writes SHA256SUMS for a release folder, once it and the file are checked to stay in dist/. */
 function writeSumsIn(outDir: string): Promise<FileDigest[]> {
@@ -209,6 +197,8 @@ export async function run(command: Command): Promise<number> {
       say(`wrote ${command.outDir}/${SUMS_FILE} (${digests.length} files)`);
       return 0;
     }
+    case "installer":
+      return buildInstallers(command);
     case "compare":
       return reportComparison(await readSums(command.first), await readSums(command.second));
     case "version":

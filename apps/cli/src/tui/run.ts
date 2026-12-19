@@ -2,12 +2,15 @@ import { createShellStore } from "@aa/ui";
 import type { CommandDeps } from "#src/program.ts";
 import { TUI_ACTIONS } from "#src/tui/actions/index.ts";
 import { createTuiApp } from "#src/tui/app.ts";
+import type { GuidedSetup } from "#src/tui/setup-flow.ts";
 
 export interface TuiRun {
   readonly dataRoot: string;
   readonly engagement: string | undefined;
   readonly idleMinutes: number;
   readonly color: boolean;
+  /** `aa setup`: run the guided setup first. */
+  readonly setup?: Omit<GuidedSetup, "offerCreate"> | undefined;
 }
 
 /**

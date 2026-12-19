@@ -4,11 +4,20 @@ import { isTarget, TARGETS, type Target } from "@aa/tools-build/targets";
 
 /** Default release folder, relative to the repo root. */
 export const RELEASE_DIR = "dist/release";
+/** Defaults of `installer`: the draft it reads and the folder it writes the installers to. */
+export const DRAFT_DIR = "dist/draft";
+export const INSTALLERS_DIR = "dist/installers";
 
 export type Command =
   | { readonly name: "build"; readonly outDir: string; readonly targets: readonly Target[] }
   | { readonly name: "reproduce"; readonly targets: readonly Target[] }
   | { readonly name: "sbom" | "licences" | "bundle" | "checksums"; readonly outDir: string }
+  | {
+      readonly name: "installer";
+      readonly fromDir: string;
+      readonly outDir: string;
+      readonly targets: readonly Target[];
+    }
   | { readonly name: "compare"; readonly first: string; readonly second: string }
   | { readonly name: "version"; readonly tag: string | undefined }
   | { readonly name: "prepare" | "notes" }
@@ -27,6 +36,10 @@ export const USAGE = `usage: bun tools/release/src/cli.ts <command>
   bundle [--out <dir>]              add the install, model setup and support guides to a release
                                     folder; fails unless every target, the SBOM and licences are in it
   checksums [--out <dir>]           write <dir>/SHA256SUMS over every file in <dir>
+  installer [--from <dir>] [--out <dir>] <targets>
+                                    build each target's installers (.msi, .pkg, .deb, .rpm, .apk,
+                                    install.sh) from a release folder (default ${DRAFT_DIR} into
+                                    ${INSTALLERS_DIR}); needs the packaging tools (docs/release.md)
   compare <SHA256SUMS> <SHA256SUMS> fail unless the two checksum files list the same files and hashes
   version [--tag <vX.Y.Z>]          print the release version; fail if the tag does not match
   prepare                           bump the version as changelog/next.md asks and rename it
@@ -60,11 +73,21 @@ function takeOption(
   };
 }
 
+/** A `--<flag> <folder under dist/>` option, or `fallback` when it is not given. */
+function withDir(
+  args: readonly string[],
+  flag: string,
+  fallback: string,
+): { dir: string; rest: string[] } | string {
+  const { present, value, rest } = takeOption(args, flag);
+  if (present && value === undefined) return `${flag} needs a folder under dist/`;
+  const dir = value ?? fallback;
+  return isDistSubfolder(dir) ? { dir, rest } : `not a folder under dist/: ${dir}`;
+}
+
 function withOutDir(args: readonly string[]): { outDir: string; rest: string[] } | string {
-  const { present, value, rest } = takeOption(args, "--out");
-  if (present && value === undefined) return "--out needs a folder under dist/";
-  const outDir = value ?? RELEASE_DIR;
-  return isDistSubfolder(outDir) ? { outDir, rest } : `not a folder under dist/: ${outDir}`;
+  const out = withDir(args, "--out", RELEASE_DIR);
+  return typeof out === "string" ? out : { outDir: out.dir, rest: out.rest };
 }
 
 /** The targets, or an error message (tools/build's own usage text replaced by ours). */
@@ -104,6 +127,15 @@ export function parseCommand(argv: readonly string[]): ParsedCommand {
       if (typeof out === "string") return fail(out);
       if (out.rest.length > 0) return fail(`unexpected argument: ${out.rest[0]}`);
       return { ok: true, command: { name, outDir: out.outDir } };
+    }
+    case "installer": {
+      const from = withDir(args, "--from", DRAFT_DIR);
+      if (typeof from === "string") return fail(from);
+      const out = withDir(from.rest, "--out", INSTALLERS_DIR);
+      if (typeof out === "string") return fail(out);
+      const targets = targetsOf(out.rest);
+      if (typeof targets === "string") return fail(targets);
+      return { ok: true, command: { name, fromDir: from.dir, outDir: out.dir, targets } };
     }
     case "compare": {
       const [first, second, ...extra] = args;

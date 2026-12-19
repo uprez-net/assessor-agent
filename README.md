@@ -50,7 +50,25 @@ One binary per target, built with `bun build --compile`: Linux x64 and arm64 (pl
 
 ## Install
 
-Download the latest release build for your platform; there is nothing to clone or build. Each
+From v0.2.1 each release has an installer for every platform: download one file, run it, and it
+puts `aa` on your `PATH` and opens `aa setup`. See [docs/install.md](docs/install.md).
+
+> The installers are **unsigned and unverified** for now: there are no code-signing certificates
+> yet, so Windows and macOS warn that the publisher cannot be verified. Check the file against the
+> release's `SHA256SUMS` before you run it, or use an archive as below.
+
+| Platform | Download |
+|---|---|
+| Windows x64 / arm64 | `assessor-agent-<version>-windows-x64.msi` / `-windows-arm64.msi` |
+| macOS Apple silicon / Intel | `assessor-agent-<version>-darwin-arm64.pkg` / `-darwin-x64.pkg` |
+| Debian, Ubuntu (x64 / arm64) | `assessor-agent-<version>-linux-x64.deb` / `-linux-arm64.deb` |
+| Fedora, RHEL (x64 / arm64) | `assessor-agent-<version>-linux-x64.rpm` / `-linux-arm64.rpm` |
+| Any glibc Linux, no root (x64 / arm64) | `assessor-agent-<version>-linux-x64-install.sh` / `-linux-arm64-install.sh` |
+| Alpine (x64 / arm64) | `assessor-agent-<version>-linux-x64-musl.apk` / `-linux-arm64-musl.apk`, or the `-musl-install.sh` |
+
+### Archives
+
+Or install by hand from an archive; there is nothing to clone or build. Each
 release on the [releases page](https://github.com/nabeel-w/assessor-agent/releases/latest) has one
 archive per platform, `assessor-agent-<version>-<target>.tar.gz`, holding the binary, a
 `SHA256SUMS` file and `INSTALL.md`, the full install guide (also for machines with no network).

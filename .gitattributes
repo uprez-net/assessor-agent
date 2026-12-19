@@ -2,3 +2,5 @@
 packages/eval/fixtures/** -text
 # ASD's ISM OSCAL release is vendored byte for byte: its manifest pins each file's SHA-256 (#84).
 packages/assets/src/ism/** -text
+# Installer golden files are compared byte for byte with the generators' output.
+tools/release/test/fixtures/installer/** -text

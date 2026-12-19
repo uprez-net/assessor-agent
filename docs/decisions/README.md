@@ -10,3 +10,4 @@ One file per decision, numbered in order (`0001-platform-spike.md`, ...). Each r
 - [0006](0006-phase-9-hardening.md): case folding, row replay detection, the rollback anchor and the single-writer lock (Phase 9).
 - [0007](0007-parse-os-limits.md): OS memory limits on the parse worker and the `bun:ffi` exception for the Windows Job Object (Phase 9).
 - [0008](0008-phase-10-followups.md): guards, rules, search and memory follow-ups (Phase 10).
+- [0009](0009-installers.md): one-shot installers for every platform, unsigned for now, and `aa setup` (Phase 13).
