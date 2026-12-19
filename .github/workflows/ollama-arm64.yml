@@ -111,13 +111,23 @@ jobs:
           }
           Get-Content "$log.err" -Tail 100
           throw "Ollama did not answer on $env:OLLAMA_BASE within 60 s"
+      # Through the REST API, not the `ollama` CLI: on Windows the CLI looks for the desktop app
+      # ("could not locate ollama app") when its own check of the server fails.
       - name: pull the models
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $env:NO_COLOR = "1"
-          & $env:OLLAMA_EXE pull $env:CHAT_MODEL
-          & $env:OLLAMA_EXE pull $env:EMBED_MODEL
-          & $env:OLLAMA_EXE list
+          if ($null -eq (Get-Process -Id $env:OLLAMA_PID -ErrorAction SilentlyContinue)) {
+            throw "the Ollama server (pid $env:OLLAMA_PID) is no longer running"
+          }
+          "Ollama $((Invoke-RestMethod "$env:OLLAMA_BASE/api/version").version) still answers"
+          foreach ($model in $env:CHAT_MODEL, $env:EMBED_MODEL) {
+            $pulled = Invoke-RestMethod -Method Post -Uri "$env:OLLAMA_BASE/api/pull" `
+              -ContentType "application/json" -Body (@{ model = $model; stream = $false } | ConvertTo-Json)
+            "pull ${model}: $($pulled.status)"
+            if ($pulled.status -ne "success") { throw "pulling $model failed" }
+          }
+          foreach ($model in (Invoke-RestMethod "$env:OLLAMA_BASE/api/tags").models) {
+            "$($model.name)  $($model.digest)  $($model.size) bytes"
+          }
       - name: the OpenAI-compatible API answers, plain, structured and embeddings
         run: |
           function Send-Json($path, $body) {
