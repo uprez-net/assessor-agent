@@ -1,0 +1,242 @@
+/*
+ * Assessor Agent desktop styles (P14-T3, P14-T4): one set of tokens per theme. Status is never
+ * told by colour alone: every badge and tone also has words. The contrast of each pair of tokens
+ * is checked by the accessibility test (WCAG 2.2 AA, 4.5:1 for text).
+ */
+:root,
+[data-theme="light"] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f4;
+  --text: #16202a;
+  --text-muted: #4a5664;
+  --border: #c5ccd4;
+  --accent: #155e75;
+  --accent-text: #ffffff;
+  --focus: #0b5cad;
+  --ok: #1d6b38;
+  --warning: #8a4b00;
+  --danger: #a3191d;
+  --danger-text: #ffffff;
+  --info: #155e75;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #11161c;
+  --surface: #1a2129;
+  --surface-2: #232c36;
+  --text: #e8edf2;
+  --text-muted: #aeb9c4;
+  --border: #3b4652;
+  --accent: #5cc3dc;
+  --accent-text: #0b1a20;
+  --focus: #8ec5ff;
+  --ok: #7fd49a;
+  --warning: #f2b766;
+  --danger: #ff9a95;
+  --danger-text: #1a0606;
+  --info: #7ccfe3;
+  color-scheme: dark;
+}
+
+[data-theme="contrast"] {
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #101010;
+  --text: #ffffff;
+  --text-muted: #ffffff;
+  --border: #ffffff;
+  --accent: #ffff00;
+  --accent-text: #000000;
+  --focus: #00ffff;
+  --ok: #00ff66;
+  --warning: #ffff00;
+  --danger: #ff6b6b;
+  --danger-text: #000000;
+  --info: #00ffff;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    --bg: #11161c;
+    --surface: #1a2129;
+    --surface-2: #232c36;
+    --text: #e8edf2;
+    --text-muted: #aeb9c4;
+    --border: #3b4652;
+    --accent: #5cc3dc;
+    --accent-text: #0b1a20;
+    --focus: #8ec5ff;
+    --ok: #7fd49a;
+    --warning: #f2b766;
+    --danger: #ff9a95;
+    --danger-text: #1a0606;
+    --info: #7ccfe3;
+    color-scheme: dark;
+  }
+}
+
+html {
+  font-size: 15px;
+}
+[data-text-size="large"] {
+  font-size: 17px;
+}
+[data-text-size="larger"] {
+  font-size: 20px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  line-height: 1.45;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100vh;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 13rem 1fr;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.header-title {
+  font-weight: 650;
+}
+.header-fact,
+.header-note {
+  color: var(--text-muted);
+}
+.header-fact.is-warning {
+  color: var(--warning);
+  font-weight: 600;
+}
+.header-spacer {
+  flex: 1;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  font-weight: 650;
+  font-size: 0.85rem;
+  background: var(--surface-2);
+}
+
+.nav {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem;
+}
+.nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.nav-item[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.nav-item[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.main {
+  overflow: auto;
+  padding: 1rem 1.5rem 2rem;
+}
+.screen-title {
+  margin: 0 0 1rem;
+  font-size: 1.4rem;
+}
+.empty {
+  color: var(--text-muted);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.4rem 1rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  min-height: 2.5rem;
+}
+.strip-progress {
+  width: 12rem;
+}
+
+.button {
+  font: inherit;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.button-quiet {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+.button-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-text);
+}

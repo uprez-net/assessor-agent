@@ -24,6 +24,16 @@ export interface Repo {
 export const BUILD_DIRS: ReadonlySet<string> = new Set(["node_modules", ".git", "dist"]);
 
 /**
+ * Build output at fixed paths, which no check descends into either: the desktop crate's Cargo
+ * output and the schemas tauri-build generates (decision 0010). Both are git-ignored. By path, not
+ * by name, so a source folder named `target` or `gen` elsewhere is still checked.
+ */
+export const BUILD_PATHS: ReadonlySet<string> = new Set([
+  "apps/desktop/src-tauri/target",
+  "apps/desktop/src-tauri/gen",
+]);
+
+/**
  * Directory names the source scanners skip: build output only. Code under fixtures/ is scanned
  * too, because product code can import it; it counts as test code (see sources.ts).
  */
@@ -49,6 +59,7 @@ export function walkFiles(
     for (const name of [...repo.listDir(path)].sort()) {
       if (skip.has(name)) continue;
       const child = path === "" ? name : posix.join(path, name);
+      if (BUILD_PATHS.has(child)) continue;
       if (repo.isDir(child)) out.push(...walk(child, chain));
       else out.push(child);
     }

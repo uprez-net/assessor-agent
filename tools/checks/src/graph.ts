@@ -42,6 +42,8 @@ export const WORKSPACE_GRAPH: Readonly<Record<string, readonly string[]>> = {
   // The spec table says apps/cli may import "everything"; P0-T1 decided it excludes @aa/eval,
   // so the evaluation harness never ships in the binary. This row records that decision.
   "apps/cli": scoped(LOWER_NAMES),
+  // The desktop app's webview (decision 0010) draws only: the schemas and the shell's pure state.
+  "apps/desktop": scoped(["core", "ui"]),
 };
 
 /** The `@aa/*` packages a workspace may import, or undefined if the workspace is not in the graph. */

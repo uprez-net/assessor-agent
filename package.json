@@ -11,7 +11,7 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.desktop.json",
     "lint": "biome ci .",
     "format": "biome check --write .",
     "test": "bun run test:parallel && bun run test:timed",
@@ -33,7 +33,8 @@
     "build:host": "bun tools/build/src/build.ts --host",
     "build:all": "bun tools/build/src/build.ts --all",
     "build:target": "bun tools/build/src/build.ts --target",
-    "release": "bun tools/release/src/cli.ts"
+    "release": "bun tools/release/src/cli.ts",
+    "build:desktop-ui": "bun tools/build/src/desktop-ui.ts"
   },
   "dependencies": {
     "commander": "15.1.0",
@@ -49,7 +50,9 @@
     "docx": "9.16.2",
     "fflate": "0.8.4",
     "postal-mime": "4.2.1",
-    "@kenjiuno/msgreader": "1.29.0"
+    "@kenjiuno/msgreader": "1.29.0",
+    "react-dom": "19.3.1",
+    "@tauri-apps/api": "2.13.0"
   },
   "optionalDependencies": {
     "tesseract.js": "7.0.0",
@@ -60,6 +63,7 @@
     "typescript": "7.0.2",
     "@types/bun": "1.4.5",
     "@types/react": "19.3.4",
-    "fast-check": "4.11.0"
+    "fast-check": "4.11.0",
+    "@types/react-dom": "19.3.0"
   }
 }

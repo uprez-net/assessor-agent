@@ -1,0 +1,174 @@
+import type {
+  GuiActionSpec,
+  GuiEvent,
+  GuiEventOf,
+  GuiLockReason,
+  GuiPrompt,
+  GuiTone,
+} from "@aa/core";
+
+/**
+ * The webview's state: in memory only, never written to webview storage (decision 0010). The
+ * sidecar's events change it through `applyEvent`, a pure function; the screens draw it. A lock
+ * clears everything that came from the engagement.
+ */
+
+export type EngineState = "starting" | "running" | "stopped" | "missing" | "mismatch";
+
+export interface Stage {
+  readonly label: string;
+  readonly startedAt: number;
+  readonly endedAt?: number | undefined;
+}
+
+/** The work in hand, as the work strip and panel show it. */
+export interface WorkView {
+  readonly title: string;
+  readonly cancellable: boolean;
+  readonly startedAt: number;
+  readonly stages: readonly Stage[];
+  readonly progress?: { readonly done: number; readonly total: number } | undefined;
+  /** Stop was pressed: it stops after the step in hand. */
+  readonly stopping: boolean;
+}
+
+/** One block of output: the CLI's text for a result, or a notice. */
+export interface LogEntry {
+  readonly id: number;
+  readonly title?: string | undefined;
+  readonly text: string;
+  readonly tone: GuiTone;
+  readonly at: number;
+}
+
+export type Engagement = NonNullable<GuiEventOf<"header">["engagement"]>;
+
+export interface AppState {
+  readonly engine: {
+    readonly state: EngineState;
+    readonly restarted: boolean;
+    readonly appVersion?: string | undefined;
+    readonly sidecarVersion?: string | undefined;
+    /** Why it did not start: the versions found, when they differ. */
+    readonly detail?: string | undefined;
+  };
+  readonly dataRoot: string | null;
+  readonly engagement: Engagement | null;
+  readonly segments: GuiEventOf<"header">["segments"];
+  /** When the idle lock fires, in milliseconds since the epoch; null with none open. */
+  readonly lockAt: number | null;
+  /** Why the engagement last locked, until another opens. */
+  readonly locked: GuiLockReason | null;
+  readonly prompts: readonly GuiPrompt[];
+  readonly work: WorkView | null;
+  /** The last work's end: whether it failed. */
+  readonly lastWorkFailed: boolean;
+  readonly log: readonly LogEntry[];
+  readonly review: { readonly title: string; readonly items: readonly unknown[] } | null;
+  readonly actions: readonly GuiActionSpec[];
+}
+
+/** The most log entries kept, as the terminal app keeps (`MAX_ENTRIES`). */
+export const MAX_LOG = 400;
+
+export const initialState: AppState = {
+  engine: { state: "starting", restarted: false },
+  dataRoot: null,
+  engagement: null,
+  segments: [],
+  lockAt: null,
+  locked: null,
+  prompts: [],
+  work: null,
+  lastWorkFailed: false,
+  log: [],
+  review: null,
+  actions: [],
+};
+
+let logIds = 0;
+const logged = (state: AppState, entry: Omit<LogEntry, "id">): AppState => ({
+  ...state,
+  log: [...state.log, { ...entry, id: ++logIds }].slice(-MAX_LOG),
+});
+
+/** Closes the active stage at `now`. */
+const settle = (stages: readonly Stage[], now: number): Stage[] =>
+  stages.map((stage) => (stage.endedAt === undefined ? { ...stage, endedAt: now } : stage));
+
+/** The state after one event from the sidecar, received at `now` (milliseconds). */
+export function applyEvent(state: AppState, event: GuiEvent, now: number): AppState {
+  switch (event.event) {
+    case "ready":
+      return { ...state, dataRoot: event.dataRoot };
+    case "header":
+      return {
+        ...state,
+        engagement: event.engagement,
+        segments: event.segments,
+        ...(event.engagement !== null && { locked: null }),
+      };
+    case "locked":
+      return {
+        ...state,
+        engagement: null,
+        segments: [],
+        lockAt: null,
+        locked: event.reason,
+        prompts: [],
+        review: null,
+        log: [],
+      };
+    case "idleTick":
+      return { ...state, lockAt: now + event.secondsLeft * 1000 };
+    case "prompt": {
+      const others = state.prompts.filter((p) => p.promptId !== event.prompt.promptId);
+      return { ...state, prompts: [...others, event.prompt] };
+    }
+    case "promptClosed":
+      return { ...state, prompts: state.prompts.filter((p) => p.promptId !== event.promptId) };
+    case "work":
+      return {
+        ...state,
+        work: {
+          title: event.title,
+          cancellable: event.cancellable,
+          startedAt: now,
+          stages: [],
+          stopping: false,
+        },
+      };
+    case "stage":
+      return state.work === null
+        ? state
+        : {
+            ...state,
+            work: {
+              ...state.work,
+              stages: [...settle(state.work.stages, now), { label: event.label, startedAt: now }],
+            },
+          };
+    case "progress":
+      return state.work === null
+        ? state
+        : { ...state, work: { ...state.work, progress: { done: event.done, total: event.total } } };
+    case "workEnded":
+      return { ...state, work: null, lastWorkFailed: event.failed };
+    case "output":
+      return logged(state, { title: event.title, text: event.text, tone: event.tone, at: now });
+    case "notice":
+      return logged(state, { text: event.text, tone: event.tone, at: now });
+    case "review":
+      return { ...state, review: { title: event.title, items: event.items } };
+    case "reviewClosed":
+      return { ...state, review: null };
+    case "actions":
+      return { ...state, actions: event.items };
+    default:
+      return state;
+  }
+}
+
+/** Stop was pressed on cancellable work. */
+export const stopping = (state: AppState): AppState =>
+  state.work?.cancellable === true ? { ...state, work: { ...state.work, stopping: true } } : state;

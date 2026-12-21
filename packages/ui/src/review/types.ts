@@ -1,13 +1,11 @@
 import type {
-  AssessmentOutcome,
   Control,
   ControlDetails,
   Decision,
-  DecisionAction,
-  IsmId,
   Proposal,
-  ProposalId,
   Result,
+  ReviewDecisionRequest,
+  ReviewDetailsRequest,
 } from "@aa/core";
 
 /**
@@ -36,20 +34,14 @@ export interface ReviewItem {
   readonly evidence: readonly ReviewEvidence[];
 }
 
-/** What the assessor asked for on one control; the CLI adds who decided. */
-export interface DecisionRequest {
-  readonly ismId: IsmId;
-  readonly proposalId?: ProposalId | undefined;
-  readonly action: DecisionAction;
-  readonly outcome?: AssessmentOutcome | undefined;
-  readonly reason?: string | undefined;
-}
+/** What the assessor asked for on one control; the CLI adds who decided (one schema in core). */
+export type DecisionRequest = ReviewDecisionRequest;
 
 /** Records a decision: the stored decision, or why it was refused. */
 export type DecideHandler = (request: DecisionRequest) => Promise<Result<Decision>>;
 
 /** The details the assessor set on one control; the CLI adds the id, who and when. */
-export type DetailsRequest = Omit<ControlDetails, "id" | "assessor" | "at">;
+export type DetailsRequest = ReviewDetailsRequest;
 
 /** Records a control's details: the stored record, or why it was refused. */
 export type DetailsHandler = (request: DetailsRequest) => Promise<Result<ControlDetails>>;

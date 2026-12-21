@@ -8,5 +8,5 @@
     "tools/*/src/**/*",
     "tools/*/test/**/*"
   ],
-  "exclude": ["**/node_modules", "dist", "**/fixtures/**"]
+  "exclude": ["**/node_modules", "dist", "**/fixtures/**", "apps/desktop/**"]
 }

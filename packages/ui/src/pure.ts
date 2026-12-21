@@ -1,0 +1,45 @@
+/**
+ * @aa/ui/pure: the shell's and the review screen's pure state, with no Ink and no React, for the
+ * desktop app's webview (decision 0010). One definition each: the terminal app and the desktop
+ * app draw the same state with their own views.
+ */
+
+export { type DetailsForm, startDetails } from "#src/review/details-form.ts";
+export { evidenceLines } from "#src/review/evidence.ts";
+export {
+  filterItems,
+  hasNewSuggestion,
+  matchesFilter,
+  NO_FILTER,
+  needsAssessor,
+  OUTCOME_FILTERS,
+  type OutcomeFilter,
+  type ReviewFilter,
+  STATUS_FILTERS,
+  type StatusFilter,
+  shownOutcome,
+} from "#src/review/filter.ts";
+export { highlightedLines, type Segment, segmentsOf } from "#src/review/highlight.ts";
+export { pressKey } from "#src/review/keys.ts";
+export { ACTION_DONE, statusLabel } from "#src/review/labels.ts";
+export {
+  BROWSE,
+  decided,
+  detailed,
+  type Intent,
+  initialState,
+  type KeyPress,
+  type Mode,
+  moveTo,
+  type ReviewState,
+  refilter,
+  refused,
+  resized,
+  type Step,
+  selectedItem,
+} from "#src/review/state.ts";
+export type { ReviewEvidence, ReviewItem } from "#src/review/types.ts";
+export { clamp, type ListWindow, listWindow } from "#src/review/window.ts";
+export { KEYMAP, type KeyHelp, type KeySection } from "#src/shell/copy.ts";
+export { formState, formValues, MAX_FIELD_CHARS } from "#src/shell/form.ts";
+export { type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "#src/shell/fuzzy.ts";

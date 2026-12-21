@@ -1,0 +1,5 @@
+# The Rust toolchain for the desktop app (decision 0010): pinned, as Bun is in .bun-version.
+[toolchain]
+channel = "1.97.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
