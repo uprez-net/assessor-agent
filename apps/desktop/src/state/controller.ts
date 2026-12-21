@@ -1,5 +1,5 @@
 import type { FieldValues, GuiEngagementEntry, GuiEventOf, GuiPromptAnswer } from "@aa/core";
-import { EngineClient, eventOf, type Reply, type Request } from "#src/engine/client.ts";
+import { EngineClient, eventOf, type Reply, type Request, resultData } from "#src/engine/client.ts";
 import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
 import {
   type AppState,
@@ -151,6 +151,29 @@ export class AppController {
     const reply = await this.request({ request: "runAction", actionId, fields });
     const output = this.state.get().log.filter((entry) => entry.id > before);
     return { title, reply, output };
+  }
+
+  /**
+   * Asks a question as `aa ask` does (FR-21): the turn shows at once, and the answer only once
+   * every quote is checked. The conversation is kept in memory only and cleared on lock.
+   */
+  async ask(question: string): Promise<void> {
+    const id = (this.state.get().conversation.at(-1)?.id ?? 0) + 1;
+    const turn = { id, question, errors: [], pending: true };
+    this.state.set((state) => ({ ...state, conversation: [...state.conversation, turn] }));
+    const reply = await this.request({ request: "ask", question });
+    const report = resultData(reply, "ask");
+    this.state.set((state) => ({
+      ...state,
+      conversation: state.conversation.map((t) =>
+        t.id === id ? { ...t, report, errors: reply.errors, pending: false } : t,
+      ),
+    }));
+  }
+
+  /** Clear conversation: nothing of it is kept. */
+  clearConversation(): void {
+    this.state.set((state) => ({ ...state, conversation: [] }));
   }
 
   /** Drops blocks of output by title, such as `aa init`'s text with the recovery code once shown. */

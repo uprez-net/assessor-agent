@@ -1,0 +1,79 @@
+/*
+ * The screens' own styles (P14-T5 to T15): the Ask conversation and the review screen. Colours
+ * come only from the theme tokens in app.css.
+ */
+
+/* Ask: a calm conversation, questions on the right, answers in the flow. */
+.conversation {
+  display: grid;
+  gap: 1rem;
+}
+.turns {
+  display: grid;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.turn {
+  display: grid;
+  gap: 0.75rem;
+}
+.turn-question {
+  justify-self: end;
+  max-width: 80%;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--surface-2);
+  white-space: pre-wrap;
+}
+.turn-answer {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.turn-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+.turn-meta,
+.turn-pending {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.turn-refused {
+  margin: 0;
+  color: var(--warning);
+}
+.composer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+.composer textarea {
+  font: inherit;
+  width: 100%;
+  border: 0;
+  resize: vertical;
+  background: transparent;
+  color: var(--text);
+}
+.composer-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.citation-passage {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.9rem;
+  border-left: 3px solid var(--border-strong);
+  white-space: pre-wrap;
+}

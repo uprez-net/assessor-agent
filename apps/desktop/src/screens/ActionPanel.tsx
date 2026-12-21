@@ -20,6 +20,8 @@ export interface ActionPanelProps {
   readonly autoRun?: boolean;
   /** Asked before an action with no fields runs, for one that takes long or changes much. */
   readonly confirm?: string;
+  /** Draws the `--json` result its own way, in place of the facts and table. */
+  readonly renderData?: (data: unknown) => ReactNode;
 }
 
 /**
@@ -35,6 +37,7 @@ export function ActionPanel({
   onDone,
   autoRun = false,
   confirm,
+  renderData,
 }: ActionPanelProps) {
   const app = useApp();
   const spec = useAppState((state) => state.actions.find((action) => action.id === actionId));
@@ -116,7 +119,12 @@ export function ActionPanel({
       )}
       {ran !== null && (
         <div className="panel-result">
-          {data !== undefined && <ResultView data={data} label={spec.title} />}
+          {data !== undefined &&
+            (renderData === undefined ? (
+              <ResultView data={data} label={spec.title} />
+            ) : (
+              renderData(data)
+            ))}
           <RunResult ran={ran} textFolded={data !== undefined} onReport={() => app.go("system")} />
         </div>
       )}

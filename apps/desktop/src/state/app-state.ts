@@ -43,6 +43,16 @@ export interface LogEntry {
 
 export type Engagement = NonNullable<GuiEventOf<"header">["engagement"]>;
 
+/** One question and what came back (P14-T9): `aa ask`'s report, or the refusal. */
+export interface Turn {
+  readonly id: number;
+  readonly question: string;
+  /** `aa ask --json`'s report once every quote is checked; undefined while it is asked. */
+  readonly report?: unknown;
+  readonly errors: readonly GuiEventOf<"error">[];
+  readonly pending: boolean;
+}
+
 export interface AppState {
   readonly engine: {
     readonly state: EngineState;
@@ -66,6 +76,8 @@ export interface AppState {
   readonly log: readonly LogEntry[];
   readonly review: { readonly title: string; readonly items: readonly unknown[] } | null;
   readonly actions: readonly GuiActionSpec[];
+  /** The Ask conversation and the questions asked, for Up and Down: memory only, gone on lock. */
+  readonly conversation: readonly Turn[];
 }
 
 /** The most log entries kept, as the terminal app keeps (`MAX_ENTRIES`). */
@@ -84,6 +96,7 @@ export const initialState: AppState = {
   log: [],
   review: null,
   actions: [],
+  conversation: [],
 };
 
 let logIds = 0;
@@ -118,6 +131,7 @@ export function applyEvent(state: AppState, event: GuiEvent, now: number): AppSt
         prompts: [],
         review: null,
         log: [],
+        conversation: [],
       };
     case "idleTick":
       return { ...state, lockAt: now + event.secondsLeft * 1000 };
