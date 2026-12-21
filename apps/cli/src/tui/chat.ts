@@ -1,4 +1,4 @@
-import type { AskReport } from "@aa/core";
+import { type AskReport, askCitationLocationText } from "@aa/core";
 import type { ShellStore } from "@aa/ui";
 import { renderAskText } from "#src/agent/render.ts";
 import { askQuestion, BAD_QUESTION, MAX_QUESTION_CHARS } from "#src/commands/ask.ts";
@@ -25,9 +25,9 @@ export function showAnswer(store: ShellStore, report: AskReport): void {
     store.append({
       kind: "answer",
       text: shown(report.answer),
-      citations: report.citations.map(({ span, file }) => ({
-        file: shown(file),
-        quote: shown(span.quote),
+      citations: report.citations.map((citation) => ({
+        file: askCitationLocationText(citation),
+        quote: shown(citation.span.quote),
       })),
       by: byLine(report),
     });

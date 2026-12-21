@@ -7,6 +7,7 @@ import { ModelName } from "#src/schemas/model-provider.ts";
 import { CitationClaim, MAX_CITATIONS, Span } from "#src/schemas/proposal.ts";
 import { Count } from "#src/schemas/records.ts";
 import { EngineLogRow } from "#src/schemas/rules.ts";
+import { EvidenceLocation, evidenceLocationText } from "#src/schemas/search.ts";
 
 /**
  * What `aa map` and `aa ask` print with `--json` (P5-T4; FR-20, FR-21, FR-26). Both carry only
@@ -42,8 +43,15 @@ export const AskStatus = z.enum(["answered", "unsupported", "no-files", "no-evid
 export type AskStatus = z.infer<typeof AskStatus>;
 
 /** A verified citation of an answer, with the stored path of the file it quotes. */
-export const AskCitation = z.strictObject({ span: Span, file: z.string().min(1) });
+export const AskCitation = z.strictObject({
+  span: Span,
+  file: z.string().min(1),
+  sourceLocation: EvidenceLocation.optional(),
+});
 export type AskCitation = z.infer<typeof AskCitation>;
+
+export const askCitationLocationText = ({ file, sourceLocation }: AskCitation): string =>
+  evidenceLocationText(sourceLocation ?? { path: file });
 
 const answerFields = {
   status: AskStatus,

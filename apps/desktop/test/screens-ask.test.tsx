@@ -19,6 +19,11 @@ const report = (status: string, answer?: string) => ({
           {
             span: { chunkId: CHUNK, start: 0, end: 9, quote: "MFA is on" },
             file: "policies/access.md",
+            sourceLocation: {
+              path: "policies/access.md",
+              entryPath: ["notice.eml", "row.csv"],
+              cellRange: "A3:C3",
+            },
           },
         ]
       : [],
@@ -91,6 +96,9 @@ describe("ask", () => {
     );
     expect(html).toContain("Yes, MFA is on.");
     expect(html).toContain("policies/access.md");
+    expect(html).toContain("notice.eml");
+    expect(html).toContain("row.csv");
+    expect(html).toContain("cells A3:C3");
     expect(html).toContain("1 verified quote ·");
     expect(html).toContain("cited a quote that is not in the evidence");
     expect(html).toContain("Clear conversation");

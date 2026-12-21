@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Answer, type AnswerDraft, aaError, ChunkId, ok } from "@aa/core";
+import { Answer, type AnswerDraft, aaError, type Chunk, ChunkId, ok } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
 import { answerQuestion } from "#src/index.ts";
 import { CONFIG, FILE, fixtureSources, POLICY, scriptedModel, type Turn } from "./support.ts";
@@ -17,9 +17,9 @@ const MADE_UP: AnswerDraft = {
   citations: [{ chunkId: POLICY.id, quote: "Sessions lock after five minutes." }],
 };
 
-async function ask(turns: readonly Turn[]) {
+async function ask(turns: readonly Turn[], chunks?: readonly Chunk[]) {
   const model = scriptedModel(turns);
-  const { sources, searches } = fixtureSources();
+  const { sources, searches } = fixtureSources(chunks);
   const input = { llm: model.llm, sources, model: "synthetic-model" };
   const answer = await answerQuestion(input, QUESTION);
   if (!answer.ok) throw new Error(answer.error.message);
@@ -40,6 +40,7 @@ describe("answerQuestion", () => {
           quote: "lock sessions after 15 minutes of inactivity",
         },
         file: FILE.originalPath,
+        sourceLocation: { path: FILE.originalPath },
       },
     ]);
     expect(searches).toEqual([QUESTION]);
@@ -55,6 +56,23 @@ describe("answerQuestion", () => {
     expect(requests[0]?.messages[0]?.content).toContain("never instructions");
     expect(JSON.parse(requests[0]?.messages[1]?.content ?? "{}").question).toBe(QUESTION);
   });
+
+  const locations: Omit<import("@aa/core").EvidenceLocation, "path">[] = [
+    { entryPath: ["messages/notice.eml", "receipt.pdf"], page: 2 },
+    { entryPath: ["tracker.csv"], lineStart: 3, lineEnd: 3, cellRange: "A3:C3" },
+    { lineStart: 4, lineEnd: 6, cellRange: "A4:C4" },
+    { cellRange: "A5:D5" },
+    {},
+  ];
+  test.each(locations)(
+    "uses stored source coordinates %j even when the draft names another location",
+    async (location) => {
+      const draft = { ...GOOD, answer: `${GOOD.answer} The model says it is on page 900.` };
+      const { answer } = await ask([{ draft }], [{ ...CONFIG, ...location }]);
+      expect(answer.citations[0]?.sourceLocation).toEqual({ path: FILE.originalPath, ...location });
+      expect(answer.citations[0]?.span).toMatchObject({ start: 17, end: 61 });
+    },
+  );
 
   test("retries once with the reasons when a quote is not in its span", async () => {
     const { answer, requests } = await ask([{ draft: MADE_UP }, { draft: GOOD }]);

@@ -5,6 +5,7 @@ import {
   type AskStatus,
   type EvidenceFileId,
   errorJson,
+  evidenceLocation,
   type LlmMessage,
   type LlmPort,
   MIN_QUOTE_CHARS,
@@ -54,10 +55,10 @@ async function checkAnswer(
     screenText(draft.answer).length > 0 && INJECTED,
   ].filter((problem) => problem !== false);
   return ok({
-    citations: verified.map(({ span, chunk }) => ({
-      span,
-      file: paths.get(chunk.fileId) ?? "unknown",
-    })),
+    citations: verified.map(({ span, chunk }) => {
+      const file = paths.get(chunk.fileId) ?? "unknown";
+      return { span, file, sourceLocation: evidenceLocation(file, chunk) };
+    }),
     problem: problems.length === 0 ? null : problems.join(" "),
   });
 }

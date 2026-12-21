@@ -1,4 +1,10 @@
-import type { AskReport, MapReport, Proposal, Span } from "@aa/core";
+import {
+  type AskReport,
+  askCitationLocationText,
+  type MapReport,
+  type Proposal,
+  type Span,
+} from "@aa/core";
 import { shown } from "#src/output.ts";
 
 /**
@@ -50,6 +56,8 @@ export function renderAskText(report: AskReport): string {
       report.error === undefined ? "" : `\n  ${report.error.message} (${report.error.code})`;
     return `${ASK_STATUS[report.status === "answered" ? "failed" : report.status]} (${by})${why}\n`;
   }
-  const cited = report.citations.map(({ span, file }) => quoteLine(span, shown(file)));
+  const cited = report.citations.map((citation) =>
+    quoteLine(citation.span, askCitationLocationText(citation)),
+  );
   return [`${shown(report.answer)}\n`, `  Cited (${by}):\n`, ...cited].join("");
 }

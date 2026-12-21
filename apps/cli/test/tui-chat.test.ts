@@ -34,8 +34,8 @@ describe("chat in the app", () => {
       expect(answer?.kind === "answer" && answer.text).toBe(
         "The synthetic evidence answers the question.",
       );
-      expect(answer?.kind === "answer" && answer.citations.map((c) => c.file)).toContain(
-        "evidence/policies/access.md",
+      expect(answer?.kind === "answer" && answer.citations[0]?.file).toContain(
+        '"evidence/policies/access.md", line',
       );
       expect(answer?.kind === "answer" && answer.by).toContain("ask@1");
       a.controller.quit();

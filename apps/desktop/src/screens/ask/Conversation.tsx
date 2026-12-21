@@ -1,3 +1,4 @@
+import { askCitationLocationText } from "@aa/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { CitationChip } from "#src/kit/Citation.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
@@ -32,7 +33,7 @@ function Answer({ turn }: { turn: Turn }) {
           <CitationChip
             key={`${citation.span.chunkId}:${citation.span.start}`}
             quote={citation.span.quote}
-            file={citation.file}
+            file={askCitationLocationText(citation)}
           />
         ))}
       </p>

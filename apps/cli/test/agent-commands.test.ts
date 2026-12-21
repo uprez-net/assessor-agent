@@ -145,10 +145,14 @@ describe("aa ask", () => {
     expect(report).toMatchObject({ status: "answered", promptVersion: "ask@1" });
     expect(report.citations.length).toBeGreaterThan(0);
     expect(report.citations.map((c) => c.file)).toContain("evidence/policies/access.md");
+    expect(report.citations[0]?.sourceLocation).toMatchObject({
+      path: "evidence/policies/access.md",
+      lineStart: expect.any(Number),
+    });
     answer(1);
     const text = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?");
     expect(text.stdout).toContain("The synthetic evidence answers the question.");
-    expect(text.stdout).toContain("[evidence/policies/access.md]");
+    expect(text.stdout).toContain('["evidence/policies/access.md", line');
 
     answer(2, false);
     const withheld = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?");
