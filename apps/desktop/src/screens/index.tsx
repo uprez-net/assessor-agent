@@ -6,6 +6,7 @@ import { HomeScreen } from "#src/screens/home/HomeScreen.tsx";
 import { ModelsScreen } from "#src/screens/ModelsScreen.tsx";
 import { MemoryScreen, RfiScreen } from "#src/screens/RfiScreen.tsx";
 import { ReviewScreen } from "#src/screens/review/ReviewScreen.tsx";
+import { SettingsScreen } from "#src/screens/SettingsScreen.tsx";
 import { SetupScreen } from "#src/screens/SetupScreen.tsx";
 import type { Screen } from "#src/state/controller.ts";
 
@@ -19,5 +20,6 @@ export const SCREEN_VIEWS: Partial<Record<Screen, ComponentType>> = {
   rfis: RfiScreen,
   memory: MemoryScreen,
   review: ReviewScreen,
+  settings: SettingsScreen,
   models: ModelsScreen,
 };
