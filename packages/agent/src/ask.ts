@@ -80,7 +80,7 @@ const noAnswer = (input: AskInput, spans: number) => ({
 export async function answerQuestion(input: AskInput, question: string): Promise<Result<Answer>> {
   const { llm, sources } = input;
   if (sources.files.length === 0) return ok({ ...noAnswer(input, 0), status: "no-files" });
-  const hits = await sources.search(question, SPANS_PER_CONTROL);
+  const hits = await sources.search(question, SPANS_PER_CONTROL, { prioritizeIdentifiers: true });
   if (!hits.ok) return hits;
   const chunks = hits.value.map((hit) => hit.chunk);
   const fields = noAnswer(input, chunks.length);

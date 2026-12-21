@@ -1,9 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_QUERY_TOKENS } from "@aa/store";
 import { errorCode, unwrap } from "@aa/store/testing";
-import { parseQuery, queryTokens } from "#src/query.ts";
+import fc from "fast-check";
+import { identifierQueries, parseQuery, queryTokens } from "#src/query.ts";
 
 describe("parseQuery", () => {
+  test("finds an identifier's typed phrase once, including repeated numeric parts", () => {
+    fc.assert(
+      fc.property(fc.nat(9999), fc.nat(9999), (a, b) => {
+        const id = `AC-${a}-${b}-${a}`;
+        expect(identifierQueries(`status ${a} (${id}) and ${id}; ${b} status`, 8)).toEqual([
+          unwrap(parseQuery(id)),
+        ]);
+      }),
+    );
+  });
   test("makes words terms, and quoted text and split words phrases", () => {
     expect(unwrap(parseQuery('patching "multi factor authentication" AES-256 ISM-1234'))).toEqual({
       terms: ["patching", "ism-1234"],

@@ -1,4 +1,11 @@
-import type { AskCitation, AskStatus, EvalCitation, EvalRatio, LabelledQuote } from "@aa/core";
+import {
+  type AskCitation,
+  type AskStatus,
+  type EvalCitation,
+  type EvalRatio,
+  type LabelledQuote,
+  normaliseQuote,
+} from "@aa/core";
 import { citationMatches } from "#src/metrics/citations.ts";
 import { ratio } from "#src/metrics/stats.ts";
 
@@ -15,6 +22,8 @@ export interface LabelledQuestion {
 export interface AnswerResult {
   readonly status: AskStatus;
   readonly citations: readonly EvalCitation[];
+  /** Labelled passages are matched against the context that went into the prompt. */
+  readonly retrieved?: readonly EvalCitation[];
 }
 
 /** A scored question: its label and the run's answer (absent when the run never reached it). */
@@ -28,6 +37,7 @@ export interface AnswerMetrics {
   readonly citationPrecision: EvalRatio;
   /** Labelled quotes that a shown answer cites, of the labelled quotes of every question. */
   readonly citationRecall: EvalRatio;
+  readonly retrievalRecall: EvalRatio;
   /** Answers withheld because a citation did not verify (`unsupported`), of the questions the
    * model was asked (`answered`, `unsupported` or `failed`). */
   readonly withheld: EvalRatio;
@@ -46,11 +56,17 @@ export function answerMetrics(answers: readonly ScoredAnswer[]): AnswerMetrics {
   let cited = 0;
   let recalled = 0;
   let labelled = 0;
+  let retrieved = 0;
   let withheld = 0;
   let asked = 0;
   for (const { label, result } of answers) {
     labelled += label.evidence.length;
     if (result === undefined) continue;
+    retrieved += label.evidence.filter((q) =>
+      result.retrieved?.some(
+        (c) => c.path === q.path && normaliseQuote(c.quote).includes(normaliseQuote(q.quote)),
+      ),
+    ).length;
     if (ASKED.has(result.status)) asked += 1;
     if (result.status === "unsupported") withheld += 1;
     if (result.status !== "answered") continue;
@@ -62,6 +78,7 @@ export function answerMetrics(answers: readonly ScoredAnswer[]): AnswerMetrics {
   return {
     citationPrecision: ratio(precise, cited),
     citationRecall: ratio(recalled, labelled),
+    retrievalRecall: ratio(retrieved, labelled),
     withheld: ratio(withheld, asked),
   };
 }
