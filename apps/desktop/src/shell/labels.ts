@@ -47,7 +47,7 @@ export const SCREEN_INTROS: Readonly<Record<Screen, string>> = {
     "Go through the model's proposals control by control: accept, edit or reject each one. Only you set an outcome.",
   rfis: "Requests for information: questions to the client about a control, tracked until they are answered and closed.",
   memory:
-    "Notes the app keeps for this engagement, such as facts you confirmed. They help later answers; edit or delete any of them.",
+    "Notes, house-style rules and RFI answers you keep for this engagement, tied to controls if you choose. Edit or delete any of them.",
   outputs:
     "Export the report, seal it so it can be checked later, and verify or export the audit log.",
   models:

@@ -7,8 +7,10 @@ import {
 import { useEffect, useState } from "react";
 import { type Reply, resultData } from "#src/engine/client.ts";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
+import { Icon } from "#src/kit/icons.tsx";
 import { DestroyDialog, type DestroyForm } from "#src/screens/home/DestroyDialog.tsx";
 import { EngagementList } from "#src/screens/home/EngagementList.tsx";
+import { GetStarted } from "#src/screens/home/GetStarted.tsx";
 import { NewEngagement } from "#src/screens/home/NewEngagement.tsx";
 import { initOptionsOf, type NewEngagementForm } from "#src/screens/home/new-engagement.ts";
 import { OpenEngagement } from "#src/screens/home/OpenEngagement.tsx";
@@ -103,6 +105,7 @@ export function HomeScreen() {
         />
       ))}
       <OpenEngagement />
+      {openId === null && <GetStarted busy={busy} onNew={() => setDialog({ kind: "new" })} />}
       <section className="panel" aria-label="Engagements">
         <div className="panel-head">
           <h2 className="panel-title">Engagements</h2>
@@ -112,6 +115,7 @@ export function HomeScreen() {
             disabled={busy}
             onClick={() => setDialog({ kind: "new" })}
           >
+            <Icon name="add" />
             New engagement
           </button>
         </div>

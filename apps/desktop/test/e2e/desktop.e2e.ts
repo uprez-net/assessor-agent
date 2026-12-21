@@ -12,6 +12,7 @@ import {
   go,
   NAME,
   PACK,
+  PACK_ZIP,
   PASSPHRASE,
   shows,
   startModelServer,
@@ -120,6 +121,17 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
       120_000,
     );
     expect(answer).toContain("The synthetic evidence answers the question.");
+    expect(await axe(app)).toEqual([]);
+  });
+
+  test("evidence is added by typed path, a ZIP archive included (#257)", async () => {
+    await go(app, "Evidence");
+    await app.type(".ingest-paths textarea", `"${PACK_ZIP}"`);
+    await click(app, "Add", ".ingest-paths");
+    await app.until(`return ${shows("ZIP archive")}`, 30_000);
+    expect(await axe(app)).toEqual([]);
+    await click(app, "Add the evidence", ".panel");
+    await app.until(`return ${shows("Added 1 of 1 path.")}`, 120_000);
     expect(await axe(app)).toEqual([]);
   });
 

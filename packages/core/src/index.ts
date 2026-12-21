@@ -38,6 +38,7 @@ export * from "#src/schemas/eval-labels.ts";
 export * from "#src/schemas/eval-matrix.ts";
 export * from "#src/schemas/eval-report.ts";
 export * from "#src/schemas/eval-run.ts";
+export * from "#src/schemas/evidence-path.ts";
 export * from "#src/schemas/export-checks.ts";
 export * from "#src/schemas/fieldwork.ts";
 export * from "#src/schemas/gui-actions.ts";

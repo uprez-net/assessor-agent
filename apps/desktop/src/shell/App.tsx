@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import { Icon } from "#src/kit/icons.tsx";
 import { Overlays } from "#src/kit/Overlays.tsx";
 import { SCREEN_VIEWS } from "#src/screens/index.tsx";
 import { useApp, useSettings, useUi } from "#src/shell/context.ts";
 import { HeaderBar } from "#src/shell/HeaderBar.tsx";
-import { SCREEN_LABELS } from "#src/shell/labels.ts";
+import { SCREEN_ICONS, SCREEN_INTROS, SCREEN_LABELS } from "#src/shell/labels.ts";
 import { Nav } from "#src/shell/Nav.tsx";
 import { WorkStrip } from "#src/shell/WorkStrip.tsx";
 import { resolveTheme } from "#src/state/settings.ts";
@@ -53,8 +54,10 @@ export function App() {
         <main className="main" aria-labelledby="screen-title">
           <div className="main-inner">
             <h1 id="screen-title" className="screen-title">
+              <Icon name={SCREEN_ICONS[screen]} />
               {SCREEN_LABELS[screen]}
             </h1>
+            <p className="screen-intro">{SCREEN_INTROS[screen]}</p>
             {View === undefined ? <p className="empty">This screen is not ready yet.</p> : <View />}
           </div>
         </main>

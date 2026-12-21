@@ -2,6 +2,7 @@ import { aaError, type GuiRequest, type Result } from "@aa/core";
 import { answerProblem, promptOf } from "#src/gui/bridge.ts";
 import { guiActionSpec, listEngagements } from "#src/gui/catalog.ts";
 import { evidenceDetail, listEvidence } from "#src/gui/evidence.ts";
+import { checkEvidencePaths } from "#src/gui/evidence-paths.ts";
 import { engagementHandlers } from "#src/gui/lifecycle.ts";
 import { type Handler, on, type RequestContext } from "#src/gui/session.ts";
 import { assessorName } from "#src/review/run.ts";
@@ -128,6 +129,10 @@ export const GUI_HANDLERS: Readonly<Record<GuiRequest["request"], Handler>> = {
   "review.close": on<"review.close">(async (_request, context) => context.review.close()),
   "evidence.list": evidenceList,
   "evidence.detail": evidenceOne,
+  "evidence.check": on<"evidence.check">(async (request, context) => {
+    const items = await checkEvidencePaths(request.paths);
+    context.options.emit({ event: "evidenceChecks", requestId: context.id, items });
+  }),
   setIdleMinutes: on<"setIdleMinutes">(async (request, context) =>
     context.session.setIdleMinutes(request.minutes),
   ),

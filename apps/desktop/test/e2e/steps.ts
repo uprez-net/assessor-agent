@@ -14,6 +14,16 @@ export const MODEL = "synthetic-model";
 
 const ROOT = join(import.meta.dir, "..", "..", "..", "..");
 export const PACK = join(ROOT, "packages", "eval", "fixtures", "pack", "policies");
+/** The synthetic pack's ZIP upload, added by typed path (#257). */
+export const PACK_ZIP = join(
+  ROOT,
+  "packages",
+  "eval",
+  "fixtures",
+  "pack",
+  "archives",
+  "client-upload-2026-10.zip",
+);
 const AXE = readFileSync(join(ROOT, "node_modules", "axe-core", "axe.min.js"), "utf8");
 
 /** The headings the app gives a failed action (kit/errors.ts). */
