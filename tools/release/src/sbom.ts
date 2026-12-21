@@ -1,3 +1,4 @@
+import { type Crate, crateComponents, crateDependencies } from "#src/cargo-lock.ts";
 import type { Inventory, PackageId, PackageRecord } from "#src/inventory.ts";
 
 /** CycloneDX JSON, spec version 1.6 (https://cyclonedx.org/docs/1.6/json/). */
@@ -80,7 +81,8 @@ function component(pkg: PackageRecord): Record<string, unknown> {
 }
 
 /**
- * A CycloneDX SBOM for the product from its package inventory and the Bun runtime version, with
+ * A CycloneDX SBOM for the product from its package inventory, the Bun runtime version and the
+ * desktop app's Rust crates (optional: only the app carries them), with
  * the dependency graph (product to runtime and direct packages, each package to what it requires).
  * Deterministic: the time stamp is SOURCE_DATE_EPOCH and there is no random serial number, so two
  * builds give the same bytes.
@@ -90,6 +92,7 @@ export function buildSbom(
   runtimeVersion: string,
   timestamp: string,
   inventory: Inventory,
+  crates: readonly Crate[] = [],
 ): Record<string, unknown> {
   const productRef = `${product.name}@${product.version}`;
   const runtimeRef = runtimePurl(runtimeVersion);
@@ -107,7 +110,11 @@ export function buildSbom(
         version: product.version,
       },
     },
-    components: [runtimeComponent(runtimeVersion), ...inventory.packages.map(component)],
+    components: [
+      runtimeComponent(runtimeVersion),
+      ...inventory.packages.map(component),
+      ...crateComponents(crates),
+    ],
     dependencies: [
       { ref: productRef, dependsOn: [runtimeRef, ...inventory.direct.map(purlOf)] },
       { ref: runtimeRef, dependsOn: [] },
@@ -115,6 +122,7 @@ export function buildSbom(
         ref: purlOf(pkg),
         dependsOn: pkg.dependsOn.map(purlOf),
       })),
+      ...crateDependencies(crates),
     ],
   };
 }

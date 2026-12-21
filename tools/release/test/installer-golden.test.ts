@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Target } from "@aa/tools-build/targets";
+import {
+  DESKTOP_TARGETS,
+  desktopComponentPlist,
+  infoPlist,
+  nfpmDesktopConfig,
+} from "#src/installer/desktop.ts";
 import { installShHeader } from "#src/installer/install-sh.ts";
 import { nfpmConfig, POSTINSTALL } from "#src/installer/linux.ts";
 import {
@@ -91,5 +97,61 @@ describe("Linux (.deb, .rpm, .apk and install.sh)", () => {
   }
   test("the post-install script of every package", async () => {
     await golden("linux-postinstall.sh", POSTINSTALL);
+  });
+});
+
+describe("the desktop app option (P14-T16)", () => {
+  test(".msi: a Desktop app feature, off unless chosen or INSTALLDESKTOP=1", async () => {
+    const wxs = wixSource({ version: VERSION, target: "bun-windows-x64", desktop: true });
+    await golden("bun-windows-x64.desktop.wxs", wxs);
+    expect(wxs).toContain('Level="1000"');
+    expect(wxs).toContain('Condition="INSTALLDESKTOP = 1"');
+    expect(wxs).toContain("WixUI_FeatureTree");
+  });
+  test(".pkg: a Desktop app choice on Customise, off unless chosen", async () => {
+    const xml = distributionXml({ version: VERSION, target: "bun-darwin-arm64", desktop: true });
+    await golden("bun-darwin-arm64.desktop.distribution.xml", xml);
+    expect(xml).toContain('start_selected="false"');
+    expect(xml).toContain('customize="allow"');
+    await golden("macos-desktop-components.plist", desktopComponentPlist());
+    await golden("macos-Info.plist", infoPlist(VERSION));
+  });
+  test(".deb and .rpm: assessor-agent-desktop depends on the same aa and WebKitGTK", async () => {
+    for (const format of ["deb", "rpm"] as const) {
+      const config = nfpmDesktopConfig({
+        version: VERSION,
+        target: "bun-linux-x64",
+        epoch: EPOCH,
+        format,
+        stage: "/stage/desktop",
+        files: ["assessor-agent-desktop", "assessor-agent.png"],
+        entry: "/work/assessor-agent.desktop",
+      });
+      await golden(`bun-linux-x64.desktop.${format}.nfpm`, `${JSON.stringify(config, null, 2)}\n`);
+      expect(config.depends[0]).toContain(VERSION);
+    }
+  });
+  test("install.sh: asks, default no, or --desktop; adds the menu entry", async () => {
+    const script = installShHeader({
+      version: VERSION,
+      target: "bun-linux-x64",
+      payloadSha256: SHA,
+      desktop: true,
+    });
+    await golden("bun-linux-x64.desktop.install.sh", script);
+    expect(script).toContain("Install the desktop app too? [y/N]");
+    expect(script).toContain("--desktop) desktop=1 ;;");
+    expect(
+      installShHeader({ version: VERSION, target: "bun-linux-x64", payloadSha256: SHA }),
+    ).not.toContain("desktop app");
+  });
+  test("the app is built for glibc Linux x64, macOS and Windows x64; Alpine never asks", () => {
+    expect(DESKTOP_TARGETS).toEqual([
+      "bun-linux-x64",
+      "bun-darwin-arm64",
+      "bun-darwin-x64",
+      "bun-windows-x64",
+    ]);
+    expect(DESKTOP_TARGETS.some((target) => target.endsWith("-musl"))).toBe(false);
   });
 });

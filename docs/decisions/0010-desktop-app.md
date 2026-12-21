@@ -42,7 +42,7 @@ Assessors asked to do everything Assessor Agent does without a terminal: first-r
 | `tauri-build` crate | 2.8.1 | Apache-2.0 OR MIT | build script |
 | `tauri-plugin-dialog` crate | 2.9.0 | Apache-2.0 OR MIT | native file and folder dialogs |
 | `tauri-plugin-opener` crate | 2.7.3 | Apache-2.0 OR MIT | reveal a path in the file manager |
-| `tauri-plugin-single-instance` crate | 2.5.5 | Apache-2.0 OR MIT | a second launch focuses the first (see "Asked for approval") |
+| `tauri-plugin-single-instance` crate | 2.5.5 | Apache-2.0 OR MIT | a second launch focuses the first |
 | `serde`, `serde_json` crates | 1.0.230, 1.0.157 | MIT OR Apache-2.0 | already pulled in by Tauri; used for line framing |
 | `@tauri-apps/api` | 2.13.0 | Apache-2.0 OR MIT | webview: invoke and events |
 | `react-dom` | 19.3.1 | MIT | webview |
@@ -51,7 +51,7 @@ Assessors asked to do everything Assessor Agent does without a terminal: first-r
 
 React 19.3.1 was already approved for the terminal app. Every JavaScript package is on the approved list that `tools/checks/src/approved.ts` and `bun run check:approved-deps` enforce. Cargo versions are pinned exactly (`=x.y.z`) and `Cargo.lock` is committed. No shell plugin is used: the shell starts the sidecar with Rust's standard library, so there is nothing for the webview to spawn. The JavaScript wrappers of the dialog and opener plugins are not added either; the webview calls their commands through `@tauri-apps/api`.
 
-**Asked for approval in the pull request** (not added beyond the list without it): `tauri-plugin-single-instance` and `@types/react-dom` are read as parts of "Tauri 2 crates and plugins" and "React (with react-dom)"; `axe-core` for automated accessibility checks is **not** added (see Consequences).
+**Approved by the product owner on 21 December 2026:** `tauri-plugin-single-instance` and `@types/react-dom`, as parts of "Tauri 2 crates and plugins" and "React (with react-dom)"; `axe-core` 4.14.1 (MPL-2.0, test-only) for the automated accessibility checks, with a licence exception for that one package; the recovery code is shown once with Copy only and never written to a file by the app; and the end-to-end WebDriver client may reach `tauri-driver` on 127.0.0.1 only, from that one test file, as a narrow, tested exception in the network check.
 
 ### Security model
 
@@ -92,4 +92,4 @@ The shape was proved end to end before any screen was built, against the synthet
 - One more release artefact per platform inside the existing installers, and a Rust toolchain in CI for the desktop jobs only.
 - A new terminal app action needs a GUI entry point; the coverage test enforces it.
 - The CLI's audit records, refusals and results are the app's by construction; tests compare the sidecar's results with `--json`.
-- Automated accessibility checks use the repo's own checks (labels, roles, contrast of the theme tokens, keyboard order) until `axe-core` (MPL-2.0) is approved; that approval, and whether MPL-2.0 is acceptable to the licence gate, is asked in the pull request.
+- Automated accessibility checks run `axe-core` inside the real webview through tauri-driver, beside the repo's own checks (labels, roles, contrast of the theme tokens, keyboard order).

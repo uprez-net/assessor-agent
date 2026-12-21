@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type FileDigest, parseSums, SUMS_FILE } from "@aa/core";
 import { runBuild } from "@aa/tools-build/run";
 import type { Target } from "@aa/tools-build/targets";
 import { EMBEDDED_DATA } from "@aa/tools-checks/embedded-data";
 import { BUNDLE_DOCS, licenceFiles, missingFiles } from "#src/bundle.ts";
+import { CARGO_LOCK, parseCargoLock } from "#src/cargo-lock.ts";
 import { compareSums, describeDiff, isIdentical } from "#src/checksums.ts";
 import type { Command } from "#src/cli-args.ts";
 import {
@@ -20,6 +21,7 @@ import {
 import { epochToIso, reproducibleEnv } from "#src/epoch.ts";
 import { listFiles, writeSums } from "#src/files.ts";
 import { buildInstallers } from "#src/installer/build.ts";
+import { stageDesktop } from "#src/installer/desktop-stage.ts";
 import { readInventory } from "#src/inventory.ts";
 import {
   disallowed,
@@ -157,7 +159,14 @@ export async function run(command: Command): Promise<number> {
       return reproduce(command.targets);
     case "sbom": {
       const timestamp = epochToIso(resolveEpoch(process.env));
-      const sbom = buildSbom(readProduct(undefined), runtimeVersion(), timestamp, inventory());
+      const crates = parseCargoLock(readFileSync(CARGO_LOCK, "utf8"));
+      const sbom = buildSbom(
+        readProduct(undefined),
+        runtimeVersion(),
+        timestamp,
+        inventory(),
+        crates,
+      );
       await writeOut(command.outDir, SBOM_FILE, formatSbom(sbom));
       return 0;
     }
@@ -199,6 +208,8 @@ export async function run(command: Command): Promise<number> {
     }
     case "installer":
       return buildInstallers(command);
+    case "desktop":
+      return stageDesktop(command);
     case "compare":
       return reportComparison(await readSums(command.first), await readSums(command.second));
     case "version":

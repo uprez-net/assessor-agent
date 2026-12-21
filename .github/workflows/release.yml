@@ -5,8 +5,8 @@
 # -> on a v* tag only, in the `release` environment: sign (release-sign.yml: sign-macos,
 # signed-macos, sign-windows) -> draft (no secrets; the offline bundle, P7-T2) -> offline install
 # check on six platforms with networking blocked -> installers (Phase 13, decision 0009: .msi, .pkg,
-# .deb, .rpm, .apk, install.sh; unsigned) -> installer check on all eight targets with networking
-# blocked -> the installers join the draft -> sign-sums (minisign) -> assets (one archive per
+# .deb, .rpm, .apk, install.sh; unsigned; each offers the desktop app, Phase 14) -> installer
+# check on all eight targets with networking blocked -> the installers join the draft -> sign-sums (minisign) -> assets (one archive per
 # target and every installer attached to the tag's GitHub release, which release-publish.yml made
 # from the changelog).
 # A tag run is a pushed v* tag, or a run on a v* tag that release-publish.yml starts after a
@@ -476,7 +476,7 @@ jobs:
     needs: [verify, draft]
     if: ${{ !cancelled() && needs.draft.result == 'success' }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -550,9 +550,32 @@ jobs:
           "WIX_UI_EXT=$(Join-Path $ui 'wixext5\WixToolset.UI.wixext.dll')" >> $env:GITHUB_ENV
       - name: SOURCE_DATE_EPOCH is the commit time
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      # Phase 14 (#245): the desktop app, offered by each installer, built with the Rust toolchain
+      # pinned in apps/desktop/src-tauri/rust-toolchain.toml and Cargo.lock (--locked).
+      - name: WebKitGTK for the desktop app (Linux)
+        if: matrix.family == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev
+      - name: build the desktop app and stage it for the installers
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: |
+          set -euo pipefail
+          bun run build:desktop-ui
+          case "$FAMILY" in
+            linux) builds="x86_64-unknown-linux-gnu:bun-linux-x64" ;;
+            macos) builds="aarch64-apple-darwin:bun-darwin-arm64 x86_64-apple-darwin:bun-darwin-x64" ;;
+            windows) builds="x86_64-pc-windows-msvc:bun-windows-x64" ;;
+          esac
+          exe=assessor-agent-desktop
+          [ "$FAMILY" = windows ] && exe="$exe.exe"
+          for build in $builds; do
+            triple="${build%%:*}" target="${build#*:}"
+            (cd apps/desktop/src-tauri && rustup target add "$triple" && cargo build --locked --release --features custom-protocol --target "$triple")
+            bun run release desktop --target "$target" --program "apps/desktop/src-tauri/target/$triple/release/$exe"
+          done
       - name: build the installers
         # TARGETS is a list of --target flags; word splitting is meant.
-        run: bun run release installer --from dist/draft --out dist/installers $TARGETS
+        run: bun run release installer --from dist/draft --out dist/installers --desktop dist/desktop $TARGETS
       - name: notice that the installers are unsigned
         if: env.SIGNING == 'true' && matrix.family != 'linux'
         run: echo "::notice title=Installers unsigned::The ${{ matrix.family }} installers are not code-signed (decision 0009); docs/install.md tells users to check SHA256SUMS."
@@ -611,7 +634,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo install -d -m 700 /tmp/aa-data && sudo sh -c 'umask 077 && echo keep > /tmp/aa-data/keep'
-          deb="$(ls installers/assessor-agent-*-"$PLATFORM".deb)"
+          deb="$(ls installers/assessor-agent-[0-9]*-"$PLATFORM".deb)"
           sudo dpkg -i "$deb"
           test -L /usr/bin/aa
           "$CHECKS_SH" "bundle sandbox ocr" sudo env AA_DATA_DIR=/tmp/aa-data unshare --net /usr/bin/aa
@@ -624,7 +647,7 @@ jobs:
         if: runner.os == 'Linux' && !matrix.musl
         run: |
           set -euo pipefail
-          rpm="$(basename "$(ls installers/assessor-agent-*-"$PLATFORM".rpm)")"
+          rpm="$(basename "$(ls installers/assessor-agent-[0-9]*-"$PLATFORM".rpm)")"
           docker run -d --name aa-rpm --network none -v "$PWD/installers:/pkg:ro" fedora:42 sleep infinity
           inside() { docker exec aa-rpm "$@"; }
           inside sh -c 'umask 077 && mkdir /root/aa-data && echo keep > /root/aa-data/keep'
@@ -635,6 +658,26 @@ jobs:
           inside rpm -e assessor-agent
           inside sh -c 'test ! -e /usr/bin/aa && test ! -e /opt/assessor-agent && test -f /root/aa-data/keep'
           docker rm -f aa-rpm > /dev/null
+      - name: desktop app, .deb and install.sh (install with the option, check, remove)
+        if: matrix.target == 'bun-linux-x64'
+        run: |
+          set -euo pipefail
+          sudo apt-get update > /dev/null && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 > /dev/null
+          sudo dpkg -i installers/assessor-agent-[0-9]*-"$PLATFORM".deb installers/assessor-agent-desktop-*-"$PLATFORM".deb
+          test -x /opt/assessor-agent/desktop/assessor-agent-desktop
+          test -f /usr/share/applications/assessor-agent.desktop
+          sudo dpkg -r assessor-agent-desktop
+          test ! -e /opt/assessor-agent/desktop && test -L /usr/bin/aa
+          sudo dpkg -r assessor-agent
+          script="$(ls installers/assessor-agent-*-"$PLATFORM"-install.sh)"
+          sh "$script" --non-interactive --desktop
+          test -x "$HOME/.local/lib/assessor-agent/desktop/assessor-agent-desktop"
+          test -f "$HOME/.local/share/applications/assessor-agent.desktop"
+          sh "$script" --non-interactive
+          test ! -e "$HOME/.local/lib/assessor-agent/desktop"
+          sh "$script" --uninstall
+          test ! -e "$HOME/.local/share/applications/assessor-agent.desktop" && test ! -e "$HOME/.local/lib/assessor-agent"
+          sudo test -f /tmp/aa-data/keep
       - name: install.sh (install, check, again, uninstall)
         if: runner.os == 'Linux' && !matrix.musl
         run: |
@@ -716,6 +759,14 @@ jobs:
           fi
           # The data root is nobody's and owner-only, so only root can look inside it.
           sudo test -f /tmp/aa-data/keep || fail "the data root lost its marker"
+      - name: desktop app, .pkg (install with the choice, check, uninstall)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          sudo installer -pkg "$(ls installers/assessor-agent-*-"$PLATFORM".pkg)" -applyChoiceChangesXML tools/release/macos/desktop-choices.xml -target /
+          test -x "/Applications/Assessor Agent.app/Contents/MacOS/assessor-agent-desktop"
+          sudo /usr/local/assessor-agent/uninstall.sh
+          test ! -e "/Applications/Assessor Agent.app" && test ! -e /usr/local/assessor-agent
       - name: remove the pf rule (macOS)
         if: always() && runner.os == 'macOS'
         run: |
@@ -765,6 +816,20 @@ jobs:
           $entries = $userPath -split ";" | ForEach-Object { $_.TrimEnd("\") }
           if ($entries -contains $env:AA_BIN) { throw "the PATH entry is still there" }
           if (Test-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Assessor Agent.lnk")) { throw "the shortcut is still there" }
+          if (-not (Test-Path (Join-Path $env:AA_DATA_DIR "keep"))) { throw "the settings were removed" }
+      - name: desktop app, .msi (install with INSTALLDESKTOP=1, check, uninstall)
+        if: matrix.target == 'bun-windows-x64'
+        shell: pwsh
+        run: |
+          $run = Start-Process msiexec.exe -ArgumentList "/i `"$env:MSI`" INSTALLDESKTOP=1 /qn" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "msiexec /i INSTALLDESKTOP=1 exited with $($run.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA "Programs\Assessor Agent\desktop\Assessor Agent.exe"
+          if (-not (Test-Path $app)) { throw "no $app" }
+          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Assessor Agent (desktop app).lnk"
+          if (-not (Test-Path $shortcut)) { throw "no desktop app shortcut" }
+          $run = Start-Process msiexec.exe -ArgumentList "/x `"$env:MSI`" /qn" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "msiexec /x exited with $($run.ExitCode)" }
+          if (Test-Path $app) { throw "the desktop app is still there" }
           if (-not (Test-Path (Join-Path $env:AA_DATA_DIR "keep"))) { throw "the settings were removed" }
 
   # The installers join the draft once every one of them installed and uninstalled cleanly, and

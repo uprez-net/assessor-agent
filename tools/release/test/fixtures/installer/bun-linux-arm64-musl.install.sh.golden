@@ -5,12 +5,12 @@
 set -eu
 VERSION='0.2.1'
 PAYLOAD_SHA256='0000000000000000000000000000000000000000000000000000000000000000'
-PAYLOAD_LINE=75
+PAYLOAD_LINE=76
 usage() {
   echo "usage: sh $0 [--system] [--non-interactive] [--uninstall]"
   echo "  installs Assessor Agent $VERSION to ~/.local (no root), or /usr/local with --system"
 }
-system=0 interactive=1 action=install
+system=0 interactive=1 action=install desktop=0
 for arg in "$@"; do
   case "$arg" in
     --system) system=1 ;;
@@ -21,9 +21,9 @@ for arg in "$@"; do
   esac
 done
 if [ "$system" = 1 ]; then
-  root=/usr/local/lib/assessor-agent link=/usr/local/bin/aa
+  root=/usr/local/lib/assessor-agent link=/usr/local/bin/aa apps=/usr/local/share/applications
 else
-  root="$HOME"/.local/lib/assessor-agent link="$HOME"/.local/bin/aa
+  root="$HOME"/.local/lib/assessor-agent link="$HOME"/.local/bin/aa apps="$HOME"/.local/share/applications
 fi
 bindir=$(dirname "$link")
 remove_link() {
@@ -34,6 +34,7 @@ remove_link() {
 if [ "$action" = uninstall ]; then
   remove_link
   rm -rf "$root"
+  rm -f "$apps/assessor-agent.desktop"
   echo "Removed Assessor Agent from $root. Your settings and engagements are kept."
   exit 0
 fi

@@ -34,12 +34,16 @@ pub enum Status {
 }
 
 /// The folders an installer puts the release tree in (decision 0009), newest layout first. The
-/// app's own folder comes first of all: the `.msi` and the developer build put `aa` beside it.
+/// app's own folder comes first of all (the developer build puts `aa` beside it), then the folder
+/// above it: every installer puts the app in `desktop/` inside the CLI's own install folder.
 fn install_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             roots.push(dir.to_path_buf());
+            if let Some(parent) = dir.parent() {
+                roots.push(parent.to_path_buf());
+            }
             // Inside a macOS bundle: Assessor Agent.app/Contents/MacOS, with the engine in Resources.
             roots.push(dir.join("..").join("Resources"));
         }
