@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Ink components: review screen, progress, tables",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
   },
   "imports": {
     "#src/*": "./src/*"

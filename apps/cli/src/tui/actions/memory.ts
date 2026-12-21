@@ -49,16 +49,16 @@ const add: TuiAction = {
   ],
   async run(context, values) {
     const kind = requiredField(values, "kind", "Kind", parseKind);
-    if (!kind.ok) return showError(context.store, "Memory", kind.error);
+    if (!kind.ok) return showError(context, "Memory", kind.error);
     const controls = parsedField(values, "controls", "Controls", parseControls);
-    if (!controls.ok) return showError(context.store, "Memory", controls.error);
+    if (!controls.ok) return showError(context, "Memory", controls.error);
     const request = {
       kind: kind.value,
       text: textOf(values, "text"),
       ismIds: controls.value ?? [],
     };
     report(
-      context.store,
+      context,
       "Memory",
       await runAdd(opened(context), request, context.deps.clock),
       renderAddText,
@@ -78,14 +78,14 @@ const list: TuiAction = {
   ],
   async run(context, values) {
     const kind = parsedField(values, "kind", "Kind", parseKind);
-    if (!kind.ok) return showError(context.store, "Memory", kind.error);
+    if (!kind.ok) return showError(context, "Memory", kind.error);
     const controls = parsedField(values, "controls", "Controls", parseControls);
-    if (!controls.ok) return showError(context.store, "Memory", controls.error);
+    if (!controls.ok) return showError(context, "Memory", controls.error);
     const filter = {
       ...(kind.value !== undefined && { kinds: [kind.value] }),
       ...(controls.value !== undefined && { ismIds: controls.value }),
     };
-    report(context.store, "Memory", await runList(opened(context), filter), renderListText);
+    report(context, "Memory", await runList(opened(context), filter), renderListText);
   },
 };
 
@@ -112,11 +112,11 @@ const search: TuiAction = {
   async run(context, values) {
     const text = textOf(values, "query");
     const query = parseQuery(text);
-    if (!query.ok) return showError(context.store, "Memory search", query.error);
+    if (!query.ok) return showError(context, "Memory search", query.error);
     const limit = parsedField(values, "limit", "Hits to show", parseLimit);
-    if (!limit.ok) return showError(context.store, "Memory search", limit.error);
+    if (!limit.ok) return showError(context, "Memory search", limit.error);
     const kind = parsedField(values, "kind", "Kind", parseKind);
-    if (!kind.ok) return showError(context.store, "Memory search", kind.error);
+    if (!kind.ok) return showError(context, "Memory search", kind.error);
     const request = {
       query: query.value,
       text,
@@ -126,7 +126,7 @@ const search: TuiAction = {
       filter: kind.value === undefined ? {} : { kinds: [kind.value] },
     };
     const result = await runMemorySearch(opened(context), request, context.deps);
-    report(context.store, `Memory search: ${text}`, result, renderMemorySearchText);
+    report(context, `Memory search: ${text}`, result, renderMemorySearchText);
   },
 };
 
@@ -144,12 +144,12 @@ const edit: TuiAction = {
   ],
   async run(context, values) {
     const id = requiredField(values, "id", "Item id", parseItemId);
-    if (!id.ok) return showError(context.store, "Memory", id.error);
+    if (!id.ok) return showError(context, "Memory", id.error);
     const controls = parsedField(values, "controls", "Controls", parseControls);
-    if (!controls.ok) return showError(context.store, "Memory", controls.error);
+    if (!controls.ok) return showError(context, "Memory", controls.error);
     const request = { id: id.value, text: optionalText(values, "text"), ismIds: controls.value };
     report(
-      context.store,
+      context,
       "Memory",
       await runEdit(opened(context), request, context.deps.clock),
       renderEditText,
@@ -167,14 +167,14 @@ const remove: TuiAction = {
   fields: [idField],
   async run(context, values) {
     const id = requiredField(values, "id", "Item id", parseItemId);
-    if (!id.ok) return showError(context.store, "Memory", id.error);
+    if (!id.ok) return showError(context, "Memory", id.error);
     const sure = await context.deps.prompter.confirm({
       message: `Delete memory item ${id.value}? The delete is audited and cannot be undone.`,
       initialValue: false,
     });
     if (!sure.ok || !sure.value) return;
     report(
-      context.store,
+      context,
       "Memory",
       await runDelete(opened(context), id.value, context.deps.clock),
       renderDeleteText,

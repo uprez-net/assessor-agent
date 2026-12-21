@@ -9,7 +9,9 @@ its outputs. A skipped job reports as skipped, which GitHub counts as passing.
 
 ```
 scope ─┬─ static checks ──────┬─ verify ───────────────┐
-       ├─ test (1/3 … 3/3) ───┘                        │
+       ├─ test (1/3 … 3/3) ───┤                        │
+       ├─ sandbox, desktop ───┤                        │
+       ├─ desktop end to end ─┘                        │
        └─ compile (8 targets) ─┬─ build (all targets) ─┼─ passed
                                ├─ smoke (6 runners) ───┤
                                └─ smoke (2 musl) ──────┘
@@ -21,6 +23,16 @@ scope ─┬─ static checks ──────┬─ verify ──────
   files on every core of its runner, with a 15 s default per-test timeout (5 s when run alone)
   because files share the cores. Nightly and manual runs add the slow checks and use one
   shard, so the full evaluation suite's report is a single `eval-report` artefact.
+- **desktop** (Linux, macOS, Windows): the desktop shell's `cargo fmt`, `clippy` and tests, a
+  release build of the app and `bun test apps/desktop`.
+- **desktop end to end** (Linux): the debug app driven through `tauri-driver` and
+  WebKitWebDriver under Xvfb, with the compiled `aa` as its engine and the synthetic model server on 127.0.0.1: first run, a
+  new NC engagement, ingest of the synthetic pack, search, ask, controls, map, gaps, review with
+  details, an RFI raised and closed, export, seal, seal verify, audit verify, lock and destroy, an
+  axe-core accessibility scan of the main screens, and a search of the data folder and the
+  webview's storage for client text in clear
+  (`apps/desktop/test/e2e`, named `*.e2e.ts` so the ordinary test run leaves it out). macOS has no
+  WebDriver for its webview, so the window there is checked by hand before a release.
 - **verify** and **build (all targets)** only collect results: each passes when the jobs before it
   passed or were not needed. They, and the smoke jobs, keep the names `main`'s ruleset requires.
 - **compile**: one runner per target, each cross-compiling on Linux, so smoke starts as soon as

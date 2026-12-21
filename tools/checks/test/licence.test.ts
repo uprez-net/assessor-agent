@@ -117,6 +117,19 @@ describe("check:licence", () => {
     expect(rulesOf(withDeclared("GPL-3.0-only"))).toEqual(["licence/not-allowed"]);
   });
 
+  test("allows a reviewed exception only for its exact version and licence", () => {
+    const at = (version: string, licence: string) =>
+      checkLicence(
+        memoryRepo({
+          "bun.lock": lockfile({ "axe-core": [`axe-core@${version}`, "", {}, ""] }),
+          "node_modules/axe-core/package.json": manifest("axe-core", licence),
+        }),
+      );
+    expect(at("4.14.1", "MPL-2.0").violations).toEqual([]);
+    expect(rulesOf(at("4.14.2", "MPL-2.0"))).toEqual(["licence/not-allowed"]);
+    expect(rulesOf(at("4.14.1", "GPL-3.0-only"))).toEqual(["licence/not-allowed"]);
+  });
+
   test("fails on a locked package that is not installed, or a missing bun.lock", () => {
     const missing = memoryRepo({ "bun.lock": lockfile({ ghost: ["ghost@1.0.0", "", {}, ""] }) });
     expect(rulesOf(checkLicence(missing))).toEqual(["licence/not-installed"]);

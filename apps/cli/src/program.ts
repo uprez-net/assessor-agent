@@ -8,6 +8,7 @@ import { registerDestroy } from "#src/commands/destroy.ts";
 import { registerDoctor } from "#src/commands/doctor.ts";
 import { registerExport } from "#src/commands/export.ts";
 import { registerGaps } from "#src/commands/gaps.ts";
+import { registerGui } from "#src/commands/gui.ts";
 import { registerIndex } from "#src/commands/index-rebuild.ts";
 import { registerIngest } from "#src/commands/ingest.ts";
 import { registerInit } from "#src/commands/init.ts";
@@ -58,6 +59,11 @@ export interface ProgramDeps {
   readonly reviewTerminal: ReviewTerminal;
   /** Where `aa tui` draws the app; tests drive its controller themselves. */
   readonly appTerminal: AppTerminal;
+  /** The desktop sidecar's channel (`aa __gui`): request lines in on stdin, events out on stdout. */
+  readonly guiChannel: {
+    readonly input: () => ReadableStream<Uint8Array>;
+    readonly write: (line: string) => void;
+  };
 }
 
 /** What a command gets: the program's dependencies and where warnings go. */
@@ -101,5 +107,6 @@ export function buildProgram(overrides: Partial<ProgramDeps> = {}): Command {
   registerSupport(program, deps);
   registerTui(program, deps);
   registerParseWorker(program);
+  registerGui(program, deps);
   return program;
 }

@@ -10,3 +10,6 @@ coverage/
 .env
 .env.*
 !.env.example
+# The desktop crate's build output and generated schemas.
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

@@ -1,6 +1,5 @@
 import { constants, type FileHandle, lstat, open } from "node:fs/promises";
-import { aaError, err, fromPromise, ok, type Result } from "@aa/core";
-import { MIN_PASSPHRASE_LENGTH } from "@aa/crypto";
+import { aaError, err, fromPromise, MIN_PASSPHRASE_LENGTH, ok, type Result } from "@aa/core";
 import type { Env } from "#src/data-root.ts";
 import type { Prompter } from "#src/prompt/prompter.ts";
 
@@ -106,6 +105,14 @@ async function readPassphraseFile(path: string): Promise<Result<string>> {
 const NEW_PASSPHRASE_HELP =
   "It protects the engagement's keys. Where the OS keychain works, the keychain unlocks the engagement for you, so you are rarely asked; the passphrase is still needed to destroy it and where there is no keychain. If it is lost, only the recovery code opens the engagement.";
 
+/** The masked prompts that ask for a secret, so a front end can tell which secret each wants. */
+export const SECRET_PROMPTS = {
+  passphrase: "Passphrase",
+  newPassphrase: `New passphrase (at least ${MIN_PASSPHRASE_LENGTH} characters)`,
+  repeatPassphrase: "The same passphrase again",
+  recoveryCode: "Recovery code",
+} as const;
+
 /**
  * The passphrase: from `AA_PASSPHRASE_FILE` when it is set (with a warning on stderr), else asked
  * at the terminal. A new passphrase (`aa init`) is asked twice and must be at least
@@ -120,17 +127,17 @@ export async function readPassphrase(
     deps.warn(PASSPHRASE_FILE_WARNING);
     return readPassphraseFile(file);
   }
-  if (purpose === "unlock") return deps.prompter.password({ message: "Passphrase" });
+  if (purpose === "unlock") return deps.prompter.password({ message: SECRET_PROMPTS.passphrase });
   const first = await deps.prompter.password({
-    message: `New passphrase (at least ${MIN_PASSPHRASE_LENGTH} characters)`,
+    message: SECRET_PROMPTS.newPassphrase,
     help: NEW_PASSPHRASE_HELP,
   });
   if (!first.ok) return first;
-  const again = await deps.prompter.password({ message: "The same passphrase again" });
+  const again = await deps.prompter.password({ message: SECRET_PROMPTS.repeatPassphrase });
   if (!again.ok) return again;
   return again.value === first.value ? first : err(MISMATCH);
 }
 
 /** The recovery code, asked at the terminal (masked); it is never read from a file or a flag. */
 export const readRecoveryCode = (deps: SecretDeps): Promise<Result<string>> =>
-  deps.prompter.password({ message: "Recovery code" });
+  deps.prompter.password({ message: SECRET_PROMPTS.recoveryCode });

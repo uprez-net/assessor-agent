@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { type MockModelServer, mockModelServer } from "@aa/llm/testing";
+import { type MockModelServer, mockModelServer, syntheticModel } from "@aa/llm/testing";
 import type { BusyStep } from "@aa/ui";
-import { syntheticModel } from "./agent-support.ts";
 import { auditTrail, newWorld } from "./engagement-support.ts";
 import { rulesWorld } from "./rules-support.ts";
 import { drivenTerminal, opened } from "./tui-support.ts";

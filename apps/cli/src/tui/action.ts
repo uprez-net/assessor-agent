@@ -31,8 +31,24 @@ export interface AppControls {
   quit(): void;
 }
 
+/**
+ * Where a command's result goes as data, besides its text in the conversation: the desktop
+ * sidecar (P14-T2) sends it to the app as the object `--json` prints. The terminal app has none.
+ */
+export type ResultSink = (title: string, value: unknown) => void;
+
+/** Where a command's refusal or failure goes as data, besides its text: the desktop sidecar's. */
+export type FailureSink = (title: string, error: AaError) => void;
+
+/** Where `report` shows a result: the conversation, and the sinks when there are any. */
+export interface ReportTarget {
+  readonly store: ShellStore;
+  readonly results?: ResultSink | undefined;
+  readonly failures?: FailureSink | undefined;
+}
+
 /** What an action is given when it runs. */
-export interface ActionContext {
+export interface ActionContext extends ReportTarget {
   readonly store: ShellStore;
   /** The command dependencies, with the app's prompter and warnings shown as notices. */
   readonly deps: CommandDeps;
@@ -77,22 +93,27 @@ export const errorText = (error: AaError): string => `${error.message} (${error.
 
 /**
  * Shows a command's result in the conversation: the text the CLI prints (its renderer already
- * makes client text terminal-safe), or the error as the CLI prints it. Returns whether it was ok.
+ * makes client text terminal-safe), or the error as the CLI prints it; the value itself goes to
+ * the result sink, if any. Returns whether it was ok.
  */
 export function report<T>(
-  store: ShellStore,
+  target: ReportTarget,
   title: string,
   result: Result<T>,
   render: (value: T) => string,
 ): boolean {
   if (result.ok) {
-    store.append({ kind: "output", title, text: render(result.value).trimEnd(), tone: "plain" });
+    target.results?.(title, result.value);
+    const text = render(result.value).trimEnd();
+    target.store.append({ kind: "output", title, text, tone: "plain" });
   } else {
-    showError(store, title, result.error);
+    showError(target, title, result.error);
   }
   return result.ok;
 }
 
-/** An error in the conversation, as the CLI prints it. */
-export const showError = (store: ShellStore, title: string, error: AaError): void =>
-  void store.append({ kind: "output", title, text: errorText(error), tone: "error" });
+/** An error in the conversation, as the CLI prints it; the error itself to the failure sink. */
+export function showError(target: ReportTarget, title: string, error: AaError): void {
+  target.failures?.(title, error);
+  target.store.append({ kind: "output", title, text: errorText(error), tone: "error" });
+}

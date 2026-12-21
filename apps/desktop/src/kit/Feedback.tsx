@@ -1,0 +1,80 @@
+import type { GuiEventOf } from "@aa/core";
+import type { ReactNode } from "react";
+import { errorView } from "#src/kit/errors.ts";
+import type { LogEntry } from "#src/state/app-state.ts";
+
+/** An empty state: what is missing and the one thing to do about it. */
+export function EmptyState({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="empty-state">
+      <p className="empty-title">{title}</p>
+      {children !== undefined && <p className="empty-text">{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+const TONE_WORDS: Readonly<Record<string, string>> = {
+  error: "Error",
+  warning: "Warning",
+  success: "Done",
+  info: "Note",
+};
+
+/** An error as the app shows it: exit code 1, 2 or 3, each in its own words (P14-T15). */
+export function ErrorBanner({
+  error,
+  onReport,
+}: {
+  error: Pick<GuiEventOf<"error">, "code" | "exitCode" | "message">;
+  onReport?: (() => void) | undefined;
+}) {
+  const view = errorView(error);
+  return (
+    <div className={`banner banner-${view.kind}`} role="alert">
+      <p className="banner-heading">{view.heading}</p>
+      <p className="banner-message">{view.message}</p>
+      <p className="banner-next">{view.next}</p>
+      {view.report && onReport !== undefined && (
+        <button type="button" className="button button-quiet" onClick={onReport}>
+          Prepare an issue report
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The newest notices, as toasts that say their tone in words. */
+export function Toasts({ entries }: { entries: readonly LogEntry[] }) {
+  const notices = entries.filter((entry) => entry.title === undefined).slice(-3);
+  return (
+    <div className="toasts" role="log" aria-live="polite" aria-label="Notices">
+      {notices.map((entry) => (
+        <p key={entry.id} className={`toast tone-${entry.tone}`}>
+          {TONE_WORDS[entry.tone] !== undefined && (
+            <span className="tone-label">{TONE_WORDS[entry.tone]}: </span>
+          )}
+          {entry.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The CLI's text for a result, as `aa` prints it, for actions with no table of their own. */
+export function OutputBlock({ entry }: { entry: LogEntry }) {
+  return (
+    <section className={`output tone-${entry.tone}`} aria-label={entry.title ?? "Output"}>
+      {entry.title !== undefined && <h3 className="output-title">{entry.title}</h3>}
+      <pre className="output-text">{entry.text}</pre>
+    </section>
+  );
+}

@@ -1,0 +1,467 @@
+/*
+ * The component kit's styles (P14-T4): forms, dialogs, the palette, work and notices, and the
+ * data table. Colours come only from the theme tokens in app.css.
+ */
+/* Forms. */
+.form {
+  display: grid;
+  gap: 1.1rem;
+}
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+.field-label {
+  font-weight: 500;
+}
+.required {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.field-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.field input,
+.field select,
+.field textarea,
+.table-tools input,
+.palette-input {
+  font: inherit;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+.field-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.field-toggle input {
+  width: auto;
+}
+.field-hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.field-problem {
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.choices {
+  display: grid;
+  gap: 0.25rem;
+}
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+.choice-hint {
+  color: var(--text-muted);
+}
+
+/* Dialogs and the palette. */
+.dialog {
+  width: min(32rem, 92vw);
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.dialog-wide {
+  width: min(44rem, 94vw);
+}
+.dialog-danger {
+  border-color: var(--danger);
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+.dialog-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+.dialog-message {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+.palette-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.palette-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.palette-item[aria-selected="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.palette-meta {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.keys {
+  display: grid;
+  gap: 0.25rem;
+}
+.key-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* Work, results and notices. */
+.work-panel,
+.output,
+.banner,
+.empty-state,
+.drop-zone {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.work-title,
+.output-title,
+.empty-title,
+.drop-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.stages {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.stage-done,
+.stage-state,
+.stage-time {
+  color: var(--text-muted);
+}
+.output-text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+}
+.output.tone-plain {
+  color: var(--text);
+}
+.banner-user {
+  border-left: 4px solid var(--warning);
+}
+.banner-security {
+  border-left: 4px solid var(--danger);
+}
+.banner-internal {
+  border-left: 4px solid var(--info);
+}
+.banner-heading {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+.banner-message,
+.banner-next {
+  margin: 0 0 0.5rem;
+}
+.toasts {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 3.5rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+.toast {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.drop-zone {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  text-align: center;
+}
+.drop-zone.is-over {
+  border-color: var(--focus);
+  background: var(--surface-2);
+}
+.drop-note {
+  color: var(--text-muted);
+}
+.citation {
+  margin: 0.5rem 0;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--border-strong);
+}
+.citation-chip {
+  display: inline-block;
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.citation-file,
+.citation-where {
+  color: var(--text-muted);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+}
+
+/* The data table. */
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.table-tools input {
+  width: 16rem;
+}
+.table-count {
+  color: var(--text-muted);
+}
+.column-chooser summary {
+  cursor: pointer;
+}
+.grid-scroll {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+.grid th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.grid td {
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24rem;
+}
+.grid tr.is-active td {
+  background: var(--surface-2);
+}
+.grid tr.is-active td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.header-button {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sort-mark {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.table-foot {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.gallery section {
+  margin-bottom: 2rem;
+}
+
+/* Screens: panels, the switcher, the setup rail. */
+.panel {
+  margin-bottom: 1.75rem;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.panel-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+.panel-intro,
+.lead {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+.lead {
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.panel-result {
+  margin-top: 1.25rem;
+}
+.switcher {
+  min-width: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  padding: 0.25rem;
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+  width: fit-content;
+}
+.switcher-item {
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.switcher-item[aria-pressed="true"] {
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.steps-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+.steps-rail li[aria-current="step"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.steps-rail li[aria-current="step"] .step-number {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.recovery-code {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.6rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.05em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.fact {
+  display: contents;
+}
+.facts dt {
+  color: var(--text-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.result-view {
+  margin-bottom: 1rem;
+}
+.cli-text summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+/* Evidence. */
+.help summary,
+.queue {
+  color: var(--text-muted);
+}
+.help {
+  margin-bottom: 1rem;
+}
+.help summary {
+  cursor: pointer;
+}
+.queue {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.queue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.chunks {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+}
+.chunk {
+  margin-bottom: 1rem;
+}
+.chunk-entry {
+  margin: 0;
+  color: var(--text-muted);
+}
+.chunk-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.flagged {
+  background: transparent;
+  color: var(--warning);
+  text-decoration: underline wavy;
+}

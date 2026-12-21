@@ -9,6 +9,7 @@ import {
   isKeychainUnavailable,
   KEY_WRAPS_FORMAT_VERSION,
   type KeyStorePort,
+  MIN_PASSPHRASE_LENGTH,
   map,
   ok,
   type Result,
@@ -40,8 +41,7 @@ export interface KeyHierarchyDeps {
   readonly keyStore: KeyStorePort;
 }
 
-/** Shortest passphrase accepted for a new engagement, in Unicode code points after NFC. */
-export const MIN_PASSPHRASE_LENGTH = 12;
+export { MIN_PASSPHRASE_LENGTH };
 
 export const BAD_ENGAGEMENT_ID = aaError("USER_INVALID_ARGUMENT", "Engagement id is invalid");
 const SHORT_PASSPHRASE = aaError(

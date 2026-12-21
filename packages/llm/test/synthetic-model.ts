@@ -1,5 +1,5 @@
 import type { ProposalDraft } from "@aa/core";
-import { completion, type Handler } from "@aa/llm/testing";
+import { completion, type Handler } from "./mock-server.ts";
 
 /**
  * A synthetic model for `aa map`, `aa gaps` and `aa ask` behind the mock model server (P5-T4).

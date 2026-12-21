@@ -6,6 +6,16 @@ import { ModelEndpointUrl, ModelName } from "#src/schemas/model-provider.ts";
 export const SetupStep = z.enum(["welcome", "server", "models", "keychain", "check", "summary"]);
 export type SetupStep = z.infer<typeof SetupStep>;
 
+/** Each setup step's title on screen, the same in the terminal and desktop apps. */
+export const SETUP_STEP_TITLES: Readonly<Record<SetupStep, string>> = {
+  welcome: "Welcome",
+  server: "Model server",
+  models: "Models per role",
+  keychain: "OS keychain",
+  check: "Check the installation",
+  summary: "Summary",
+};
+
 /**
  * The answers `aa setup` works from: its flags, or the JSON file `--from` names, for silent
  * installs. Setup stores none of them; it checks them and prints the `aa init` and `aa model set`

@@ -6,10 +6,9 @@ import {
   type Result,
   type TimerPort,
 } from "@aa/core";
-import { type MockModelServer, mockModelServer } from "@aa/llm/testing";
+import { type MockModelServer, mockModelServer, syntheticModel } from "@aa/llm/testing";
 import type { DecisionRequest, ReviewItem, ReviewScreenProps } from "@aa/ui";
 import type { ReviewTerminal } from "#src/review/run.ts";
-import { syntheticModel } from "./agent-support.ts";
 import { auditTrail, jsonErrorCode, scriptedPrompter } from "./engagement-support.ts";
 import { rulesWorld } from "./rules-support.ts";
 

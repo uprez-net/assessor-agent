@@ -7,7 +7,11 @@ ln -sf "$root/bun-darwin-arm64/aa" "$link"
 if [ -z "${COMMAND_LINE_INSTALL:-}" ]; then
   user=$(stat -f %Su /dev/console || true)
   if [ -n "$user" ] && [ "$user" != root ]; then
-    launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a Terminal "$root/setup.command" || true
+    if [ -d "/Applications/Assessor Agent.app" ]; then
+      launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a "/Applications/Assessor Agent.app" || true
+    else
+      launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a Terminal "$root/setup.command" || true
+    fi
   fi
 fi
 exit 0

@@ -35,9 +35,9 @@ const listAction: TuiAction = {
   async run(context, values) {
     const classification = Classification.parse(textOf(values, "class"));
     const pinned = parsedField(values, "ism", "ISM release", parseIsmVersion);
-    if (!pinned.ok) return showError(context.store, "Controls", pinned.error);
+    if (!pinned.ok) return showError(context, "Controls", pinned.error);
     const result = listControls(context.deps, { classification, pinned: pinned.value });
-    report(context.store, "Controls", result, renderControlsText);
+    report(context, "Controls", result, renderControlsText);
   },
 };
 
@@ -58,9 +58,9 @@ const diff: TuiAction = {
   ],
   async run(context, values) {
     const to = parsedField(values, "to", "Newer release", parseIsmVersion);
-    if (!to.ok) return showError(context.store, "Changes", to.error);
+    if (!to.ok) return showError(context, "Changes", to.error);
     report(
-      context.store,
+      context,
       "Changes",
       await reportChanges(opened(context), context.deps, to.value),
       renderPinnedDiffText,
@@ -97,16 +97,16 @@ export const scopeSet: TuiAction = {
   ],
   async run(context, values) {
     const ismId = requiredField(values, "control", "Control", parseIsmId);
-    if (!ismId.ok) return showError(context.store, "Scope", ismId.error);
+    if (!ismId.ok) return showError(context, "Scope", ismId.error);
     const reason = requiredField(values, "reason", "Reason", parseReason);
-    if (!reason.ok) return showError(context.store, "Scope", reason.error);
+    if (!reason.ok) return showError(context, "Scope", reason.error);
     const change = {
       ismId: ismId.value,
       inScope: textOf(values, "scope") === "in",
       reason: reason.value,
     };
     report(
-      context.store,
+      context,
       "Scope",
       await markScope(opened(context), context.deps, change),
       renderScopeText,
@@ -122,7 +122,7 @@ export const scopeShow: TuiAction = {
   keywords: "aa controls scope list",
   fields: [],
   async run(context) {
-    report(context.store, "Scope", await scopeList(opened(context)), renderScopeText);
+    report(context, "Scope", await scopeList(opened(context)), renderScopeText);
   },
 };
 
@@ -135,7 +135,7 @@ export const rulesShow: TuiAction = {
   fields: [],
   async run(context) {
     report(
-      context.store,
+      context,
       "Rule settings",
       await setSettings(opened(context), {}, []),
       renderSettingsText,
@@ -167,14 +167,14 @@ export const rulesSet: TuiAction = {
   ],
   async run(context, values) {
     const date = parsedField(values, "assessmentDate", "Assessment date", parseDate);
-    if (!date.ok) return showError(context.store, "Rule settings", date.error);
+    if (!date.ok) return showError(context, "Rule settings", date.error);
     const unset = parsedField(values, "unset", "Remove", (value) =>
       value
         .split(/[\s,]+/)
         .filter((name) => name !== "")
         .map(parseSettingName),
     );
-    if (!unset.ok) return showError(context.store, "Rule settings", unset.error);
+    if (!unset.ok) return showError(context, "Rule settings", unset.error);
     const given = Object.fromEntries(
       FILE_SETTINGS.map((name) => [name, textOf(values, name)]).filter(([, path]) => path !== ""),
     );
@@ -183,9 +183,9 @@ export const rulesSet: TuiAction = {
       ...given,
       ...(date.value !== undefined && { assessmentDate: date.value }),
     });
-    if (!changes.ok) return showError(context.store, "Rule settings", changes.error);
+    if (!changes.ok) return showError(context, "Rule settings", changes.error);
     const result = await setSettings(opened(context), changes.value, unset.value ?? []);
-    report(context.store, "Rule settings", result, renderSettingsText);
+    report(context, "Rule settings", result, renderSettingsText);
   },
 };
 

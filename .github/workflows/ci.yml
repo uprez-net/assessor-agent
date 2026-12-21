@@ -7,6 +7,8 @@
 #               the changelog check of a release
 #   test        `bun test --parallel` in three shards (one, with the slow checks, at night)
 #   sandbox     the sandbox tests on a macOS and a Windows runner (#86)
+#   desktop     the desktop app (decision 0010): webview bundle, Tauri shell lint, tests and build
+#               on Linux, macOS and Windows
 #   verify      passes when static, every test shard and the sandbox runs passed or were not
 #               needed; with them it is `bun run verify` (Guardrails, Always 5)
 #   compile     cross-compiles each target on a Linux host, side by side (Platform matrix)
@@ -185,14 +187,136 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun test --timeout 15000 packages/sandbox
 
+  # The desktop app (decision 0010, P14): the webview bundle, then the Tauri shell built and
+  # tested on each desktop platform from the pinned Rust toolchain (apps/desktop/src-tauri/
+  # rust-toolchain.toml). Release builds embed the bundled assets (custom-protocol).
+  desktop:
+    name: desktop (${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.verify == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-24.04 }
+          - { os: macos, runner: macos-15 }
+          - { os: windows, runner: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-install-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      # WebKitGTK and its build headers: the desktop app's one system dependency on Linux (A4).
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev
+      # The toolchain pinned in rust-toolchain.toml, installed by rustup on first use.
+      - name: Rust toolchain
+        working-directory: apps/desktop/src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            apps/desktop/src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/rust-toolchain.toml') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - run: bun run build:desktop-ui
+      - name: format, lint and test the shell
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: build the app
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked --release --features custom-protocol
+      - run: bun test apps/desktop
+
+  # The desktop app in a real window (P14-T17, #246): tauri-driver drives the debug build under
+  # Xvfb through WebKitWebDriver, with the compiled aa as its engine and only the synthetic
+  # evidence pack. Linux only: macOS has no WebDriver for WKWebView, and Windows (msedgedriver
+  # through tauri-driver) is left for a later change; both still build and run their unit tests
+  # in the desktop job above.
+  desktop-e2e:
+    name: desktop end to end (linux)
+    needs: scope
+    if: needs.scope.outputs.verify == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-install-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev webkit2gtk-driver xvfb
+      - name: Rust toolchain
+        working-directory: apps/desktop/src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            apps/desktop/src-tauri/target
+          key: cargo-e2e-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/rust-toolchain.toml') }}
+          restore-keys: cargo-e2e-${{ runner.os }}-
+      - uses: actions/cache@v6
+        id: tauri-driver
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-2.2.0-${{ runner.os }}
+      - if: steps.tauri-driver.outputs.cache-hit != 'true'
+        run: cargo install tauri-driver --version 2.2.0 --locked
+      - run: bun run build:host
+      - run: bun run build:desktop-ui
+      - name: build the app (debug, so it takes the engine from AA_DESKTOP_SIDECAR)
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked
+      - name: drive the app
+        env:
+          AA_E2E_APP: ${{ github.workspace }}/apps/desktop/src-tauri/target/debug/assessor-agent-desktop
+          AA_DESKTOP_SIDECAR: ${{ github.workspace }}/dist/host/aa
+        run: |
+          xvfb-run -a -s "-screen 0 1280x860x24" sh -c '
+            tauri-driver > tauri-driver.log 2>&1 &
+            sleep 2
+            bun test --timeout 300000 ./apps/desktop/test/e2e/desktop.e2e.ts
+          '
+
   verify:
     name: verify
-    needs: [scope, static, test, sandbox]
+    needs: [scope, static, test, sandbox, desktop, desktop-e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: scope, static checks, every test shard and the sandbox runs passed or were not needed
+      - name: scope, static checks, every test shard, the sandbox, desktop and desktop end-to-end runs passed or were not needed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

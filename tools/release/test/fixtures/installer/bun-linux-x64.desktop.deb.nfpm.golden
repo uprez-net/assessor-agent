@@ -1,0 +1,59 @@
+{
+  "name": "assessor-agent-desktop",
+  "arch": "amd64",
+  "platform": "linux",
+  "version": "0.2.1",
+  "release": "1",
+  "section": "utils",
+  "priority": "optional",
+  "maintainer": "Uprez",
+  "vendor": "Uprez",
+  "homepage": "https://github.com/uprez-net/assessor-agent",
+  "description": "Assessor Agent desktop app, over the aa it depends on. This installer is not signed yet: your system may warn that the publisher cannot be verified. Check the file against SHA256SUMS from the release before you run it (INSTALLERS.md).",
+  "mtime": "2025-12-19T00:00:00Z",
+  "depends": [
+    "assessor-agent (= 0.2.1-1)",
+    "libwebkit2gtk-4.1-0"
+  ],
+  "contents": [
+    {
+      "dst": "/opt/assessor-agent/desktop",
+      "type": "dir",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/desktop/assessor-agent-desktop",
+      "dst": "/opt/assessor-agent/desktop/assessor-agent-desktop",
+      "type": "file",
+      "file_info": {
+        "mode": 493,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/stage/desktop/assessor-agent.png",
+      "dst": "/opt/assessor-agent/desktop/assessor-agent.png",
+      "type": "file",
+      "file_info": {
+        "mode": 420,
+        "owner": "root",
+        "group": "root"
+      }
+    },
+    {
+      "src": "/work/assessor-agent.desktop",
+      "dst": "/usr/share/applications/assessor-agent.desktop",
+      "type": "file",
+      "file_info": {
+        "mode": 420,
+        "owner": "root",
+        "group": "root"
+      }
+    }
+  ]
+}

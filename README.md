@@ -27,6 +27,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 
 | Command | Purpose | Model needed |
 |---|---|---|
+| Desktop app (optional) | The same engine in a window: every screen and every command, keyboard first, light, dark and high contrast ([guide](docs/desktop.md)) | for questions |
 | `aa` / `aa tui` | The interactive app: unlock once, ask questions, run every command, choose models and change settings from one screen ([guide](docs/tui.md)) | for questions |
 | `aa init` | Create an engagement (classification, ISM release, model endpoint, keys) | no |
 | `aa ingest <path>` | Hash, encrypt, parse and index evidence | embeddings only |
@@ -52,6 +53,11 @@ One binary per target, built with `bun build --compile`: Linux x64 and arm64 (pl
 
 From v0.2.1 each release has an installer for every platform: download one file, run it, and it
 puts `aa` on your `PATH` and opens `aa setup`. See [docs/install.md](docs/install.md).
+
+Each installer can also install the optional desktop app (Windows x64, macOS, glibc Linux x64),
+which runs the same `aa`; it is off unless you choose it. See [docs/desktop.md](docs/desktop.md).
+On Debian, Ubuntu, Fedora and RHEL it is a second package,
+`assessor-agent-desktop-<version>-linux-x64.deb` / `.rpm`, installed beside the CLI's.
 
 > The installers are **unsigned and unverified** for now: there are no code-signing certificates
 > yet, so Windows and macOS warn that the publisher cannot be verified. Check the file against the
@@ -134,6 +140,7 @@ Repository layout:
 
 ```
 apps/cli/            the aa command: commander wiring, config, logger
+apps/desktop/        the optional desktop app: React webview and a thin Tauri shell around aa
 packages/core/       zod schemas, ids, errors, Result type, ports
 packages/crypto/     key hierarchy, AEAD, file encryption, token blinding (the only crypto)
 packages/store/      encrypted SQLite store (the only SQL)
@@ -162,6 +169,7 @@ docs/                build spec, PRD, implementation plan, decision records
 - [Product requirements](docs/PRD.md): what the product must do (FR- and SR- ids).
 - [Implementation plan](docs/IMPLEMENTATION-PLAN.md): why TypeScript on Bun, and the milestones.
 - [The interactive app](docs/tui.md): `aa tui`, its commands and keys.
+- [The desktop app](docs/desktop.md): its screens, shortcuts, where its data lives and what it never stores.
 - [Model providers](docs/providers.md): pointing `aa` at a local model server, or at a hosted provider by API key (NC engagements only).
 - [Model server setup](docs/model-setup.md): installing a local model server offline.
 - [Security notes for assessors](docs/security-notes.md), the [threat model](docs/threat-model.md) and a [template AI usage policy and AI impact note](docs/ai-usage-policy-template.md).

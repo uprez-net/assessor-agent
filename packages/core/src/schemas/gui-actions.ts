@@ -1,0 +1,112 @@
+import { z } from "zod";
+
+/**
+ * The actions of the interactive front ends: the terminal app (`aa tui`, P12) and the desktop
+ * app (P14). One definition: `packages/ui` draws these in the terminal, the desktop app draws
+ * them in its webview, and the desktop sidecar (`aa __gui`) sends them over its channel.
+ */
+
+/** The longest label, hint or title a front end draws. */
+const LABEL_MAX = 300;
+/** The most choices a field or dialog offers: every ISM release or model a server lists. */
+const CHOICES_MAX = 2_000;
+/** The most fields one form holds (rule settings has the most, eleven). */
+const FIELDS_MAX = 40;
+
+const label = z.string().max(LABEL_MAX);
+
+/** One choice of a select dialog or field. */
+export const FieldChoice = z
+  .strictObject({
+    value: z.string().max(LABEL_MAX),
+    label,
+    /** A second, dimmer line of detail, such as "hosted" or "the current choice". */
+    hint: label.optional(),
+  })
+  .readonly();
+export type FieldChoice = z.infer<typeof FieldChoice>;
+
+/** The name of a form field: the key of its value in `FieldValues`. */
+const FieldName = z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,63}$/);
+
+const fieldBase = {
+  name: FieldName,
+  label,
+  hint: label.optional(),
+};
+
+/** One field of a form: typed text, a choice, or an on and off switch. */
+export const FieldSpec = z.discriminatedUnion("kind", [
+  z
+    .strictObject({
+      kind: z.literal("text"),
+      ...fieldBase,
+      required: z.boolean().optional(),
+      placeholder: label.optional(),
+      initial: z.string().max(LABEL_MAX).optional(),
+    })
+    .readonly(),
+  z
+    .strictObject({
+      kind: z.literal("select"),
+      ...fieldBase,
+      choices: z.array(FieldChoice).max(CHOICES_MAX).readonly(),
+      initial: z.string().max(LABEL_MAX).optional(),
+    })
+    .readonly(),
+  z
+    .strictObject({
+      kind: z.literal("toggle"),
+      ...fieldBase,
+      initial: z.boolean().optional(),
+    })
+    .readonly(),
+]);
+export type FieldSpec = z.infer<typeof FieldSpec>;
+
+/** One field's value: text, or a switch's state. */
+export const FieldValue = z.union([z.string().max(100_000), z.boolean()]);
+export type FieldValue = z.infer<typeof FieldValue>;
+
+/** A filled form, by field name. */
+export const FieldValues = z.record(FieldName, FieldValue).readonly();
+export type FieldValues = z.infer<typeof FieldValues>;
+
+/** An action's id, such as `rfi-add`. */
+export const ActionId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
+export type ActionId = z.infer<typeof ActionId>;
+
+/** One thing the assessor can do: a palette entry, a slash command and, with fields, a form. */
+export const ActionSpec = z
+  .strictObject({
+    id: ActionId,
+    title: label,
+    /** The palette's section, such as "Evidence" or "Outputs". */
+    group: label,
+    /** `/name` in the terminal app's input box; left out for an action reached only from the palette. */
+    slash: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,63}$/)
+      .optional(),
+    /** Extra words the palette's fuzzy match reads, such as the CLI command (`aa rfi add`). */
+    keywords: label.optional(),
+    fields: z.array(FieldSpec).max(FIELDS_MAX).readonly(),
+    /** The field that the words after `/name` fill, such as the query of `/search`. */
+    restField: FieldName.optional(),
+    /** The shortcut shown beside it, such as "Ctrl-O". */
+    shortcut: z.string().max(40).optional(),
+  })
+  .readonly();
+export type ActionSpec = z.infer<typeof ActionSpec>;
+
+/** An action as the desktop sidecar lists it: with whether it needs an engagement and can stop. */
+export const GuiActionSpec = z
+  .strictObject({
+    ...ActionSpec.unwrap().shape,
+    /** False when the action needs no engagement open (doctor, controls list). */
+    engagement: z.boolean(),
+    /** True when Stop ends it after the step in hand (ingest). */
+    cancellable: z.boolean(),
+  })
+  .readonly();
+export type GuiActionSpec = z.infer<typeof GuiActionSpec>;

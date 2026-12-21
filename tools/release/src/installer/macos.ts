@@ -1,4 +1,5 @@
 import type { Target } from "@aa/tools-build/targets";
+import { desktopChoiceLines, MACOS_APP, MACOS_APP_ID } from "#src/installer/desktop.ts";
 import {
   binaryInRoot,
   DISPLAY_NAME,
@@ -12,6 +13,8 @@ import {
 export interface PkgInput {
   readonly version: string;
   readonly target: Target;
+  /** True when the desktop app is offered as a choice on Customise (P14-T16). */
+  readonly desktop?: boolean;
 }
 
 /** The component package `pkgbuild` writes and the distribution names. */
@@ -25,23 +28,27 @@ const hostArch = (target: Target): string => (target === "bun-darwin-arm64" ? "a
 
 /**
  * The distribution `productbuild` reads (decision 0009): one hidden choice, the system volume
- * only, no customisation, and a last page that says how setup starts.
+ * only, and a last page that says how setup starts. With the desktop app (P14-T16), Customise
+ * offers it as a second choice, off unless chosen; a silent install chooses it with a choices XML.
  */
 export function distributionXml(input: PkgInput): string {
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<installer-gui-script minSpecVersion="2">',
     `  <title>${DISPLAY_NAME} ${input.version}</title>`,
-    `  <options customize="never" require-scripts="true" rootVolumeOnly="true" hostArchitectures="${hostArch(input.target)}" />`,
+    `  <options customize="${input.desktop === true ? "allow" : "never"}" require-scripts="true" rootVolumeOnly="true" hostArchitectures="${hostArch(input.target)}" />`,
     '  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true" />',
     `  <conclusion file="${CONCLUSION_HTML}" mime-type="text/html" />`,
     "  <choices-outline>",
+    // The app installs first, so the CLI's postinstall can open it in place of Terminal.
+    ...(input.desktop === true ? [`    <line choice="${MACOS_APP_ID}" />`] : []),
     `    <line choice="${MACOS_PACKAGE_ID}" />`,
     "  </choices-outline>",
     `  <choice id="${MACOS_PACKAGE_ID}" visible="false" title="${DISPLAY_NAME}">`,
     `    <pkg-ref id="${MACOS_PACKAGE_ID}" />`,
     "  </choice>",
     `  <pkg-ref id="${MACOS_PACKAGE_ID}" version="${input.version}" onConclusion="none">${COMPONENT_PKG}</pkg-ref>`,
+    ...(input.desktop === true ? desktopChoiceLines(input.version) : []),
     "</installer-gui-script>",
     "",
   ].join("\n");
@@ -50,7 +57,8 @@ export function distributionXml(input: PkgInput): string {
 /**
  * The post-install script. It runs as root with no terminal, so it never runs setup itself: it
  * links `aa` onto PATH and, in the Installer app only (not `installer -pkg`, which sets
- * COMMAND_LINE_INSTALL), opens Terminal running `aa setup` as the user at the console.
+ * COMMAND_LINE_INSTALL), opens the desktop app's first-run setup when the app is installed, else
+ * Terminal running `aa setup`, as the user at the console.
  */
 export function postinstall(input: PkgInput): string {
   return [
@@ -64,7 +72,11 @@ export function postinstall(input: PkgInput): string {
     'if [ -z "${COMMAND_LINE_INSTALL:-}" ]; then',
     "  user=$(stat -f %Su /dev/console || true)",
     '  if [ -n "$user" ] && [ "$user" != root ]; then',
-    `    launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a Terminal "$root/${SETUP_COMMAND}" || true`,
+    `    if [ -d "/Applications/${MACOS_APP}" ]; then`,
+    `      launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a "/Applications/${MACOS_APP}" || true`,
+    "    else",
+    `      launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a Terminal "$root/${SETUP_COMMAND}" || true`,
+    "    fi",
     "  fi",
     "fi",
     "exit 0",
@@ -95,7 +107,9 @@ export function uninstallScript(): string {
     '  case "$(readlink "$link")" in "$root"/*) rm -f "$link" ;; esac',
     "fi",
     'rm -rf "$root"',
+    `rm -rf "/Applications/${MACOS_APP}"`,
     `pkgutil --forget ${MACOS_PACKAGE_ID} > /dev/null 2>&1 || true`,
+    `pkgutil --forget ${MACOS_APP_ID} > /dev/null 2>&1 || true`,
     `echo "Removed ${DISPLAY_NAME}. Your settings and engagements are kept."`,
     "",
   ].join("\n");

@@ -1,4 +1,4 @@
-import { SetupStep } from "@aa/core";
+import { SETUP_STEP_TITLES, SetupStep } from "@aa/core";
 
 /**
  * The guided steps of `aa setup` (P13-T2) as pure state: which step is shown, and whether the
@@ -8,14 +8,7 @@ import { SetupStep } from "@aa/core";
 export const SETUP_STEPS = SetupStep.options;
 
 /** Each step's title on screen. */
-export const STEP_TITLES: Readonly<Record<SetupStep, string>> = {
-  welcome: "Welcome",
-  server: "Model server",
-  models: "Models per role",
-  keychain: "OS keychain",
-  check: "Check the installation",
-  summary: "Summary",
-};
+export const STEP_TITLES = SETUP_STEP_TITLES;
 
 export type SetupEvent =
   { readonly kind: "next" } | { readonly kind: "back" } | { readonly kind: "leave" };

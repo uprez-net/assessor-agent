@@ -220,6 +220,8 @@ for musl) before it signs `SHA256SUMS`.
 - Data lives in the data root shown by `aa doctor` (`AA_DATA_DIR` or `--data-dir` moves it).
 - To report a problem, run `aa support` and follow `SUPPORT.md`; it holds no client data and
   nothing is sent for you.
+- The optional desktop app comes only with the installers, not in this bundle's archives: see
+  `INSTALLERS.md` ("The desktop app (optional)"). It needs no network either; it runs the same `aa`.
 
 ## Licences
 

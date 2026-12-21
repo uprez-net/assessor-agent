@@ -1,0 +1,6 @@
+"$schema" = "../gen/schemas/acl-manifests.json"
+
+[[set]]
+identifier = "allow-sidecar"
+description = "Start the bundled aa sidecar, send it request lines, and stop it."
+permissions = ["allow-sidecar-start", "allow-sidecar-send", "allow-sidecar-stop"]

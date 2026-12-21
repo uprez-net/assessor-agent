@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { AskReport, aaError, err, MapReport, ModelEndpoint, ok } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
-import { type MockModelServer, mockModelServer, status } from "@aa/llm/testing";
+import {
+  MADE_UP_QUOTE,
+  type MockModelServer,
+  mockModelServer,
+  status,
+  syntheticModel,
+} from "@aa/llm/testing";
 import type { ProgramDeps } from "#src/program.ts";
-import { MADE_UP_QUOTE, syntheticModel } from "./agent-support.ts";
 import { auditTrail, jsonErrorCode, newWorld } from "./engagement-support.ts";
 import { gapsReport, rulesWorld } from "./rules-support.ts";
 

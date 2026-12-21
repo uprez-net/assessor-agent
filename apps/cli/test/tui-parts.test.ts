@@ -41,6 +41,7 @@ describe("the app's actions", () => {
       "model-list",
       "model-test",
       "model-defaults",
+      "model-forget-key",
       "rfi-list",
       "rfi-add",
       "rfi-answer",

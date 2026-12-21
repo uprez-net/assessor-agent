@@ -183,7 +183,7 @@ export async function pickModel(context: ActionContext, opened: OpenEngagement):
   const hosted = isHostedEndpoint(baseUrl);
   if (hosted) {
     const yes = await hostedAllowed(context, opened, baseUrl);
-    if (!yes.ok) return showError(context.store, "Model", yes.error);
+    if (!yes.ok) return showError(context, "Model", yes.error);
     if (!yes.value) return;
   }
   const endpoint = { provider: chosen.data, baseUrl };
@@ -197,5 +197,5 @@ export async function pickModel(context: ActionContext, opened: OpenEngagement):
     allowHosted: hosted,
   };
   const result = await setModel(opened, context.deps, request);
-  if (report(context.store, "Model", result, renderModelConfigText)) context.app.refreshHeader();
+  if (report(context, "Model", result, renderModelConfigText)) context.app.refreshHeader();
 }

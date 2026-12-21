@@ -1,4 +1,5 @@
 import type { Target } from "@aa/tools-build/targets";
+import { DESKTOP_DIR } from "#src/installer/desktop.ts";
 import {
   binaryInRoot,
   DISPLAY_NAME,
@@ -13,6 +14,8 @@ import {
 export interface MsiInput {
   readonly version: string;
   readonly target: Target;
+  /** True when the desktop app is offered as a feature (P14-T16). */
+  readonly desktop?: boolean;
 }
 
 /**
@@ -32,6 +35,8 @@ export const wixArch = (target: Target): "x64" | "arm64" =>
 export const NOTICE_RTF = "notice.rtf";
 /** The bind path that names the staged payload folder (`-bindpath payload=<folder>`). */
 export const PAYLOAD_BINDPATH = "payload";
+/** The bind path that names the staged desktop app folder (`-bindpath desktop=<folder>`). */
+export const DESKTOP_BINDPATH = "desktop";
 const REGISTRY_KEY = `Software\\${PUBLISHER}\\${DISPLAY_NAME}`;
 
 /** A registry value that marks a component as installed (its key path). */
@@ -44,6 +49,23 @@ const pathComponent = (id: string, condition: string, system: boolean, root: str
   `        <Environment Id="${id}" Name="PATH" Value="[BINFOLDER]" Part="last" Action="set" System="${system ? "yes" : "no"}" Permanent="no" />`,
   `        ${marker(root, id)}`,
   "      </Component>",
+];
+
+/**
+ * The "Desktop app" feature (P14-T16): off unless chosen on the feature page or with
+ * `INSTALLDESKTOP=1`; the app in `desktop\` inside the install folder (it runs the `aa` above it)
+ * and its own Start menu entry. WebView2 ships with Windows 11 and current Windows 10; the app
+ * says so if it is missing.
+ */
+const desktopFeature = (): string[] => [
+  '    <Feature Id="Desktop" Title="Desktop app" Description="The Assessor Agent desktop app, over the same aa." Level="1000" AllowAbsent="yes">',
+  '      <Level Value="1" Condition="INSTALLDESKTOP = 1" />',
+  `      <Files Directory="DESKTOPFOLDER" Include="!(bindpath.${DESKTOP_BINDPATH})\\**" />`,
+  '      <Component Id="DesktopShortcut" Directory="ProgramMenuFolder">',
+  `        <Shortcut Id="DesktopShortcut" Name="${DISPLAY_NAME} (desktop app)" Description="Open the ${DISPLAY_NAME} desktop app" Target="[DESKTOPFOLDER]${DISPLAY_NAME}.exe" WorkingDirectory="DESKTOPFOLDER" />`,
+  `        ${marker("HKMU", "DesktopShortcut")}`,
+  "      </Component>",
+  "    </Feature>",
 ];
 
 /**
@@ -70,7 +92,7 @@ export function wixSource(input: MsiInput): string {
     `    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run setup now (aa setup)" />`,
     '    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />',
     `    <WixVariable Id="WixUILicenseRtf" Value="${NOTICE_RTF}" />`,
-    '    <ui:WixUI Id="WixUI_Minimal" />',
+    `    <ui:WixUI Id="${input.desktop === true ? "WixUI_FeatureTree" : "WixUI_Minimal"}" />`,
     "    <UI>",
     '      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="RunSetup" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />',
     "    </UI>",
@@ -78,6 +100,9 @@ export function wixSource(input: MsiInput): string {
     '    <StandardDirectory Id="ProgramFiles6432Folder">',
     `      <Directory Id="INSTALLFOLDER" Name="${WINDOWS_FOLDER}">`,
     `        <Directory Id="BINFOLDER" Name="${binary[0]}" />`,
+    ...(input.desktop === true
+      ? [`        <Directory Id="DESKTOPFOLDER" Name="${DESKTOP_DIR}" />`]
+      : []),
     "      </Directory>",
     "    </StandardDirectory>",
     `    <Feature Id="Main" Title="${DISPLAY_NAME}">`,
@@ -89,6 +114,7 @@ export function wixSource(input: MsiInput): string {
     `        ${marker("HKMU", "StartMenuShortcut")}`,
     "      </Component>",
     "    </Feature>",
+    ...(input.desktop === true ? desktopFeature() : []),
     "  </Package>",
     "</Wix>",
     "",
