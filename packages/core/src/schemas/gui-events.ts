@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AaErrorCode } from "#src/errors.ts";
 import { EngagementId, EvidenceFileId } from "#src/ids.ts";
 import { UnlockMethod } from "#src/schemas/audit.ts";
+import { EVIDENCE_PATHS_MAX, EvidencePathCheck } from "#src/schemas/evidence-path.ts";
 import { ActionId, FieldChoice, FieldSpec, GuiActionSpec } from "#src/schemas/gui-actions.ts";
 import { GuiRequestId } from "#src/schemas/gui-requests.ts";
 import { Classification, IsmVersion } from "#src/schemas/ism.ts";
@@ -140,6 +141,8 @@ export const GuiEvent = z.discriminatedUnion("event", [
   event("review", { title: shortText, items: z.array(z.unknown()).max(100_000) }),
   event("reviewClosed", {}),
   event("evidence", { items: z.array(EvidenceLibraryItem).max(1_000_000) }),
+  /** The queued paths checked (#257): only what each is, never its contents. */
+  event("evidenceChecks", { items: z.array(EvidencePathCheck).max(EVIDENCE_PATHS_MAX) }),
   event("evidenceDetail", {
     file: EvidenceLibraryItem,
     chunks: z.array(EvidenceChunkView).max(1_000_000),

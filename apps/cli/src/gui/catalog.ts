@@ -1,5 +1,6 @@
 import { type GuiActionSpec, type GuiEngagementEntry, ok, type Result } from "@aa/core";
 import { listEngagementIds } from "@aa/store";
+import { actionDescription } from "@aa/ui/pure";
 import { loadManifest } from "#src/engagement/manifest.ts";
 import type { TuiAction } from "#src/tui/action.ts";
 
@@ -26,6 +27,7 @@ export async function listEngagements(dataRoot: string): Promise<Result<GuiEngag
 export const guiActionSpec = (action: TuiAction): GuiActionSpec => ({
   id: action.id,
   title: action.title,
+  ...(actionDescription(action.id) !== undefined && { description: actionDescription(action.id) }),
   group: action.group,
   ...(action.slash !== undefined && { slash: action.slash }),
   ...(action.keywords !== undefined && { keywords: action.keywords }),

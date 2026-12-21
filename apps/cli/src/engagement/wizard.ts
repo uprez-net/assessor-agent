@@ -4,9 +4,11 @@ import {
   type AaError,
   aaError,
   type Classification,
+  DEFAULT_LOCAL_ENDPOINT,
   Engagement,
   err,
   IsmVersion,
+  isLocalProvider,
   ModelEndpointUrl,
   ok,
   type Result,
@@ -23,12 +25,13 @@ import {
 import type { InitAnswers } from "#src/engagement/create.ts";
 import { readPassphrase, type SecretDeps } from "#src/engagement/secrets.ts";
 import { askInitModel, type InitModelOptions } from "#src/model/init-choice.ts";
+import type { PreparedConfig } from "#src/model/record.ts";
 
 /** The wizard's question about a recovery key, so a front end that already asked can answer it. */
 export const RECOVERY_PROMPT = "Make a recovery key (recommended)?";
 
 /** The local model server the wizard offers first: llama.cpp's `llama-server` on its own port. */
-export const DEFAULT_ENDPOINT = "http://127.0.0.1:8080/v1";
+export const DEFAULT_ENDPOINT = DEFAULT_LOCAL_ENDPOINT;
 
 /** What `aa init` was given as options; the wizard asks for the rest at a terminal. */
 export interface InitOptions extends InitModelOptions {
@@ -164,23 +167,35 @@ interface EndpointAnswer {
   readonly insecureLan: boolean;
 }
 
+/**
+ * True when `--provider` names a hosted provider (pinned, or `openai-compatible` with its own
+ * `--base-url`) and no `--endpoint` was given: the chat model needs no local server address, so
+ * none is asked (#256). The default local endpoint is kept, for search embeddings on this machine.
+ */
+const needsNoServer = (options: InitOptions): boolean =>
+  options.endpoint === undefined &&
+  options.provider !== undefined &&
+  !isLocalProvider(options.provider);
+
 /** The endpoint, parsed and passed through the hosted-provider gate (Amendment A1) and TLS. */
 async function askEndpoint(
   options: InitOptions,
   classification: Classification,
   deps: WizardDeps,
 ): Promise<Result<EndpointAnswer>> {
-  const text = await answer(
-    options.endpoint,
-    deps,
-    () =>
-      deps.prompter.text({
-        message: "Model server base URL",
-        help: ENDPOINT_HELP,
-        defaultValue: DEFAULT_ENDPOINT,
-      }),
-    ok(DEFAULT_ENDPOINT),
-  );
+  const text = needsNoServer(options)
+    ? ok(DEFAULT_ENDPOINT)
+    : await answer(
+        options.endpoint,
+        deps,
+        () =>
+          deps.prompter.text({
+            message: "Model server base URL",
+            help: ENDPOINT_HELP,
+            defaultValue: DEFAULT_ENDPOINT,
+          }),
+        ok(DEFAULT_ENDPOINT),
+      );
   if (!text.ok) return text;
   const url = ModelEndpointUrl.safeParse(text.value);
   if (!url.success) return err(BAD_ENDPOINT);
@@ -189,6 +204,30 @@ async function askEndpoint(
   if (!gate.ok) return gate;
   const transport = checkTransport(url.data, options.insecureLan === true, deps);
   return transport.ok ? ok({ endpoint: url.data, insecureLan: transport.value }) : transport;
+}
+
+/**
+ * Whether the engagement records `--insecure-lan` as used: by the local server, or by a model's
+ * own base URL (an OpenAI-compatible service, or a local provider given `--base-url`) when that is
+ * plain http to a LAN host, so later model calls are allowed it and the choice is audited.
+ */
+function usesInsecureLan(
+  answer: EndpointAnswer,
+  model: PreparedConfig | null,
+  options: InitOptions,
+  deps: WizardDeps,
+): Result<boolean> {
+  if (answer.insecureLan) return ok(true);
+  const urls = new Set([model?.config.chat.baseUrl, model?.config.embeddings.baseUrl]);
+  urls.delete(answer.endpoint);
+  let used = false;
+  for (const url of urls) {
+    if (url === undefined) continue;
+    const transport = checkTransport(url, options.insecureLan === true, deps);
+    if (!transport.ok) return transport;
+    used ||= transport.value;
+  }
+  return ok(used);
 }
 
 /**
@@ -220,12 +259,17 @@ export async function askInitAnswers(
   if (!ismVersion.ok) return ismVersion;
   const endpoint = await askEndpoint(options, classification.value, deps);
   if (!endpoint.ok) return endpoint;
+  // The model's own base URL may be plain http to a LAN host too: `--insecure-lan` as given
+  // allows it there, and whether it was used is worked out after.
   const model = await askInitModel(options, {
     ...deps,
     ...endpoint.value,
+    insecureLan: options.insecureLan === true,
     classification: classification.value,
   });
   if (!model.ok) return model;
+  const insecureLan = usesInsecureLan(endpoint.value, model.value, options, deps);
+  if (!insecureLan.ok) return insecureLan;
   const passphrase = await readPassphrase(deps, "new");
   if (!passphrase.ok) return passphrase;
   const recovery = await answer(
@@ -240,6 +284,7 @@ export async function askInitAnswers(
     classification: classification.value,
     ismVersion: ismVersion.value,
     ...endpoint.value,
+    insecureLan: insecureLan.value,
     model: model.value,
     passphrase: passphrase.value,
     recovery: recovery.value,

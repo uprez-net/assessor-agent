@@ -32,6 +32,7 @@ const numberField = {
   name: "number",
   label: "Request number",
   required: true,
+  hint: "as the log shows it",
   placeholder: "RFI-001",
 } as const;
 
@@ -88,6 +89,7 @@ const add: TuiAction = {
       kind: "toggle",
       name: "fromGaps",
       label: "From the gaps: raise every drafted request not raised yet",
+      hint: "drafted when you find gaps",
     },
     dateField("due", "Due"),
     dateField("raised", "Raised on"),
@@ -120,7 +122,16 @@ const answer: TuiAction = {
   slash: "rfi-answer",
   keywords: "aa rfi answer reply client",
   restField: "number",
-  fields: [numberField, { kind: "text", name: "answer", label: "Answer", required: true }],
+  fields: [
+    numberField,
+    {
+      kind: "text",
+      name: "answer",
+      label: "Answer",
+      required: true,
+      hint: "the client's answer; kept encrypted",
+    },
+  ],
   async run(context, values) {
     const text = requiredField(values, "answer", "Answer", (value) => value);
     if (!text.ok) return showError(context, "Answer", text.error);
@@ -140,7 +151,12 @@ const close: TuiAction = {
   restField: "number",
   fields: [
     numberField,
-    { kind: "text", name: "answer", label: "Answer, if not recorded yet" },
+    {
+      kind: "text",
+      name: "answer",
+      label: "Answer, if not recorded yet",
+      hint: "leave empty if an answer is recorded",
+    },
     dateField("on", "Closed on"),
   ],
   async run(context, values) {

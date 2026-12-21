@@ -1,6 +1,8 @@
+import { EVIDENCE_FILE_EXTENSIONS } from "@aa/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { openDialog } from "#src/engine/transport.ts";
+import { Icon } from "#src/kit/icons.tsx";
 
 /** Tauri's own drag-and-drop event: the dropped files' and folders' paths (no file is read here). */
 interface DropPayload {
@@ -16,16 +18,27 @@ export interface DropZoneProps {
   readonly pick?: (directory: boolean) => Promise<string[]>;
 }
 
+/** The file picker's filters (#257): the types the parsers recognise, ZIP included, or any file. */
+export const EVIDENCE_FILTERS = [
+  {
+    name: "Supported evidence (PDF, Office, text, email, images, ZIP)",
+    extensions: EVIDENCE_FILE_EXTENSIONS,
+  },
+  { name: "All files", extensions: ["*"] },
+] as const;
+
 const nativePick = (directory: boolean) =>
   openDialog({
-    title: directory ? "Add folders of evidence" : "Add evidence files",
+    title: directory ? "Add folders of evidence" : "Add evidence files or ZIP archives",
     directory,
     multiple: true,
+    ...(!directory && { filters: EVIDENCE_FILTERS }),
   });
 
 /**
- * A large drop zone with Browse buttons (P14-T4, P14-T8): drop files or whole folders onto the
- * window, or pick them with the native dialogs. Only their paths go on; the originals are read by
+ * A large drop zone with Browse buttons (P14-T4, P14-T8, #257): drop files, whole folders or ZIP
+ * archives onto the window, highlighted while something is dragged over it, or pick them with the
+ * native dialogs (files filtered to the supported types, with All files beside them). Only their paths go on; the originals are read by
  * the engine, never moved or changed.
  */
 export function DropZone({ label, onPaths, disabled, pick = nativePick }: DropZoneProps) {
@@ -46,8 +59,9 @@ export function DropZone({ label, onPaths, disabled, pick = nativePick }: DropZo
   }, [disabled, onPaths]);
   return (
     <section className={`drop-zone${over ? " is-over" : ""}`} aria-label={label}>
+      <Icon name="upload" className="drop-icon" />
       <p className="drop-title">
-        {over ? "Release to add" : "Drop files or folders anywhere in this window"}
+        {over ? "Release to add them" : "Drop files, folders or ZIP archives here"}
       </p>
       <p className="drop-note">Originals are only read: never moved, copied out or changed.</p>
       <div className="form-actions">
@@ -57,6 +71,7 @@ export function DropZone({ label, onPaths, disabled, pick = nativePick }: DropZo
           disabled={disabled === true}
           onClick={async () => onPaths(await pick(false))}
         >
+          <Icon name="file" />
           Add files…
         </button>
         <button
@@ -65,6 +80,7 @@ export function DropZone({ label, onPaths, disabled, pick = nativePick }: DropZo
           disabled={disabled === true}
           onClick={async () => onPaths(await pick(true))}
         >
+          <Icon name="folder" />
           Add folders…
         </button>
       </div>

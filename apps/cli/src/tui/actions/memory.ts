@@ -33,7 +33,13 @@ const ALL_KINDS = [
   { value: "", label: "Every kind" },
   ...MemoryKind.options.map((value) => ({ value, label: value })),
 ];
-const idField = { kind: "text", name: "id", label: "Item id", required: true } as const;
+const idField = {
+  kind: "text",
+  name: "id",
+  label: "Item id",
+  required: true,
+  hint: "from the list of items",
+} as const;
 
 const add: TuiAction = {
   id: "memory-add",
@@ -43,8 +49,15 @@ const add: TuiAction = {
   keywords: "aa memory add note style rfi",
   restField: "text",
   fields: [
-    { kind: "text", name: "text", label: "Text", required: true },
-    { kind: "select", name: "kind", label: "Kind", choices: ADDED_KINDS, initial: "note" },
+    { kind: "text", name: "text", label: "Text", required: true, hint: "kept encrypted" },
+    {
+      kind: "select",
+      name: "kind",
+      label: "Kind",
+      choices: ADDED_KINDS,
+      initial: "note",
+      hint: "a note, a house-style rule or an RFI answer",
+    },
     controlsField("Controls it is about", "separated by commas"),
   ],
   async run(context, values) {
@@ -73,7 +86,14 @@ const list: TuiAction = {
   slash: "memory",
   keywords: "aa memory list notes decisions",
   fields: [
-    { kind: "select", name: "kind", label: "Kind", choices: ALL_KINDS, initial: "" },
+    {
+      kind: "select",
+      name: "kind",
+      label: "Kind",
+      choices: ALL_KINDS,
+      initial: "",
+      hint: "every kind unless you choose one",
+    },
     controlsField("Only about these controls", "separated by commas"),
   ],
   async run(context, values) {
@@ -97,7 +117,13 @@ const search: TuiAction = {
   keywords: "aa memory search find",
   restField: "query",
   fields: [
-    { kind: "text", name: "query", label: "Words to find", required: true },
+    {
+      kind: "text",
+      name: "query",
+      label: "Words to find",
+      required: true,
+      hint: '"quoted words" must appear together',
+    },
     {
       kind: "text",
       name: "limit",
@@ -105,9 +131,26 @@ const search: TuiAction = {
       initial: "10",
       hint: `1 to ${MAX_SEARCH_HITS}`,
     },
-    { kind: "select", name: "kind", label: "Kind", choices: ALL_KINDS, initial: "" },
-    { kind: "toggle", name: "any", label: "Any of the words, not all" },
-    { kind: "toggle", name: "keywordOnly", label: "Keyword only, without the embedding model" },
+    {
+      kind: "select",
+      name: "kind",
+      label: "Kind",
+      choices: ALL_KINDS,
+      initial: "",
+      hint: "every kind unless you choose one",
+    },
+    {
+      kind: "toggle",
+      name: "any",
+      label: "Any of the words, not all",
+      hint: "finds more, less exactly",
+    },
+    {
+      kind: "toggle",
+      name: "keywordOnly",
+      label: "Keyword only, without the embedding model",
+      hint: "exact words only; works with no model running",
+    },
   ],
   async run(context, values) {
     const text = textOf(values, "query");

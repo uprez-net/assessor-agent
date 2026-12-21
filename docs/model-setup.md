@@ -135,6 +135,10 @@ wheel set prepared on a connected machine, copy the model folder, and start it w
   the engagement's endpoint answers and, over HTTPS, that its certificate is valid; it sends no
   key and no evidence.
 
+`aa init` asks for the local server's address only when the chat model runs on it: with
+`--provider` naming a hosted service or `openai-compatible`, no server address is asked. `aa setup`
+in the desktop app lists the hosted services as well, but never contacts one.
+
 Hosted model providers are off by default and refused for OFFICIAL: Sensitive, PROTECTED, SECRET
 and TOP SECRET engagements; this guide covers local servers only. Hosted providers are covered by
 `PROVIDERS.md` in this bundle (`docs/providers.md` in the repository).

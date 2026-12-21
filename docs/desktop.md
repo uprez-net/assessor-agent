@@ -23,31 +23,70 @@ verified. Check the file against the release's `SHA256SUMS` before you run it.
 
 ## First run
 
-The first launch opens **First-run setup**: the same steps as `aa setup` (checking this machine,
-the model server, a first engagement), each explained in a sentence. You can load answers from a
-JSON file, as `aa setup --from` does, or choose **Skip for now** and set things up later from
-Settings.
+The first launch opens **First-run setup**: the same steps as `aa setup` (the model server, the
+models, the OS keychain and a check of the installation), run by the same code. Each step is a
+page in the main pane, with **Continue**, **Back** and **Leave setup** at its foot; Esc goes back
+a step. The rail along the top marks each step done, current or to do.
+
+- **Model server** shows a card for each provider in two groups: *On this computer or your
+  network* (llama.cpp, Ollama, vLLM and any other OpenAI-compatible server) and *Hosted services,
+  NC engagements only* (OpenAI, Anthropic, Gemini, OpenRouter). A local server is asked for its
+  address, with the usual one filled in; another OpenAI-compatible server for its base URL. A
+  hosted service needs no address and setup never contacts it: setup holds no key, and you
+  choose it when you create an NC engagement.
+- **Each check** says **Passed**, **Needs attention**, **Failed** or **Not contacted**, in words,
+  with an icon and a colour, and a check that did not pass says what to do next and which guide
+  explains it, with **Check again**.
+- **The summary** lists what is ready and offers **Create your first engagement**, which opens
+  the new engagement form with the provider you chose filled in (at NC for a hosted one).
+
+You can load answers from a JSON file, as `aa setup --from` does, or choose **Skip for now**.
+Setup stays reachable from Settings and System (**Run setup again**). It stores nothing.
 
 ## The screens
 
-The sidebar lists every screen. The ones that need an engagement open say so until one is.
+The sidebar groups the screens: **Engagement** (Home), **Work** (Evidence, Ask, Analysis, Review,
+RFIs, Memory), **Deliver** (Outputs) and **App** (Models, Settings, System). Each screen has an
+icon, a one-line description under its title, and leads with its main task; each tab says what
+it does in one line. The ones that need an engagement open say so until one is. The header shows
+the engagement's name, its classification and Lock on one line; the ISM release, the models and
+the idle countdown are under its details button. With nothing open, Home shows **Get started**.
 
 | Screen | What it does | Same as |
 |---|---|---|
-| Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one | `aa init`, unlock, `aa destroy` |
+| Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one. The form asks the name, the classification, the provider, then only the address that provider needs: a local server's address, an OpenAI-compatible service's base URL, or nothing for a hosted service | `aa init`, unlock, `aa destroy` |
 | Ask | Questions with verified source citations, plus keyword and semantic search. Up and Down recall earlier questions | `aa ask`, `aa search` |
-| Evidence | Drop files or folders to ingest them, the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
+| Evidence | Add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
 | Analysis | Mapping, gaps, controls in scope and their changes, scope changes | `aa map`, `aa gaps`, `aa controls` |
 | Review | Accept, edit or reject each proposal, with a justification for each edit and reject, and record a control's details | `aa review` |
 | RFIs | The RFI log: add, answer, close, list | `aa rfi` |
 | Memory | Notes the engagement keeps: add, search, edit, remove | `aa memory` |
 | Outputs | Exports, the sealed pack and audit checks; Reveal in folder for anything written | `aa export`, `aa seal`, `aa audit verify` |
-| Models | The models in force, change them, test them, forget a stored key | `aa model` |
+| Models | A card for the chat model and one for embeddings, each with Change and Forget key; the chat card also has Test | `aa model` |
 | Settings | Theme, text size, idle lock, data folder, your name, rule settings, setup again | `aa rules`, `aa setup` |
 | System | Checks of this machine, a support report with no client data, help and About | `aa doctor`, `aa support` |
 
 The command palette (Ctrl-K, or Cmd-K on a Mac) lists every action the terminal app has, found by
-the same fuzzy match. Each opens as a form with the same choices as its flags.
+the same fuzzy match. Each opens as a form with the same choices as its flags. Fields that are
+not needed are under **More options**; required fields and any problem stay in view.
+
+## Adding evidence
+
+On the Evidence screen, drop files, folders or ZIP archives on the drop zone, choose them, or
+type or paste their paths into **Or type or paste paths**: one per line, with quotes around a
+path removed. Enter or **Add** puts them in the list. Each item shows whether it is a folder, a
+ZIP archive or a file; a path that does not exist or cannot be read is flagged and is not sent.
+The options are shown before anything is listed, and a summary follows the run. The window never
+reads a file: only the paths go to the engine, which checks and reads them as `aa ingest` does.
+
+## Help and the glossary
+
+Every screen, tab, action and field has a one-line description, and the info buttons beside
+terms open a short explanation with a link to the glossary. The glossary (System, Help) explains
+the words the app uses: ISM release, classification, control, evidence, chunk, embeddings, search
+index, map, gaps, proposal, outcome, RFI, scope, seal, audit log, recovery key and hosted
+provider. Icon-only buttons, badges and header facts have tooltips, shown on hover or keyboard
+focus and closed with Esc. Statuses are never shown by colour alone: each has words and an icon.
 
 Ask shows verified quotes with source coordinates such as attachment paths, pages, lines and cells. Enter an **Assessment cutoff** for a policy review or specify an unambiguous ISO date in the question. If the retrieved evidence is insufficient, search by exact identifier, rephrase the question or add evidence. When the engine withholds a draft, the screen displays the guard reason and directs you to the source. If the provider fails, check the model configuration.
 

@@ -4,6 +4,7 @@ import { DataTable } from "#src/kit/DataTable.tsx";
 import { DropZone } from "#src/kit/DropZone.tsx";
 import { EmptyState, ErrorBanner, OutputBlock, Toasts } from "#src/kit/Feedback.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
+import { GalleryLook } from "#src/kit/GalleryLook.tsx";
 import { paletteMatches } from "#src/kit/Palette.tsx";
 import { PromptDialog } from "#src/kit/PromptDialog.tsx";
 import { WorkPanel } from "#src/kit/WorkPanel.tsx";
@@ -86,6 +87,7 @@ const noBrowse = async () => null;
 export function Gallery() {
   return (
     <div className="gallery">
+      <GalleryLook />
       <section aria-label="Generated form">
         <h2>Generated form</h2>
         <GeneratedForm fields={SAMPLE_FIELDS} submitLabel="Run" onSubmit={noop} browse={noBrowse} />

@@ -1,6 +1,6 @@
 /** @aa/parse: file-type detection, parsers (PDF, DOCX, XLSX, email, text, images, zip), positions. */
 export type { LeafContext, LeafParser } from "#src/leaf.ts";
-export { MEDIA, mediaTypeForName } from "#src/media-types.ts";
+export { KNOWN_EXTENSIONS, MEDIA, mediaTypeForName } from "#src/media-types.ts";
 /**
  * The OCR pack's engine: the parse worker creates one with the embedded language data and hands
  * it to `parseLeaves`, and closes it once the job is answered.

@@ -19,6 +19,15 @@ Each of them unlocks the engagement for that one command. The configuration is r
 `engagement.toml`. `aa init` takes the same `--provider`, `--model`, `--base-url`, `--key-env` and
 `--allow-hosted` options for the chat model.
 
+With `--provider` naming a hosted service (`openai`, `anthropic`, `gemini`, `openrouter`) or
+`openai-compatible`, `aa init` no longer asks for a model server's base URL: a hosted service is
+served only from its own host, and an OpenAI-compatible service is reached at its `--base-url`.
+Search embeddings stay on this machine at the usual local address unless `--endpoint` is given.
+For example, `aa init --provider gemini --class NC --key-env GEMINI_API_KEY` asks only for the
+name, the model and your consent. The hosted gate is unchanged: NC only, consent the same as
+`--allow-hosted` and audited, exit 2 otherwise. The desktop app's new engagement form follows the
+same rule ([desktop.md](desktop.md#the-screens)).
+
 All providers are reached through the same OpenAI-compatible client in `packages/llm`; the
 provider registry (`PROVIDER_REGISTRY` in `packages/llm/src/provider-registry.ts`) is the one
 table that says how each is called:

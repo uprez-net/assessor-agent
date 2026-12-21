@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Badge } from "#src/kit/Badge.tsx";
+import { Tooltip } from "#src/kit/Help.tsx";
+import { Icon } from "#src/kit/icons.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import { countdown } from "#src/shell/labels.ts";
 
@@ -14,9 +17,10 @@ function useSecondsLeft(lockAt: number | null): number | null {
 }
 
 /**
- * The terminal app's header bar (P14-T3): the engagement's name, its classification badge, the
- * ISM release, the chat and embeddings models (hosted ones marked in words), and the idle lock's
- * countdown, with Lock and Switch.
+ * The header bar (#255): the engagement's name, its classification badge and Lock on one line,
+ * even at 900 by 600. The ISM release, the chat and embeddings models (hosted ones marked in
+ * words, and flagged on the bar itself), the idle lock's countdown and Switch sit in a details
+ * popover.
  */
 export function HeaderBar() {
   const app = useApp();
@@ -24,6 +28,8 @@ export function HeaderBar() {
   const segments = useAppState((state) => state.segments);
   const lockAt = useAppState((state) => state.lockAt);
   const left = useSecondsLeft(lockAt);
+  const [details, setDetails] = useState(false);
+  const detailsId = useId();
   if (engagement === null) {
     return (
       <header className="header">
@@ -32,46 +38,84 @@ export function HeaderBar() {
     );
   }
   const models = segments.filter((s) => s.label === "chat" || s.label === "embeddings");
+  const hosted = models.some((segment) => segment.tone === "warning");
   return (
     <header className="header">
       <span className="header-title">{engagement.name}</span>
-      <span className={`badge badge-${engagement.classification}`} title="Classification">
-        {engagement.classification}
-      </span>
-      <span className="header-fact">ISM {engagement.ismVersion}</span>
-      {models.map((segment) => (
-        <span
-          key={segment.label}
-          className={`header-fact${segment.tone === "warning" ? " is-warning" : ""}`}
-        >
-          {segment.label}: {segment.value}
+      <Tooltip text="Classification: the highest classification of the information assessed">
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a tooltip target must take keyboard focus to show its words (#258) */}
+        <span className="header-badge" tabIndex={0}>
+          <Badge tone="primary" icon="lock">
+            {engagement.classification}
+          </Badge>
         </span>
-      ))}
-      <span className="header-spacer" />
-      {left !== null && (
-        <span
-          className="header-fact"
-          role="timer"
-          aria-live="off"
-          title="Locks after this long without input"
-        >
-          Locks in {countdown(left)}
-        </span>
+      </Tooltip>
+      {hosted && (
+        <Tooltip text="A hosted model is in use: questions and evidence excerpts go to that service over the internet">
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a tooltip target must take keyboard focus to show its words (#258) */}
+          <span className="header-badge" tabIndex={0}>
+            <Badge tone="warning" icon="hosted">
+              Hosted model
+            </Badge>
+          </span>
+        </Tooltip>
       )}
-      <button
-        type="button"
-        className="button button-quiet"
-        onClick={() => void app.request({ request: "lock" })}
-      >
-        Lock
-      </button>
-      <button
-        type="button"
-        className="button button-quiet"
-        onClick={() => void app.request({ request: "lock", switching: true })}
-      >
-        Switch
-      </button>
+      <span className="header-spacer" />
+      <span className="header-details">
+        <button
+          type="button"
+          className="button button-quiet"
+          aria-expanded={details}
+          aria-controls={detailsId}
+          onClick={() => setDetails((was) => !was)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && details) {
+              event.stopPropagation();
+              setDetails(false);
+            }
+          }}
+        >
+          <Icon name="info" /> Details
+        </button>
+        <div id={detailsId} className="header-popover" hidden={!details}>
+          <dl className="facts">
+            <dt>ISM release</dt>
+            <dd>{engagement.ismVersion}</dd>
+            {models.map((segment) => (
+              <div key={segment.label} className="facts-row">
+                <dt>{segment.label === "chat" ? "Chat model" : "Embeddings model"}</dt>
+                <dd className={segment.tone === "warning" ? "is-warning" : undefined}>
+                  {segment.value}
+                </dd>
+              </div>
+            ))}
+            {left !== null && (
+              <>
+                <dt>Locks after no input in</dt>
+                <dd role="timer" aria-live="off">
+                  {countdown(left)}
+                </dd>
+              </>
+            )}
+          </dl>
+          <button
+            type="button"
+            className="button button-quiet"
+            onClick={() => void app.request({ request: "lock", switching: true })}
+          >
+            <Icon name="switch" /> Switch engagement
+          </button>
+        </div>
+      </span>
+      <Tooltip text="Lock the engagement now (Ctrl-Shift-L, or Cmd-Shift-L on a Mac)">
+        <button
+          type="button"
+          className="button button-quiet"
+          onClick={() => void app.request({ request: "lock" })}
+        >
+          <Icon name="lock" /> Lock
+        </button>
+      </Tooltip>
     </header>
   );
 }

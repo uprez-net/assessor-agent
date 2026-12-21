@@ -3,6 +3,7 @@ import { IdleMinutes } from "@aa/core";
 import { useId, useState } from "react";
 import { openDialog } from "#src/engine/transport.ts";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
+import { Icon } from "#src/kit/icons.tsx";
 import { ActionScreen } from "#src/screens/ActionScreen.tsx";
 import { useApp, useAppState, useSettings } from "#src/shell/context.ts";
 import { type Settings, TextSize, Theme } from "#src/state/settings.ts";
@@ -119,6 +120,7 @@ function AppSettings() {
         </div>
         <div className="form-actions">
           <button type="button" className="button button-quiet" onClick={() => app.go("setup")}>
+            <Icon name="setup" />
             Run setup again
           </button>
         </div>
@@ -209,9 +211,11 @@ export function SettingsScreen() {
       )}
       <div className="form-actions">
         <button type="button" className="button button-quiet" onClick={() => app.go("models")}>
+          <Icon name="models" />
           Models and API keys
         </button>
         <button type="button" className="button button-quiet" onClick={() => app.go("analysis")}>
+          <Icon name="search" />
           Scope
         </button>
       </div>

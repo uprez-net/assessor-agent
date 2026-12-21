@@ -166,6 +166,31 @@ describe("the aa init wizard (FR-1)", () => {
     expect(warned.stderr).toContain("aa: warning: --insecure-lan");
   });
 
+  test("an OpenAI-compatible base URL on the LAN over plain http takes --insecure-lan too", async () => {
+    const world = await newWorld();
+    const args = ["init", "--name", NAME, "--class", "S", "--provider", "openai-compatible"];
+    const lan = [...args, "--base-url", "http://10.0.0.5:8080/v1", "--model", "synthetic-model"];
+    const refused = await world.run([...lan, "--json"]);
+    expect(refused.code).toBe(2);
+    expect(jsonErrorCode(refused)).toBe("SECURITY_ENDPOINT_NOT_ALLOWED");
+    expect(await engagementFolders(world.dataRoot)).toEqual([]);
+    const allowed = await world.run([...lan, "--insecure-lan", "--json"]);
+    expect(allowed.code).toBe(0);
+    expect(allowed.stderr).toContain("aa: warning: --insecure-lan");
+    const report = InitReport.parse(JSON.parse(allowed.stdout));
+    const deps = {
+      ...world,
+      clock: systemClock,
+      prompter: nonInteractivePrompter,
+      warn: () => undefined,
+    };
+    const opened = await openEngagement(world.dataRoot, report.engagementId, "any", deps);
+    if (!opened.ok) throw new Error(opened.error.code);
+    // The local server stays on loopback, but the flag was used by the chat model: it is audited.
+    expect(opened.value.log.created).toMatchObject({ insecureLan: true });
+    expect(await closeEngagement(opened.value, "exit")).toMatchObject({ ok: true });
+  });
+
   test("bad answers are refused before anything is made", async () => {
     const world = await newWorld();
     const cases: [string[], string][] = [

@@ -21,6 +21,8 @@ export function Overlays() {
   const open = useAppState((state) => state.engagement !== null);
   const palette = useUi((ui) => ui.palette);
   const ran = useUi((ui) => ui.ran);
+  // Setup draws its own questions in its pane (#260); everywhere else they come as dialogs.
+  const inline = useUi((ui) => ui.inlineSetup && ui.screen === "setup");
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (isPaletteKey(event)) {
@@ -37,7 +39,7 @@ export function Overlays() {
   const closePalette = () => app.ui.set((ui) => ({ ...ui, palette: false }));
   return (
     <>
-      {prompt !== undefined ? (
+      {prompt !== undefined && inline ? null : prompt !== undefined ? (
         <PromptDialog
           key={`${prompt.promptId}-${prompt.error ?? ""}`}
           prompt={prompt}

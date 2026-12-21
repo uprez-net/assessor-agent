@@ -29,3 +29,30 @@ export const SetupAnswers = z.strictObject({
   embeddingsModel: ModelName.optional(),
 });
 export type SetupAnswers = z.infer<typeof SetupAnswers>;
+
+/**
+ * The moves offered after each setup step, as the values of its choice (#260): the terminal shows
+ * them as a list, the desktop app as buttons in the step's footer. Esc (no answer) goes back.
+ */
+export const SETUP_MOVES = {
+  continue: "continue",
+  again: "again",
+  back: "back",
+  leave: "leave",
+  create: "create",
+} as const;
+
+/** The title of the question that ends setup, on its summary page. */
+export const SETUP_DONE_TITLE = "Setup is done";
+
+/**
+ * The titles of the questions setup asks before a step has written anything, so that the
+ * desktop app can name the step a question belongs to (#260). A model question's title may add
+ * words after these ("(3 offered)", "(leave empty to choose later)").
+ */
+export const SETUP_QUESTION_TITLES = {
+  provider: "Model server",
+  serverAddress: "Base URL of the server",
+  chatModel: "Chat model",
+  embeddingsModel: "Embeddings model",
+} as const;

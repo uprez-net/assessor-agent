@@ -31,13 +31,8 @@ export const askHostedConsent = (prompter: Prompter, baseUrl: string): Promise<R
   });
 };
 
-/** The model name question's help. */
-export const MODEL_HELP =
-  "The model's name exactly as the provider spells it (its model list or documentation has it). You can change it later: Ctrl-O in the app, or aa model set.";
-
-/** The base URL question's help (asked only for a server aa has no address for). */
-export const BASE_URL_HELP =
-  "The address of the server's OpenAI-compatible API, usually ending in /v1, for example http://127.0.0.1:8080/v1.";
+/** The model name and base URL questions' help: one copy in `@aa/ui`, shared with the app. */
+export { BASE_URL_HELP, MODEL_HELP } from "@aa/ui/pure";
 
 /** Why the key question is asked, and what each answer means. */
 export const KEY_HELP =

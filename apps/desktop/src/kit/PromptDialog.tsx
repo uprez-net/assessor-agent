@@ -8,6 +8,14 @@ export interface PromptDialogProps {
   readonly onAnswer: (answer: GuiPromptAnswer) => void;
 }
 
+/** A question drawn in a page instead of a dialog (#260): its own label and button words. */
+export interface PromptFormProps extends PromptDialogProps {
+  /** The field's label; "Answer" in a dialog, whose title asks the question. */
+  readonly label?: string | undefined;
+  readonly submitLabel?: string | undefined;
+  readonly cancelLabel?: string | undefined;
+}
+
 /** A danger confirm's button names the act: the question's words up to its question mark. */
 export const actOf = (title: string): string => {
   const words = title.split("?")[0]?.trim() ?? "";
@@ -16,7 +24,13 @@ export const actOf = (title: string): string => {
 
 const cancel: GuiPromptAnswer = { ok: false };
 
-function TextPrompt({ prompt, onAnswer }: PromptDialogProps) {
+export function TextPrompt({
+  prompt,
+  onAnswer,
+  label,
+  submitLabel = "OK",
+  cancelLabel = "Cancel",
+}: PromptFormProps) {
   const masked = prompt.kind === "password";
   const [value, setValue] = useState(
     typeof prompt.initial === "string" && !masked ? prompt.initial : "",
@@ -33,7 +47,7 @@ function TextPrompt({ prompt, onAnswer }: PromptDialogProps) {
     >
       <div className="field">
         <label className="field-label" htmlFor={`prompt-${prompt.promptId}`}>
-          {masked ? "Answer (hidden as you type)" : "Answer"}
+          {label ?? (masked ? "Answer (hidden as you type)" : "Answer")}
         </label>
         <input
           id={`prompt-${prompt.promptId}`}
@@ -56,17 +70,23 @@ function TextPrompt({ prompt, onAnswer }: PromptDialogProps) {
       </div>
       <div className="form-actions">
         <button type="submit" className="button">
-          OK
+          {submitLabel}
         </button>
         <button type="button" className="button button-quiet" onClick={() => onAnswer(cancel)}>
-          Cancel
+          {cancelLabel}
         </button>
       </div>
     </form>
   );
 }
 
-function SelectPrompt({ prompt, onAnswer }: PromptDialogProps) {
+export function SelectPrompt({
+  prompt,
+  onAnswer,
+  label,
+  submitLabel = "Choose",
+  cancelLabel = "Cancel",
+}: PromptFormProps) {
   const choices = prompt.choices ?? [];
   const [picked, setPicked] = useState(
     typeof prompt.initial === "string" ? prompt.initial : (choices[0]?.value ?? ""),
@@ -82,7 +102,9 @@ function SelectPrompt({ prompt, onAnswer }: PromptDialogProps) {
       }}
     >
       <fieldset className="choices">
-        <legend className="visually-hidden">{prompt.title}</legend>
+        <legend className={label === undefined ? "visually-hidden" : "field-label"}>
+          {label ?? prompt.title}
+        </legend>
         {choices.map((choice) => (
           <label key={choice.value} className="choice">
             <input
@@ -127,10 +149,10 @@ function SelectPrompt({ prompt, onAnswer }: PromptDialogProps) {
       )}
       <div className="form-actions">
         <button type="submit" className="button">
-          Choose
+          {submitLabel}
         </button>
         <button type="button" className="button button-quiet" onClick={() => onAnswer(cancel)}>
-          Cancel
+          {cancelLabel}
         </button>
       </div>
     </form>

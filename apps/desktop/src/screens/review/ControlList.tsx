@@ -1,5 +1,6 @@
 import { type ReviewState, shownOutcome, statusLabel } from "@aa/ui/pure";
 import { useState } from "react";
+import { Badge, outcomeLook, statusLook } from "#src/kit/Badge.tsx";
 import { visibleRows } from "#src/kit/table.ts";
 
 const ROW = 52;
@@ -9,8 +10,8 @@ const HEIGHT = 520;
 export const LIST_ROWS = Math.floor(HEIGHT / ROW);
 
 /**
- * The control list (P14-T11): ISM id, a line of the statement, the shown outcome and a status that
- * reads without colour. Only a screenful is drawn, so 1,000+ controls scroll without lag.
+ * The control list (P14-T11): ISM id, a line of the statement, the shown outcome and a status, each
+ * a badge with an icon and its words (#259), so neither reads by colour alone. Only a screenful is drawn, so 1,000+ controls scroll without lag.
  */
 export function ControlList({
   state,
@@ -42,13 +43,38 @@ export function ControlList({
                 onClick={() => onSelect(position)}
               >
                 <span className="review-id">{item.control.ismId}</span>
-                <span className="review-status">{statusLabel(item)}</span>
-                <span className="review-outcome">{shownOutcome(item) ?? "No outcome yet"}</span>
+                <span className="review-status">
+                  <StatusBadge status={statusLabel(item)} />
+                </span>
+                <span className="review-outcome">
+                  <OutcomeBadge outcome={shownOutcome(item)} />
+                </span>
               </button>
             </li>
           );
         })}
       </ul>
     </div>
+  );
+}
+
+/** A control's review status as a badge: its icon, its tone and always its words. */
+export function StatusBadge({ status }: { status: string }) {
+  const look = statusLook(status);
+  return (
+    <Badge tone={look.tone} icon={look.icon}>
+      {status}
+    </Badge>
+  );
+}
+
+/** A control's outcome as a badge, or "No outcome yet". */
+export function OutcomeBadge({ outcome }: { outcome: string | undefined }) {
+  if (outcome === undefined) return <Badge tone="neutral">No outcome yet</Badge>;
+  const look = outcomeLook(outcome);
+  return (
+    <Badge tone={look.tone} icon={look.icon}>
+      {outcome}
+    </Badge>
   );
 }

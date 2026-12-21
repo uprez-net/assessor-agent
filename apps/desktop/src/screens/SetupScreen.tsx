@@ -1,7 +1,14 @@
-import { SETUP_STEP_TITLES, SetupStep } from "@aa/core";
-import { useState } from "react";
+import { type GuiPromptAnswer, type ModelProvider, SETUP_MOVES, SETUP_STEP_TITLES } from "@aa/core";
+import { useEffect, useState } from "react";
 import { openDialog } from "#src/engine/transport.ts";
-import { ErrorBanner, OutputBlock } from "#src/kit/Feedback.tsx";
+import { ErrorBanner } from "#src/kit/Feedback.tsx";
+import { Icon } from "#src/kit/icons.tsx";
+import { SetupQuestion, StepFinding, StepRail } from "#src/screens/setup/SetupParts.tsx";
+import {
+  isServerAddressPrompt,
+  questionStepOf,
+  type SetupChoice,
+} from "#src/screens/setup/setup-view.ts";
 import { setupBlocks, setupStepOf } from "#src/screens/setup-progress.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
@@ -9,26 +16,64 @@ import type { Ran } from "#src/state/controller.ts";
 type Phase = "welcome" | "running" | "ended";
 
 /**
- * First-run setup (P14-T5): the same guided steps as `aa setup`, run by the sidecar, with no
- * terminal. Each step's question comes as a dialog (Continue, Back, Leave); its findings are
- * shown here under the step's title. Setup stores nothing; the engagement records the choices.
+ * First-run setup (P14-T5, #260): the same guided steps as `aa setup`, run by the sidecar, with
+ * no terminal. Each step is a page in this pane: what it found, with Passed, Needs attention or
+ * Failed and the next step, then its question inline, with Continue, Back and Leave setup in the
+ * footer (Esc goes back). Setup stores nothing; the engagement records the choices.
  */
 export function SetupScreen() {
   const app = useApp();
   const log = useAppState((state) => state.log);
   const busy = useAppState((state) => state.work !== null);
+  const prompt = useAppState((state) => state.prompts[0]);
   const [phase, setPhase] = useState<Phase>("welcome");
   const [since, setSince] = useState(0);
   const [ran, setRan] = useState<Ran | null>(null);
-  const step = phase === "welcome" ? "welcome" : (setupStepOf(log, since) ?? "welcome");
+  const [choice, setChoice] = useState<SetupChoice | null>(null);
+  const [create, setCreate] = useState(false);
+  const inline = phase === "running" && prompt !== undefined;
+  // The open question names its step when it comes before the step writes anything (the
+  // provider, the address, the models); otherwise the newest step that wrote its findings does.
+  const asked = inline && prompt !== undefined ? questionStepOf(prompt) : null;
+  const step = phase === "welcome" ? "welcome" : (asked ?? setupStepOf(log, since) ?? "welcome");
+  useEffect(() => () => app.ui.set((ui) => ({ ...ui, inlineSetup: false })), [app]);
+  const answer = (value: GuiPromptAnswer) => {
+    if (prompt === undefined) return;
+    // Only the server address is kept as the endpoint: a typed model name never replaces it.
+    if (isServerAddressPrompt(prompt) && value.ok && typeof value.value === "string")
+      setChoice((was) => (was === null ? was : { ...was, endpoint: value.value as string }));
+    void app.answer(prompt.promptId, value);
+  };
+  useEffect(() => {
+    if (!inline) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]") !== null) return;
+      event.preventDefault();
+      answer({ ok: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const finish = (next: SetupChoice | null = null) => {
+    app.updateSettings({ setupDone: true });
+    app.ui.set((ui) => ({ ...ui, wizardStart: next }));
+    app.go("home");
+  };
   const start = async (from: string) => {
     setSince(log.at(-1)?.id ?? 0);
     setPhase("running");
     setRan(null);
+    setChoice(null);
+    setCreate(false);
+    app.ui.set((ui) => ({ ...ui, inlineSetup: true }));
     const result = await app.run("setup", { from }, "Setup");
+    app.ui.set((ui) => ({ ...ui, inlineSetup: false }));
     setRan(result);
     setPhase("ended");
   };
+  useEffect(() => {
+    if (phase === "ended" && create && ran?.reply.errors.length === 0) finish(choice ?? {});
+  });
   const loadAnswers = async () => {
     const [path] = await openDialog({
       title: "Load setup answers",
@@ -36,19 +81,12 @@ export function SetupScreen() {
     });
     if (path !== undefined) await start(path);
   };
-  const finish = () => {
-    app.updateSettings({ setupDone: true });
-    app.go("home");
-  };
+  const found = setupBlocks(log, since).filter((entry) => entry.title === SETUP_STEP_TITLES[step]);
+  const shown = found.at(-1);
+  const provider: ModelProvider | undefined = choice?.provider;
   return (
     <div className="setup">
-      <ol className="steps-rail" aria-label="Setup steps">
-        {SetupStep.options.map((id, index) => (
-          <li key={id} aria-current={id === step ? "step" : undefined}>
-            <span className="step-number">{index + 1}</span> {SETUP_STEP_TITLES[id]}
-          </li>
-        ))}
-      </ol>
+      <StepRail current={step} ended={phase === "ended" && ran?.reply.errors.length === 0} />
       {phase === "welcome" && (
         <section className="panel" aria-label="Welcome">
           <p className="lead">
@@ -61,8 +99,9 @@ export function SetupScreen() {
             keychain and the installation; it stores nothing, and each engagement records its own
             choices when you create it.
           </p>
-          <div className="form-actions">
+          <div className="setup-footer">
             <button type="button" className="button" disabled={busy} onClick={() => void start("")}>
+              <Icon name="chevron-right" />
               Start setup
             </button>
             <button
@@ -71,28 +110,49 @@ export function SetupScreen() {
               disabled={busy}
               onClick={() => void loadAnswers()}
             >
+              <Icon name="upload" />
               Load answers from file…
             </button>
-            <button type="button" className="button button-quiet" onClick={finish}>
+            <button type="button" className="button button-quiet" onClick={() => finish()}>
+              <Icon name="close" />
               Skip for now
             </button>
           </div>
         </section>
       )}
       {phase !== "welcome" && (
-        <section className="panel" aria-label="What setup found" aria-live="polite">
-          {setupBlocks(log, since).map((entry) => (
-            <OutputBlock key={entry.id} entry={entry} />
-          ))}
+        <section className="panel setup-page" aria-label={SETUP_STEP_TITLES[step]}>
+          <h2 className="panel-title">{SETUP_STEP_TITLES[step]}</h2>
+          <div aria-live="polite">
+            {shown !== undefined && <StepFinding entry={shown} step={step} provider={provider} />}
+          </div>
           {ran?.reply.errors.map((error) => (
             <ErrorBanner key={`${error.code}:${error.message}`} error={error} />
           ))}
+          {inline && prompt !== undefined && (
+            <SetupQuestion
+              key={`${prompt.promptId}-${prompt.error ?? ""}`}
+              prompt={prompt}
+              onAnswer={answer}
+              onPicked={(picked) => setChoice({ provider: picked })}
+              onCreate={() => {
+                setCreate(true);
+                answer({ ok: true, value: SETUP_MOVES.continue });
+              }}
+            />
+          )}
           {phase === "ended" && (
-            <div className="form-actions">
-              <button type="button" className="button" onClick={finish}>
+            <div className="setup-footer">
+              <button type="button" className="button" onClick={() => finish(choice ?? {})}>
+                <Icon name="add" />
+                Create your first engagement
+              </button>
+              <button type="button" className="button button-quiet" onClick={() => finish()}>
+                <Icon name="success" />
                 Finish
               </button>
               <button type="button" className="button button-quiet" onClick={() => void start("")}>
+                <Icon name="refresh" />
                 Run setup again
               </button>
             </div>

@@ -1,6 +1,7 @@
 import { KEYMAP } from "@aa/ui/pure";
 import { useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
+import { GlossaryList } from "#src/kit/Glossary.tsx";
 import { DESKTOP_KEYS } from "#src/kit/keys.ts";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
 
@@ -75,6 +76,15 @@ export function AppDialogs() {
       return (
         <Dialog title="Help and shortcuts" onClose={close} wide>
           <HelpSheet />
+          <button type="button" className="button" onClick={close}>
+            Close
+          </button>
+        </Dialog>
+      );
+    case "glossary":
+      return (
+        <Dialog title="Glossary" onClose={close} wide>
+          <GlossaryList term={dialog.term} />
           <button type="button" className="button" onClick={close}>
             Close
           </button>

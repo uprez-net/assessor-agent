@@ -23,7 +23,14 @@ const listAction: TuiAction = {
   keywords: "aa controls list baseline ism",
   engagement: false,
   fields: [
-    { kind: "select", name: "class", label: "Classification", choices: CLASSES, initial: "OS" },
+    {
+      kind: "select",
+      name: "class",
+      label: "Classification",
+      choices: CLASSES,
+      initial: "OS",
+      hint: "decides which controls apply",
+    },
     {
       kind: "text",
       name: "ism",
@@ -76,11 +83,19 @@ export const scopeSet: TuiAction = {
   keywords: "aa controls scope set in out",
   restField: "control",
   fields: [
-    { kind: "text", name: "control", label: "Control", required: true, placeholder: "ISM-1507" },
+    {
+      kind: "text",
+      name: "control",
+      label: "Control",
+      required: true,
+      placeholder: "ISM-1507",
+      hint: "its ISM id",
+    },
     {
       kind: "select",
       name: "scope",
       label: "Scope",
+      hint: "out of scope needs a reason",
       choices: [
         { value: "in", label: "In scope" },
         { value: "out", label: "Out of scope" },
