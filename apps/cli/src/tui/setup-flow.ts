@@ -6,6 +6,7 @@ import {
   ModelProvider,
   SETUP_DONE_TITLE,
   SETUP_MOVES,
+  SETUP_QUESTION_TITLES,
   type SetupAnswers,
 } from "@aa/core";
 import { providerProfile } from "@aa/llm";
@@ -124,7 +125,7 @@ async function server(context: ActionContext, found: Found, allowHosted: boolean
   );
   const picked = await store.ask({
     kind: "select",
-    title: "Model server",
+    title: SETUP_QUESTION_TITLES.provider,
     choices: providers.map((value) => ({ value, label: value, hint: providerHint(value) })),
     initial: found.answers.provider ?? DEFAULT_PROVIDER,
   });
@@ -135,7 +136,7 @@ async function server(context: ActionContext, found: Found, allowHosted: boolean
   if (endpoint === undefined) {
     const typed = await store.ask({
       kind: "text",
-      title: "Base URL of the server",
+      title: SETUP_QUESTION_TITLES.serverAddress,
       initial: found.answers.endpoint ?? (base.kind === "default" ? base.url : ""),
       validate: (value) =>
         ModelEndpointUrl.safeParse(value.trim()).success
@@ -196,9 +197,10 @@ async function model(
 
 async function models(context: ActionContext, found: Found): Promise<SetupEvent | null> {
   const offered = found.server?.models ?? [];
-  const chat = await model(context.store, "Chat model", offered, found.chatModel);
+  const { chatModel, embeddingsModel } = SETUP_QUESTION_TITLES;
+  const chat = await model(context.store, chatModel, offered, found.chatModel);
   if (chat === undefined) return { kind: "back" };
-  const embeddings = await model(context.store, "Embeddings model", offered, found.embeddingsModel);
+  const embeddings = await model(context.store, embeddingsModel, offered, found.embeddingsModel);
   if (embeddings === undefined) return null;
   found.chatModel = chat;
   found.embeddingsModel = embeddings;

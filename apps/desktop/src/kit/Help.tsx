@@ -48,11 +48,15 @@ export function Tooltip({
   const [open, setOpen] = useState(false);
   const on = (event: HelpEvent) => setOpen((was) => nextOpen(was, event));
   return (
-    <span className="tooltip-anchor">
+    // Hover is tracked on the anchor, which holds the control and the tooltip, so the tooltip stays
+    // open while the pointer moves onto it (WCAG 2.2, 1.4.13).
+    <span
+      className="tooltip-anchor"
+      onMouseEnter={() => on("enter")}
+      onMouseLeave={() => on("leave")}
+    >
       {cloneElement(children, {
         "aria-describedby": id,
-        onMouseEnter: () => on("enter"),
-        onMouseLeave: () => on("leave"),
         onFocus: () => on("focus"),
         onBlur: () => on("blur"),
         onKeyDown: (event: KeyboardEvent) => {
@@ -72,8 +76,6 @@ export function Tooltip({
 /** The props a tooltip adds to the control it wraps. */
 interface TooltipTarget {
   "aria-describedby"?: string;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
   onKeyDown?: (event: KeyboardEvent) => void;

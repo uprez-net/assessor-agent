@@ -155,28 +155,18 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           </select>
         </Row>
         {ask === "local" && (
-          <>
-            <Row
+          <Row
+            id={`${id}-endpoint`}
+            label="Local model server address"
+            help={LOCAL_SERVER_HELP}
+            problem={shown.endpoint}
+          >
+            <input
               id={`${id}-endpoint`}
-              label="Local model server address"
-              help={LOCAL_SERVER_HELP}
-              problem={shown.endpoint}
-            >
-              <input
-                id={`${id}-endpoint`}
-                value={form.endpoint}
-                onChange={(e) => set({ endpoint: e.target.value })}
-              />
-            </Row>
-            <label className="field-toggle">
-              <input
-                type="checkbox"
-                checked={form.insecureLan}
-                onChange={(e) => set({ insecureLan: e.target.checked })}
-              />
-              Allow plain http to a server on the LAN (audited)
-            </label>
-          </>
+              value={form.endpoint}
+              onChange={(e) => set({ endpoint: e.target.value })}
+            />
+          </Row>
         )}
         {ask === "pinned" && host !== undefined && (
           <p className="field-note" data-provider-note={form.provider}>
@@ -198,6 +188,16 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
               onChange={(e) => set({ baseUrl: e.target.value })}
             />
           </Row>
+        )}
+        {ask !== "pinned" && (
+          <label className="field-toggle">
+            <input
+              type="checkbox"
+              checked={form.insecureLan}
+              onChange={(e) => set({ insecureLan: e.target.checked })}
+            />
+            Allow plain http to a server on the LAN (audited)
+          </label>
         )}
         <details className="more-options" open={moreOpen || undefined}>
           <summary>More options</summary>

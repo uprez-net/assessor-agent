@@ -1,12 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { EvidenceFileId, type EvidenceLibraryItem } from "@aa/core";
+import {
+  EVIDENCE_PATH_MAX,
+  EVIDENCE_PATHS_MAX,
+  EvidenceFileId,
+  type EvidenceLibraryItem,
+} from "@aa/core";
 import fc from "fast-check";
 import { renderToStaticMarkup } from "react-dom/server";
 import { dayOf, sizeText } from "#src/kit/format.ts";
-import { summaryOf } from "#src/screens/evidence/IngestPanel.tsx";
+import { type IngestRun, summaryOf, wasAdded } from "#src/screens/evidence/IngestPanel.tsx";
 import { Library } from "#src/screens/evidence/Library.tsx";
 import { addedIds, flaggedPieces, lookReason } from "#src/screens/evidence/library.ts";
 import {
+  checkBatches,
   KIND_LOOK,
   parsePaths,
   pathOfLine,
@@ -14,6 +20,8 @@ import {
   sendable,
   unchecked,
   withChecks,
+  withKind,
+  withTooLong,
 } from "#src/screens/evidence/paths.ts";
 
 const item = (n: number, extra: Partial<EvidenceLibraryItem> = {}): EvidenceLibraryItem => ({
@@ -94,6 +102,10 @@ describe("evidence by typed or pasted path (#257)", () => {
     expect(pathOfLine("'/home/me/My Evidence/upload.zip'")).toBe("/home/me/My Evidence/upload.zip");
     expect(pathOfLine('"half quoted')).toBe('"half quoted');
   });
+  test("spaces inside the quotes are part of the path and kept", () => {
+    expect(pathOfLine('  "/tmp/policy "  ')).toBe("/tmp/policy ");
+    expect(pathOfLine("' /tmp/lead'")).toBe(" /tmp/lead");
+  });
   test("spaces inside a path are kept, never split on", () => {
     expect(parsePaths("/Users/me/Client Docs/IT Security Policy.docx")).toEqual([
       "/Users/me/Client Docs/IT Security Policy.docx",
@@ -118,11 +130,45 @@ describe("evidence by typed or pasted path (#257)", () => {
     expect(KIND_LOOK.folder.words).toBe("Folder");
     expect(KIND_LOOK.missing.words).toContain("not be added");
   });
+  test("a path too long for the sidecar is marked and never holds back the others", () => {
+    const long = `/${"a".repeat(EVIDENCE_PATH_MAX)}`;
+    const queue = withTooLong(queued([], ["/ok", long]));
+    expect(queue.find((item) => item.path === long)?.kind).toBe("too-long");
+    expect(unchecked(queue)).toEqual(["/ok"]);
+    expect(checkBatches(["/ok", long])).toEqual([["/ok"]]);
+    expect(sendable(queue)).toEqual([]);
+  });
+  test("checks are asked in batches the sidecar takes", () => {
+    const paths = Array.from({ length: EVIDENCE_PATHS_MAX + 1 }, (_, n) => `/p${n}`);
+    const batches = checkBatches(paths);
+    expect(batches.map((batch) => batch.length)).toEqual([EVIDENCE_PATHS_MAX, 1]);
+    expect(batches.flat()).toEqual(paths);
+  });
+  test("a path whose check failed or went unanswered stops showing Checking and is not sent", () => {
+    const checked = withChecks(queued([], ["/f", "/lost"]), [{ path: "/f", kind: "file" }]);
+    const queue = withKind(checked, ["/f", "/lost"], "unchecked");
+    expect(queue).toEqual([
+      { path: "/f", kind: "file" },
+      { path: "/lost", kind: "unchecked" },
+    ]);
+    expect(unchecked(queue)).toEqual([]);
+    expect(sendable(queue)).toEqual(["/f"]);
+    expect(KIND_LOOK.unchecked.words).toContain("Could not be checked");
+  });
+  const error = { code: "X", message: "m" };
+  const run = (path: string, errors: number, failed = false): IngestRun => {
+    const reply = { events: [], errors: Array.from({ length: errors }, () => error) };
+    return { path, failed, reply } as never;
+  };
   test("the summary says how many paths were added", () => {
-    const ok = { reply: { events: [], errors: [] } } as never;
-    const failed = { reply: { events: [], errors: [{ code: "X", message: "m" }] } } as never;
-    expect(summaryOf([ok, ok], 2)).toBe("Added 2 of 2 paths.");
-    expect(summaryOf([ok, failed], 3)).toContain("Added 1 of 3 paths.");
-    expect(summaryOf([ok, failed], 3)).toContain("1 not started");
+    expect(summaryOf([run("/a", 0), run("/b", 0)], 2)).toBe("Added 2 of 2 paths.");
+    expect(summaryOf([run("/a", 0), run("/b", 1)], 3)).toContain("Added 1 of 3 paths.");
+    expect(summaryOf([run("/a", 0), run("/b", 1)], 3)).toContain("1 not started");
+  });
+  test("an ingest whose work failed is not counted as added, though its reply has no error", () => {
+    expect(wasAdded(run("/a", 0, true))).toBe(false);
+    expect(summaryOf([run("/a", 0), run("/b", 0, true)], 2)).toBe(
+      "Added 1 of 2 paths. One could not be added: its error is below.",
+    );
   });
 });

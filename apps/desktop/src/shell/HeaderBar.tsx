@@ -43,7 +43,8 @@ export function HeaderBar() {
     <header className="header">
       <span className="header-title">{engagement.name}</span>
       <Tooltip text="Classification: the highest classification of the information assessed">
-        <span className="header-badge">
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a tooltip target must take keyboard focus to show its words (#258) */}
+        <span className="header-badge" tabIndex={0}>
           <Badge tone="primary" icon="lock">
             {engagement.classification}
           </Badge>
@@ -51,7 +52,8 @@ export function HeaderBar() {
       </Tooltip>
       {hosted && (
         <Tooltip text="A hosted model is in use: questions and evidence excerpts go to that service over the internet">
-          <span className="header-badge">
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a tooltip target must take keyboard focus to show its words (#258) */}
+          <span className="header-badge" tabIndex={0}>
             <Badge tone="warning" icon="hosted">
               Hosted model
             </Badge>

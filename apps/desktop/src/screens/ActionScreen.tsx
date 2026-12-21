@@ -43,7 +43,12 @@ export function ActionScreen({
   const [own, setOwn] = useState<ChosenTab>({ id: choices[0]?.id ?? "" });
   const current = tab ?? own;
   const chosen = current.id;
-  const setChosen = (id: string) => (onTab === undefined ? setOwn({ id }) : onTab({ id }));
+  // Choosing the tab already open changes nothing: its prefill and what was typed stay.
+  const setChosen = (id: string) => {
+    if (id === chosen) return;
+    if (onTab === undefined) setOwn({ id });
+    else onTab({ id });
+  };
   const actions = useAppState((state) => state.actions);
   const known = useMemo(() => new Set(actions.map((action) => action.id)), [actions]);
   const choice = choices.find((c) => c.id === chosen);

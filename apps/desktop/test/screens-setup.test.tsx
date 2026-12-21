@@ -18,8 +18,10 @@ import { SetupQuestion, StepFinding, StepRail } from "#src/screens/setup/SetupPa
 import {
   isMovePrompt,
   isProviderPrompt,
+  isServerAddressPrompt,
   isSummaryPrompt,
   moveButtons,
+  questionStepOf,
   RESULT_LOOK,
   resultOf,
   stepState,
@@ -148,6 +150,36 @@ describe("setup in its own pane, step by step (#260)", () => {
     });
     expect(list).toContain("Chat model (2 offered)</legend>");
     expect(list).toContain(">Continue</button>");
+  });
+
+  test("a model question named like a move or a provider, with its own entry, stays a question", () => {
+    const named = (value: string) => ({ value, label: value });
+    const models = (choices: string[]): GuiPrompt => ({
+      promptId: 4,
+      kind: "select",
+      title: "Chat model (1 offered)",
+      choices: choices.map(named),
+      custom: "Type another name",
+    });
+    expect(isMovePrompt(models([SETUP_MOVES.continue]))).toBe(false);
+    expect(isProviderPrompt(models(["ollama"]))).toBe(false);
+  });
+
+  test("an open question names its own step, before that step has written anything", () => {
+    const ask = (title: string, kind: GuiPrompt["kind"] = "select"): GuiPrompt => ({
+      promptId: 5,
+      kind,
+      title,
+    });
+    expect(questionStepOf(ask("Model server"))).toBe("server");
+    expect(questionStepOf(ask("Base URL of the server", "text"))).toBe("server");
+    expect(questionStepOf(ask("Chat model (2 offered)"))).toBe("models");
+    expect(questionStepOf(ask("Embeddings model"))).toBe("models");
+    expect(questionStepOf(ask(SETUP_DONE_TITLE))).toBe("summary");
+    expect(questionStepOf(ask("Model server checked"))).toBeNull();
+    // Only the address question's answer is kept as the server's address, never a model name.
+    expect(isServerAddressPrompt(ask("Base URL of the server", "text"))).toBe(true);
+    expect(isServerAddressPrompt(ask("Chat model (optional)", "text"))).toBe(false);
   });
 
   test("the model server is two groups of cards; a hosted card needs no address", () => {

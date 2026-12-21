@@ -18,8 +18,9 @@ const ROLES = [
 
 /**
  * Models and API keys (P14-T7, #260): a card per role first, with the model in force (hosted ones
- * marked in words) and Change, Test and Forget key; then the tabs: the models in force (provider,
- * model, base URL and where the key lives, never the key), changing them with `aa model set`'s own
+ * marked in words) and Change and Forget key, plus Test on the chat card; then the tabs: the
+ * models in force (provider, model, base URL and where the key lives, never the key), changing
+ * them with `aa model set`'s own
  * questions, the tiny synthetic test call, forgetting a keychain key (audited), and the
  * recommended models per hardware tier. Hosted providers are offered on NC engagements only,
  * after the consent that equals `--allow-hosted`; the engine refuses them again for OS and above.

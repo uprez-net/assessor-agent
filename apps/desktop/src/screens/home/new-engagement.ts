@@ -81,7 +81,7 @@ export function withProvider(form: NewEngagementForm, provider: ModelProvider): 
     ...form,
     provider,
     endpoint: ask === "local" ? (typed ? form.endpoint : usualOf(provider)) : "",
-    insecureLan: ask === "local" && form.insecureLan,
+    insecureLan: ask !== "pinned" && form.insecureLan,
     baseUrl: ask === "baseUrl" ? form.baseUrl : "",
     keyEnv: ask === "local" ? "" : form.keyEnv,
   };
@@ -143,7 +143,7 @@ export function initOptionsOf(form: NewEngagementForm): GuiInitOptions {
     class: form.classification,
     provider: form.provider,
     ...(ask === "local" && { endpoint: form.endpoint.trim() }),
-    ...(ask === "local" && form.insecureLan && { insecureLan: true }),
+    ...(ask !== "pinned" && form.insecureLan && { insecureLan: true }),
     ...(ask === "baseUrl" && { baseUrl: form.baseUrl.trim() }),
     ...(model !== "" && { model }),
     ...(ask !== "local" && keyEnv !== "" && { keyEnv }),

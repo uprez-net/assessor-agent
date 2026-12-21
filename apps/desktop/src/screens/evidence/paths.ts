@@ -1,4 +1,9 @@
-import type { EvidencePathCheck, EvidencePathKind } from "@aa/core";
+import {
+  EVIDENCE_PATH_MAX,
+  EVIDENCE_PATHS_MAX,
+  type EvidencePathCheck,
+  type EvidencePathKind,
+} from "@aa/core";
 import type { IconName } from "#src/kit/icons.tsx";
 
 /**
@@ -10,10 +15,13 @@ import type { IconName } from "#src/kit/icons.tsx";
 /** Quotes a file manager adds when it copies a path ("Copy as path" on Windows). */
 const QUOTED = /^(["'])(.*)\1$/s;
 
-/** One typed or pasted line as a path: trimmed, with surrounding quotes taken off. */
+/**
+ * One typed or pasted line as a path: trimmed, with surrounding quotes taken off. Spaces inside
+ * the quotes are kept, since on POSIX `"/tmp/policy "` and `/tmp/policy` are different files.
+ */
 export const pathOfLine = (line: string): string => {
   const trimmed = line.trim();
-  return (QUOTED.exec(trimmed)?.[2] ?? trimmed).trim();
+  return QUOTED.exec(trimmed)?.[2] ?? trimmed;
 };
 
 /**
@@ -30,11 +38,17 @@ export const parsePaths = (text: string): string[] => [
   ),
 ];
 
+/**
+ * What a queued path is: the sidecar's answer, or the app's own when it cannot ask: `too-long`
+ * for a path longer than the sidecar takes, `unchecked` when the check itself failed.
+ */
+export type QueuedKind = EvidencePathKind | "too-long" | "unchecked";
+
 /** A queued path, and what it is once the sidecar has checked it. */
 export interface QueuedPath {
   readonly path: string;
   /** Undefined while the check is in hand. */
-  readonly kind?: EvidencePathKind;
+  readonly kind?: QueuedKind;
 }
 
 /** The queue with `more` paths added at the end, each path once, in the order given. */
@@ -60,6 +74,38 @@ export const withChecks = (
 export const unchecked = (queue: readonly QueuedPath[]): string[] =>
   queue.filter((item) => item.kind === undefined).map((item) => item.path);
 
+/**
+ * The paths still to be checked, split as the sidecar takes them: a path longer than it accepts is
+ * left out (it would refuse the whole request), and each batch holds at most its limit.
+ */
+export const checkBatches = (paths: readonly string[]): string[][] => {
+  const fit = paths.filter((path) => path.length <= EVIDENCE_PATH_MAX);
+  const batches: string[][] = [];
+  for (let at = 0; at < fit.length; at += EVIDENCE_PATHS_MAX)
+    batches.push(fit.slice(at, at + EVIDENCE_PATHS_MAX));
+  return batches;
+};
+
+/** The queue with each of `paths` given `kind`, where it is still unchecked. */
+export const withKind = (
+  current: readonly QueuedPath[],
+  paths: readonly string[],
+  kind: QueuedKind,
+): QueuedPath[] => {
+  const named = new Set(paths);
+  return current.map((item) =>
+    item.kind === undefined && named.has(item.path) ? { ...item, kind } : item,
+  );
+};
+
+/** The queue with every unchecked path longer than the sidecar takes marked `too-long`. */
+export const withTooLong = (current: readonly QueuedPath[]): QueuedPath[] =>
+  withKind(
+    current,
+    unchecked(current).filter((path) => path.length > EVIDENCE_PATH_MAX),
+    "too-long",
+  );
+
 /** The paths that may be sent: checked, and found to be a folder, ZIP archive or file. */
 export const sendable = (queue: readonly QueuedPath[]): string[] =>
   queue
@@ -68,12 +114,14 @@ export const sendable = (queue: readonly QueuedPath[]): string[] =>
 
 /** How a queued path shows: its icon and its kind in words, never by colour alone. */
 export const KIND_LOOK: Readonly<
-  Record<EvidencePathKind | "checking", { readonly icon: IconName; readonly words: string }>
+  Record<QueuedKind | "checking", { readonly icon: IconName; readonly words: string }>
 > = {
   folder: { icon: "folder", words: "Folder" },
   zip: { icon: "zip", words: "ZIP archive" },
   file: { icon: "file", words: "File" },
   missing: { icon: "error", words: "Not found: it will not be added" },
   unreadable: { icon: "warning", words: "Cannot be read: it will not be added" },
+  "too-long": { icon: "warning", words: "Path too long to check: it will not be added" },
+  unchecked: { icon: "warning", words: "Could not be checked: remove it and add it again" },
   checking: { icon: "refresh", words: "Checking" },
 };

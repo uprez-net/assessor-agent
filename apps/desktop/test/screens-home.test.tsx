@@ -125,6 +125,22 @@ describe("the wizard asks only the address the provider needs (#256)", () => {
       recovery: true,
     });
   });
+  test("openai-compatible on a LAN host keeps and sends the LAN choice, as --insecure-lan", () => {
+    const nc = { ...READY, classification: "NC" as const, insecureLan: true };
+    const form = withProvider(nc, "openai-compatible");
+    expect(form.insecureLan).toBe(true);
+    const lan = { ...form, baseUrl: "http://10.0.0.5:8080/v1" };
+    expect(formProblems(lan)).toEqual({});
+    expect(initOptionsOf(lan)).toEqual({
+      name: "N",
+      class: "NC",
+      provider: "openai-compatible",
+      insecureLan: true,
+      baseUrl: "http://10.0.0.5:8080/v1",
+      recovery: true,
+    });
+    expect(initOptionsOf({ ...lan, insecureLan: false })).not.toHaveProperty("insecureLan");
+  });
   test("a bad model name or key variable is caught before sending", () => {
     expect(formProblems({ ...READY, model: "has space" }).model).toBeDefined();
     expect(formProblems({ ...READY, keyEnv: "lower-case" }).keyEnv).toBeDefined();

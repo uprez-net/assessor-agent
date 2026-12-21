@@ -44,3 +44,15 @@ export const SETUP_MOVES = {
 
 /** The title of the question that ends setup, on its summary page. */
 export const SETUP_DONE_TITLE = "Setup is done";
+
+/**
+ * The titles of the questions setup asks before a step has written anything, so that the
+ * desktop app can name the step a question belongs to (#260). A model question's title may add
+ * words after these ("(3 offered)", "(leave empty to choose later)").
+ */
+export const SETUP_QUESTION_TITLES = {
+  provider: "Model server",
+  serverAddress: "Base URL of the server",
+  chatModel: "Chat model",
+  embeddingsModel: "Embeddings model",
+} as const;

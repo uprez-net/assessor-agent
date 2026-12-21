@@ -69,6 +69,17 @@ async function runSetup(driver: GuiDriver, answer: (prompt: Prompt) => string) {
   return { asked, outputs };
 }
 
+/**
+ * The servers setup said it was asking, in the order asked. Setup names a server in its work's
+ * stage just before it connects, so this catches a connection to any host, not only to the mock
+ * server, without wrapping fetch (allowed only in packages/llm).
+ */
+const askedServers = (driver: GuiDriver): string[] =>
+  driver.events
+    .filter((event): event is GuiEventOf<"stage"> => event.event === "stage")
+    .map((event) => event.label)
+    .filter((label) => label.startsWith("Asking "));
+
 const moveOn = (prompt: Prompt): string | undefined =>
   prompt.choices?.some((choice) => choice.value === SETUP_MOVES.continue)
     ? SETUP_MOVES.continue
@@ -89,6 +100,7 @@ describe("setup in the desktop app (#260)", () => {
     expect(found?.tone).toBe("info");
     expect(found?.text).toContain("not contacted");
     expect(server.requests).toHaveLength(0);
+    expect(askedServers(gui)).toEqual([]);
     expect(asked.at(-1)?.title).toBe(SETUP_DONE_TITLE);
   });
 
@@ -101,6 +113,9 @@ describe("setup in the desktop app (#260)", () => {
       return moveOn(prompt) ?? prompt.choices?.[0]?.value ?? "";
     });
     expect(asked.map((prompt) => prompt.title)).toContain("Base URL of the server");
+    // The same probe sees a server that is contacted, so its empty answer above means something.
+    const host = new URL(server.baseUrl).host;
+    expect(askedServers(gui)).toContain(`Asking ${host} which models it offers`);
     const tones = new Map(outputs.map((output) => [output.title, output.tone]));
     expect(tones.get("Model server")).toBe("success");
     expect(tones.get("OS keychain")).toBe("success");

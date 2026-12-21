@@ -62,7 +62,7 @@ the idle countdown are under its details button. With nothing open, Home shows *
 | RFIs | The RFI log: add, answer, close, list | `aa rfi` |
 | Memory | Notes the engagement keeps: add, search, edit, remove | `aa memory` |
 | Outputs | Exports, the sealed pack and audit checks; Reveal in folder for anything written | `aa export`, `aa seal`, `aa audit verify` |
-| Models | A card for the chat model and one for embeddings, each with Change, Test and Forget key | `aa model` |
+| Models | A card for the chat model and one for embeddings, each with Change and Forget key; the chat card also has Test | `aa model` |
 | Settings | Theme, text size, idle lock, data folder, your name, rule settings, setup again | `aa rules`, `aa setup` |
 | System | Checks of this machine, a support report with no client data, help and About | `aa doctor`, `aa support` |
 

@@ -4,7 +4,11 @@ import { openDialog } from "#src/engine/transport.ts";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { SetupQuestion, StepFinding, StepRail } from "#src/screens/setup/SetupParts.tsx";
-import type { SetupChoice } from "#src/screens/setup/setup-view.ts";
+import {
+  isServerAddressPrompt,
+  questionStepOf,
+  type SetupChoice,
+} from "#src/screens/setup/setup-view.ts";
 import { setupBlocks, setupStepOf } from "#src/screens/setup-progress.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
@@ -27,12 +31,16 @@ export function SetupScreen() {
   const [ran, setRan] = useState<Ran | null>(null);
   const [choice, setChoice] = useState<SetupChoice | null>(null);
   const [create, setCreate] = useState(false);
-  const step = phase === "welcome" ? "welcome" : (setupStepOf(log, since) ?? "welcome");
   const inline = phase === "running" && prompt !== undefined;
+  // The open question names its step when it comes before the step writes anything (the
+  // provider, the address, the models); otherwise the newest step that wrote its findings does.
+  const asked = inline && prompt !== undefined ? questionStepOf(prompt) : null;
+  const step = phase === "welcome" ? "welcome" : (asked ?? setupStepOf(log, since) ?? "welcome");
   useEffect(() => () => app.ui.set((ui) => ({ ...ui, inlineSetup: false })), [app]);
   const answer = (value: GuiPromptAnswer) => {
     if (prompt === undefined) return;
-    if (prompt.kind === "text" && value.ok && typeof value.value === "string")
+    // Only the server address is kept as the endpoint: a typed model name never replaces it.
+    if (isServerAddressPrompt(prompt) && value.ok && typeof value.value === "string")
       setChoice((was) => (was === null ? was : { ...was, endpoint: value.value as string }));
     void app.answer(prompt.promptId, value);
   };

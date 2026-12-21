@@ -125,7 +125,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     id: "model-server",
     term: "Model server",
     means:
-      "The program that runs the AI model, on this computer or your network: llama.cpp's llama-server, Ollama or vLLM. The app sends it questions and nothing else.",
+      "The program that runs the AI model, on this computer or your network: llama.cpp's llama-server, Ollama or vLLM. The app sends it what a task needs: your questions, and evidence text for answers and for search by meaning.",
   },
   {
     id: "hosted-provider",

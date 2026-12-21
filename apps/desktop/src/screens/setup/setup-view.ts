@@ -4,6 +4,7 @@ import {
   ModelProvider,
   SETUP_DONE_TITLE,
   SETUP_MOVES,
+  SETUP_QUESTION_TITLES,
   type SetupStep,
   SetupStep as SetupSteps,
 } from "@aa/core";
@@ -19,17 +20,35 @@ import type { IconName } from "#src/kit/icons.tsx";
 const MOVES = new Set<string>(Object.values(SETUP_MOVES));
 const choicesOf = (prompt: GuiPrompt) => prompt.choices ?? [];
 
-/** The move after a step (Continue, Check again, Back, Leave): drawn as footer buttons. */
+/**
+ * The move after a step (Continue, Check again, Back, Leave): drawn as footer buttons. A select
+ * that offers its own entry ("Type another name…") is a model question, whatever its choices.
+ */
 export const isMovePrompt = (prompt: GuiPrompt): boolean =>
   prompt.kind === "select" &&
+  prompt.custom === undefined &&
   choicesOf(prompt).length > 0 &&
   choicesOf(prompt).every((choice) => MOVES.has(choice.value));
 
 /** The model server question: drawn as provider cards in two groups. */
 export const isProviderPrompt = (prompt: GuiPrompt): boolean =>
   prompt.kind === "select" &&
+  prompt.custom === undefined &&
   choicesOf(prompt).length > 0 &&
   choicesOf(prompt).every((choice) => ModelProvider.safeParse(choice.value).success);
+
+/**
+ * The step an open question belongs to, for the questions asked before their step has written
+ * anything (the provider, the server address, the two models); null for any other question.
+ */
+export const questionStepOf = (prompt: GuiPrompt): SetupStep | null => {
+  const { provider, serverAddress, chatModel, embeddingsModel } = SETUP_QUESTION_TITLES;
+  if (prompt.title === provider || prompt.title === serverAddress) return "server";
+  if (prompt.title.startsWith(chatModel) || prompt.title.startsWith(embeddingsModel))
+    return "models";
+  if (prompt.title === SETUP_DONE_TITLE) return "summary";
+  return null;
+};
 
 /** The question on the summary page, which ends setup. */
 export const isSummaryPrompt = (prompt: GuiPrompt): boolean => prompt.title === SETUP_DONE_TITLE;
@@ -105,3 +124,7 @@ export interface SetupChoice {
   readonly provider?: ModelProvider | undefined;
   readonly endpoint?: string | undefined;
 }
+
+/** Whether a setup question asks for the server's address, the only answer kept as `endpoint`. */
+export const isServerAddressPrompt = (prompt: GuiPrompt): boolean =>
+  prompt.kind === "text" && prompt.title === SETUP_QUESTION_TITLES.serverAddress;

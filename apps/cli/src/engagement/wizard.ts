@@ -25,6 +25,7 @@ import {
 import type { InitAnswers } from "#src/engagement/create.ts";
 import { readPassphrase, type SecretDeps } from "#src/engagement/secrets.ts";
 import { askInitModel, type InitModelOptions } from "#src/model/init-choice.ts";
+import type { PreparedConfig } from "#src/model/record.ts";
 
 /** The wizard's question about a recovery key, so a front end that already asked can answer it. */
 export const RECOVERY_PROMPT = "Make a recovery key (recommended)?";
@@ -206,6 +207,30 @@ async function askEndpoint(
 }
 
 /**
+ * Whether the engagement records `--insecure-lan` as used: by the local server, or by a model's
+ * own base URL (an OpenAI-compatible service, or a local provider given `--base-url`) when that is
+ * plain http to a LAN host, so later model calls are allowed it and the choice is audited.
+ */
+function usesInsecureLan(
+  answer: EndpointAnswer,
+  model: PreparedConfig | null,
+  options: InitOptions,
+  deps: WizardDeps,
+): Result<boolean> {
+  if (answer.insecureLan) return ok(true);
+  const urls = new Set([model?.config.chat.baseUrl, model?.config.embeddings.baseUrl]);
+  urls.delete(answer.endpoint);
+  let used = false;
+  for (const url of urls) {
+    if (url === undefined) continue;
+    const transport = checkTransport(url, options.insecureLan === true, deps);
+    if (!transport.ok) return transport;
+    used ||= transport.value;
+  }
+  return ok(used);
+}
+
+/**
  * The `aa init` wizard (FR-1): name, classification, ISM release, model endpoint, chat model
  * (local, or hosted on NC only; Amendment A1), passphrase and recovery key, in that order. Each comes from its option when given, else is asked at a
  * terminal; with no terminal, the name and the classification are required (and the ISM release
@@ -234,12 +259,17 @@ export async function askInitAnswers(
   if (!ismVersion.ok) return ismVersion;
   const endpoint = await askEndpoint(options, classification.value, deps);
   if (!endpoint.ok) return endpoint;
+  // The model's own base URL may be plain http to a LAN host too: `--insecure-lan` as given
+  // allows it there, and whether it was used is worked out after.
   const model = await askInitModel(options, {
     ...deps,
     ...endpoint.value,
+    insecureLan: options.insecureLan === true,
     classification: classification.value,
   });
   if (!model.ok) return model;
+  const insecureLan = usesInsecureLan(endpoint.value, model.value, options, deps);
+  if (!insecureLan.ok) return insecureLan;
   const passphrase = await readPassphrase(deps, "new");
   if (!passphrase.ok) return passphrase;
   const recovery = await answer(
@@ -254,6 +284,7 @@ export async function askInitAnswers(
     classification: classification.value,
     ismVersion: ismVersion.value,
     ...endpoint.value,
+    insecureLan: insecureLan.value,
     model: model.value,
     passphrase: passphrase.value,
     recovery: recovery.value,
