@@ -1,8 +1,9 @@
 import { CLASSIFICATION_MARKING, Classification } from "@aa/core";
 
 /**
- * What each `aa init` question means, shown under it at a terminal and in the app, so a first
- * engagement can be set up without the manual open.
+ * What each `aa init` question means, shown under it at a terminal, in the terminal app and in
+ * the desktop app's new engagement wizard, so a first engagement can be set up without the manual
+ * open. One copy for every front end.
  */
 
 export const NAME_HELP =

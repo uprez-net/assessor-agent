@@ -1,6 +1,5 @@
 import { constants, type FileHandle, lstat, open } from "node:fs/promises";
-import { aaError, err, fromPromise, ok, type Result } from "@aa/core";
-import { MIN_PASSPHRASE_LENGTH } from "@aa/crypto";
+import { aaError, err, fromPromise, MIN_PASSPHRASE_LENGTH, ok, type Result } from "@aa/core";
 import type { Env } from "#src/data-root.ts";
 import type { Prompter } from "#src/prompt/prompter.ts";
 

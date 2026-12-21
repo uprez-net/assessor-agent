@@ -50,3 +50,6 @@ export const ProductVersion = z
   .string()
   .regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:alpha|beta|rc)\.\d{1,4})?$/);
 export type ProductVersion = z.infer<typeof ProductVersion>;
+
+/** Shortest passphrase accepted for a new engagement, in Unicode code points after NFC. */
+export const MIN_PASSPHRASE_LENGTH = 12;

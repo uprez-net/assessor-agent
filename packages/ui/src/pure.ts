@@ -44,3 +44,11 @@ export { actionText } from "#src/shell/commands.ts";
 export { KEYMAP, type KeyHelp, type KeySection } from "#src/shell/copy.ts";
 export { formState, formValues, MAX_FIELD_CHARS } from "#src/shell/form.ts";
 export { type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "#src/shell/fuzzy.ts";
+export {
+  CLASSIFICATION_CHOICES,
+  CLASSIFICATION_HELP,
+  ENDPOINT_HELP,
+  ISM_HELP,
+  NAME_HELP,
+  RECOVERY_HELP,
+} from "#src/shell/wizard-help.ts";

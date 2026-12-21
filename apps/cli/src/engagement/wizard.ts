@@ -12,8 +12,6 @@ import {
   type Result,
 } from "@aa/core";
 import { checkHostedEndpoint, classifyEndpoint } from "@aa/llm";
-import type { InitAnswers } from "#src/engagement/create.ts";
-import { readPassphrase, type SecretDeps } from "#src/engagement/secrets.ts";
 import {
   CLASSIFICATION_CHOICES,
   CLASSIFICATION_HELP,
@@ -21,7 +19,9 @@ import {
   ISM_HELP,
   NAME_HELP,
   RECOVERY_HELP,
-} from "#src/engagement/wizard-help.ts";
+} from "@aa/ui/pure";
+import type { InitAnswers } from "#src/engagement/create.ts";
+import { readPassphrase, type SecretDeps } from "#src/engagement/secrets.ts";
 import { askInitModel, type InitModelOptions } from "#src/model/init-choice.ts";
 
 /** The wizard's question about a recovery key, so a front end that already asked can answer it. */

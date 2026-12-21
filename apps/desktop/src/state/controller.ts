@@ -152,6 +152,14 @@ export class AppController {
     return { title, reply, output };
   }
 
+  /** Drops blocks of output by title, such as `aa init`'s text with the recovery code once shown. */
+  forgetOutput(title: string): void {
+    this.state.set((state) => ({
+      ...state,
+      log: state.log.filter((entry) => entry.title !== title),
+    }));
+  }
+
   answer(promptId: number, answer: GuiPromptAnswer): Promise<Reply> {
     return this.request({ request: "answerPrompt", promptId, answer });
   }
