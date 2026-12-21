@@ -15,6 +15,7 @@ export {
 } from "#src/loop.ts";
 export {
   ASK_PROMPT,
+  ASK_PROMPTS,
   PROPOSE_PROMPT,
   PROPOSE_PROMPTS,
   parsePrompt,

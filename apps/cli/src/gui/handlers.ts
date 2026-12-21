@@ -45,7 +45,7 @@ const ask = on<"ask">(async (request, context) => {
   await context.session.runner.run("Answering from the evidence", false, async (work) => {
     work.stage("Searching the evidence");
     const { deps } = context.session.contextFor(work, context.app);
-    await chat(context.store, opened, deps, request.question, results);
+    await chat(context.store, opened, deps, request.question, results, request.asOf);
   });
 });
 

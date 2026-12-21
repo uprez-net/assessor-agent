@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { ModelProvider } from "#src/constants.ts";
 import { AaErrorJson } from "#src/errors.ts";
+import { PromptVersion } from "#src/ports/llm.ts";
 import { GuardCheck, ProposalStatus } from "#src/schemas/agent.ts";
+import { AskStatus, AskWithheldReason } from "#src/schemas/agent-reports.ts";
 import { AssessmentOutcome, EvidenceQuality, RuleId } from "#src/schemas/assessment.ts";
-import { PackPath, RuleFindingKind } from "#src/schemas/eval-labels.ts";
+import { LabelledQuote, PackPath, RuleFindingKind } from "#src/schemas/eval-labels.ts";
 import { IsmId } from "#src/schemas/ism.ts";
 import { Count, IsoInstant } from "#src/schemas/records.ts";
 
@@ -20,6 +22,47 @@ export const EvalCitation = z.strictObject({
   quote: z.string().min(1).max(4000),
 });
 export type EvalCitation = z.infer<typeof EvalCitation>;
+
+export const LabelledQuestion = z.strictObject({
+  question: z.string().min(1),
+  evidence: z.array(LabelledQuote),
+  expectedFacts: z.array(z.string().min(1)).min(1).optional(),
+});
+export type LabelledQuestion = z.infer<typeof LabelledQuestion>;
+
+/** `hits` out of `total`, and their ratio (null when nothing was there to count). */
+export const EvalRatio = z.strictObject({
+  hits: Count,
+  total: Count,
+  value: z.number().min(0).max(1).nullable(),
+});
+export type EvalRatio = z.infer<typeof EvalRatio>;
+
+export const AnswerMetrics = z.strictObject({
+  citationPrecision: EvalRatio,
+  citationRecall: EvalRatio,
+  retrievalRecall: EvalRatio,
+  factualCorrectness: EvalRatio,
+  withheld: EvalRatio,
+  retrievalMisses: Count,
+  guardRejections: Count,
+  providerFailures: Count,
+  groundedAnswers: Count,
+  insufficientEvidence: Count,
+  reasons: z.partialRecord(AskWithheldReason, Count),
+});
+export type AnswerMetrics = z.infer<typeof AnswerMetrics>;
+
+export const AnswerEval = z.array(
+  z.strictObject({
+    prompt: PromptVersion,
+    metrics: AnswerMetrics,
+    cases: z.array(
+      z.strictObject({ question: z.string(), status: AskStatus, retrievalRecall: EvalRatio }),
+    ),
+  }),
+);
+export type AnswerEval = z.infer<typeof AnswerEval>;
 
 /**
  * The run's result for one control. `outcome` is the last proposal's, absent only when the
@@ -94,6 +137,7 @@ export const EvalRun = z
     controlScope: z.array(IsmId).min(1).optional(),
     controls: z.array(ControlRunResult).optional(),
     findings: z.array(EvalFinding).optional(),
+    questions: AnswerEval.optional(),
   })
   .superRefine((run, ctx) => {
     const ids = (run.controls ?? []).map((c) => c.ismId);

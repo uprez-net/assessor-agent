@@ -5,7 +5,7 @@ import { PromptVersion } from "#src/ports/llm.ts";
 import { Proposal } from "#src/schemas/agent.ts";
 import { ModelName } from "#src/schemas/model-provider.ts";
 import { CitationClaim, MAX_CITATIONS, Span } from "#src/schemas/proposal.ts";
-import { Count } from "#src/schemas/records.ts";
+import { Count, PlainDate } from "#src/schemas/records.ts";
 import { EngineLogRow } from "#src/schemas/rules.ts";
 import { EvidenceLocation, evidenceLocationText } from "#src/schemas/search.ts";
 
@@ -26,11 +26,19 @@ export const MapReport = z.strictObject({
 });
 export type MapReport = z.infer<typeof MapReport>;
 
+/** A proposed policy review conclusion and the citation that supports it. */
+export const PolicyReviewClaim = z.strictObject({
+  citation: Count.max(MAX_CITATIONS - 1),
+  reviewState: z.enum(["overdue", "due", "not-due", "unapproved"]),
+});
+export type PolicyReviewClaim = z.infer<typeof PolicyReviewClaim>;
+
 /** An answer as the model writes it; the citations are checked like a proposal's (FR-21). */
 export const AnswerDraft = z.strictObject({
   answer: z.string().min(1).max(8000),
   citations: z.array(CitationClaim).max(MAX_CITATIONS),
   insufficient: z.boolean().optional(),
+  claims: z.array(PolicyReviewClaim).max(MAX_CITATIONS).optional(),
 });
 export type AnswerDraft = z.infer<typeof AnswerDraft>;
 
@@ -56,6 +64,7 @@ export const AskWithheldReason = z.enum([
   "invalid-quote",
   "screened-evidence",
   "screened-answer",
+  "unverified-policy-review",
 ]);
 export type AskWithheldReason = z.infer<typeof AskWithheldReason>;
 
@@ -79,6 +88,7 @@ const answerFields = {
   spans: Count,
   model: ModelName,
   promptVersion: PromptVersion,
+  asOf: PlainDate.optional(),
   /** Only for `failed`: the model call's error, as its code and fixed message. */
   error: AaErrorJson.optional(),
   /** Only for `unsupported`. No evidence or draft text. */
@@ -108,6 +118,8 @@ const REASON_TEXT: Record<AskWithheldReason, string> = {
   "invalid-quote": "A citation did not match the evidence sent to the model.",
   "screened-evidence": "A cited passage was flagged by evidence screening.",
   "screened-answer": "The draft was flagged by answer screening.",
+  "unverified-policy-review":
+    "The cited evidence did not establish an unambiguous approval state and review date for the assessment cutoff. Confirm the cutoff and check the approved revision.",
 };
 
 export function askAnswerNotice(report: Pick<Answer, "status" | "reasonCodes">): string {

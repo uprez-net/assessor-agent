@@ -52,6 +52,7 @@ describe("answer scoring", () => {
       citationPrecision: { hits: 0, total: 0, value: null },
       citationRecall: { hits: 0, total: 0, value: null },
       retrievalRecall: { hits: 0, total: 0, value: null },
+      factualCorrectness: { hits: 0, total: 0, value: null },
       retrievalMisses: 0,
       guardRejections: 0,
       providerFailures: 0,

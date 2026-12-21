@@ -56,6 +56,7 @@ export function Conversation() {
   const turns = useAppState((state) => state.conversation);
   const busy = useAppState((state) => state.work !== null);
   const [question, setQuestion] = useState("");
+  const [asOf, setAsOf] = useState("");
   const [at, setAt] = useState(turns.length);
   const inputId = useId();
   const end = useRef<HTMLDivElement>(null);
@@ -68,7 +69,7 @@ export function Conversation() {
     if (text === "" || busy) return;
     setQuestion("");
     setAt(asked.length + 1);
-    void app.ask(text);
+    void app.ask(text, asOf || undefined);
   };
   return (
     <div className="conversation">
@@ -128,6 +129,10 @@ export function Conversation() {
             }
           }}
         />
+        <label className="field">
+          Assessment cutoff (optional)
+          <input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
+        </label>
         <div className="composer-actions">
           <button type="submit" className="button" disabled={busy || question.trim() === ""}>
             Ask

@@ -7,6 +7,7 @@ import {
   syntheticModel,
 } from "@aa/llm/testing";
 import type { BusyStep } from "@aa/ui";
+import { contradictoryPolicyReply } from "./ask-support.ts";
 import { auditTrail, newWorld } from "./engagement-support.ts";
 import { rulesWorld } from "./rules-support.ts";
 import { drivenTerminal, opened } from "./tui-support.ts";
@@ -24,6 +25,27 @@ beforeEach(() => {
 afterEach(() => server.stop());
 
 describe("chat in the app", () => {
+  test("the /ask form sends its cutoff to the same guard as aa ask", async () => {
+    const setup = await rulesWorld("--endpoint", server.baseUrl);
+    server.script(contradictoryPolicyReply);
+    const terminal = drivenTerminal(async (a) => {
+      await opened(a);
+      expect(a.store.get().actions.find(({ slash }) => slash === "ask")?.fields).toContainEqual(
+        expect.objectContaining({ name: "asOf" }),
+      );
+      a.controller.invoke("ask", {
+        question: "Is access policy POL-001 current as of 2025-01-10?",
+        asOf: "2026-12-21",
+      });
+      await a.idle();
+      expect(a.transcript()).toContain("overdue as of 2026-12-21");
+      expect(a.transcript()).not.toContain("operating effectively");
+      a.controller.quit();
+    });
+    await setup.world.run(["tui", "--engagement", setup.id], { appTerminal: terminal });
+    expect(terminal.failure()).toBeUndefined();
+  });
+
   test("explains evidence gaps, invalid quotes, screened answers, and provider failures", async () => {
     const setup = await rulesWorld("--endpoint", server.baseUrl);
     const refusal = completion(

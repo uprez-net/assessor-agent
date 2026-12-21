@@ -1,4 +1,4 @@
-import { type AskReport, askCitationLocationText } from "@aa/core";
+import { type AskReport, askCitationLocationText, type PlainDate } from "@aa/core";
 import type { ShellStore } from "@aa/ui";
 import { renderAskText } from "#src/agent/render.ts";
 import { askQuestion, BAD_QUESTION, MAX_QUESTION_CHARS } from "#src/commands/ask.ts";
@@ -54,6 +54,7 @@ export async function chat(
   deps: CommandDeps,
   question: string,
   results?: ResultSink,
+  asOf?: PlainDate,
 ): Promise<void> {
   const typed = question.trim();
   store.append({ kind: "user", text: shown(typed) });
@@ -61,7 +62,7 @@ export async function chat(
     store.append({ kind: "notice", text: errorText(BAD_QUESTION), tone: "error" });
     return;
   }
-  const result = await askQuestion(opened, deps, typed);
+  const result = await askQuestion(opened, deps, typed, asOf);
   if (result.ok) results?.("Ask", result.value);
   if (result.ok) showAnswer(store, result.value);
   else

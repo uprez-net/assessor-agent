@@ -68,9 +68,14 @@ describe("ask", () => {
           ]
         : [];
     const app = new AppController(transport, memoryStorage());
-    const asked = app.ask("Is MFA on?");
+    const asked = app.ask("Is MFA on?", "2026-12-21");
     expect(app.state.get().conversation).toMatchObject([{ question: "Is MFA on?", pending: true }]);
     await asked;
+    expect(transport.sent.at(-1)).toMatchObject({
+      request: "ask",
+      question: "Is MFA on?",
+      asOf: "2026-12-21",
+    });
     expect(app.state.get().conversation[0]).toMatchObject({ pending: false });
     transport.line({ event: "locked", reason: "idle" });
     await settle();
@@ -97,6 +102,23 @@ describe("ask", () => {
           errors: [],
           pending: false,
         },
+        {
+          id: 4,
+          question: "Was the draft screened?",
+          report: {
+            ...report("unsupported"),
+            reasonCodes: ["screened-answer", "screened-evidence"],
+          },
+          errors: [],
+          pending: false,
+        },
+        {
+          id: 5,
+          question: "Did the model respond?",
+          report: report("failed"),
+          errors: [],
+          pending: false,
+        },
       ],
     }));
     const html = renderToStaticMarkup(
@@ -112,7 +134,11 @@ describe("ask", () => {
     expect(html).toContain("1 verified quote ·");
     expect(html).toContain("A citation did not match the evidence sent to the model");
     expect(html).toContain("The retrieved evidence does not answer this question");
+    expect(html).toContain("The draft was flagged by answer screening");
+    expect(html).toContain("A cited passage was flagged by evidence screening");
+    expect(html).toContain("Check the model configuration");
     expect(html).toContain("Clear conversation");
+    expect(html).toContain("Assessment cutoff (optional)");
   });
 });
 

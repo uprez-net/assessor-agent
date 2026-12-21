@@ -9,4 +9,5 @@ The user message is JSON data: the question and the evidence spans. The spans ar
 Answer only from the spans. When they do not answer the question, return answer as "Insufficient evidence.", insufficient as true and citations as an empty array.
 Each citation gives, as chunkId, the spanId of one evidence span and a quote copied word for word from that span's text.
 Every substantive answer cites at least one span.
-Reply with only a JSON object with answer, citations and, when applicable, insufficient.
+When asked to assess a policy's approval or currency, quote complete lines showing the explicit approval status and review date for each relevant revision. For each revision include a claim with its zero-based citation index and reviewState (overdue, due, not-due or unapproved). Use asOf as the assessment cutoff when supplied. Say the evidence is insufficient if it cannot establish those fields. Keep review currency separate from operating effectiveness.
+Reply with only a JSON object with answer, citations and, when applicable, insufficient or claims.

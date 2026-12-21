@@ -10,6 +10,7 @@ import {
   syntheticModel,
 } from "@aa/llm/testing";
 import type { ProgramDeps } from "#src/program.ts";
+import { contradictoryPolicyReply } from "./ask-support.ts";
 import { auditTrail, jsonErrorCode, newWorld } from "./engagement-support.ts";
 import { gapsReport, rulesWorld } from "./rules-support.ts";
 
@@ -137,6 +138,28 @@ describe("aa gaps with the model", () => {
 });
 
 describe("aa ask", () => {
+  test("an explicit assessment cutoff overrides the date in the question and corrects an unsupported conclusion", async () => {
+    const setup = await modelWorld();
+    server.script(contradictoryPolicyReply);
+    const result = await setup.aa(
+      "ask",
+      "Is access policy POL-001 current as of 2025-01-10?",
+      "--as-of",
+      "2026-12-21",
+      "--json",
+    );
+    expect(result.code).toBe(0);
+    const report = AskReport.parse(JSON.parse(result.stdout));
+    expect(report).toMatchObject({
+      status: "answered",
+      asOf: "2026-12-21",
+      answer: expect.stringContaining("overdue as of 2026-12-21"),
+    });
+    expect(result.stdout).toContain("overdue as of 2026-12-21");
+    expect(result.stdout).not.toContain("operating effectively");
+    expect(report.citations[0]?.file).toBe("evidence/policies/access.md");
+  }, 60_000);
+
   test("reports an evidence gap or a redacted rejection in JSON", async () => {
     const setup = await modelWorld();
     const ask = () => setup.aa("ask", "When is the policy review due?", "--json");
