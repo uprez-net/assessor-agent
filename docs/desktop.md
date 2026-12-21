@@ -85,9 +85,10 @@ from the keyboard, and every screen is checked against WCAG 2.2 AA in the end-to
   release builds. On Windows the webview keeps its profile in the app's own folder and writes no
   crash dumps.
 
-The end-to-end test makes an engagement, ingests the synthetic evidence pack, searches it, locks,
-then searches the data folder and the webview's own storage for the engagement's name and
-passphrase in clear. Neither may be found.
+The end-to-end test makes an engagement, ingests the synthetic evidence pack, searches it, asks
+about it, maps, reviews, raises and closes an RFI, exports and seals, then locks and searches the
+data folder and the webview's own storage for the engagement's name and passphrase in clear.
+Neither may be found.
 
 ## Hosted model providers
 

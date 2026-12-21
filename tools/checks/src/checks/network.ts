@@ -46,7 +46,7 @@ const BUN_PROBES = [
  * call fetch, and only to tauri-driver on this machine. Every address written in it must be on
  * 127.0.0.1, which checkNetwork enforces (decision 0010, approved 21 December 2026).
  */
-export const LOOPBACK_CLIENT = "apps/desktop/e2e/webdriver.ts";
+export const LOOPBACK_CLIENT = "apps/desktop/test/e2e/webdriver.ts";
 const LOOPBACK = "http://127.0.0.1:";
 
 /** The addresses in the loopback client that are not on 127.0.0.1, by line. */

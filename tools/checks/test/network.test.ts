@@ -77,7 +77,7 @@ describe("check:network", () => {
     expect(client('await fetch("https://example.com/x");')).toEqual(["network/loopback-only"]);
     expect(client('const DRIVER = "http://localhost:4444";')).toEqual(["network/loopback-only"]);
     expect(
-      rulesOf(checkNetwork(repoWith({ "apps/desktop/e2e/other.ts": "await fetch(DRIVER);" }))),
+      rulesOf(checkNetwork(repoWith({ "apps/desktop/test/e2e/other.ts": "await fetch(DRIVER);" }))),
     ).toEqual(["network/fetch"]);
     expect(offLoopback("a\nb http://127.0.0.1.evil:1 c")).toEqual([
       { line: 2, address: "http://127.0.0.1.evil:1" },

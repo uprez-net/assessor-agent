@@ -11,11 +11,10 @@ import {
   memoryKeyStore,
   type TimerPort,
 } from "@aa/core";
-import { type MockModelServer, mockModelServer } from "@aa/llm/testing";
+import { type MockModelServer, mockModelServer, syntheticModel } from "@aa/llm/testing";
 import { tempDataRoot } from "@aa/store/testing";
 import type { ProgramDeps } from "#src/program.ts";
 import { nonInteractivePrompter } from "#src/prompt/prompter.ts";
-import { syntheticModel } from "./agent-support.ts";
 import { auditTrail, NAME, PASSPHRASE, type World } from "./engagement-support.ts";
 import { type GuiDriver, resultOf, startGui } from "./gui-support.ts";
 import { evidencePack } from "./ingest-support.ts";

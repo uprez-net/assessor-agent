@@ -306,7 +306,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x860x24" sh -c '
             tauri-driver > tauri-driver.log 2>&1 &
             sleep 2
-            bun test --timeout 300000 ./apps/desktop/e2e/desktop.e2e.ts
+            bun test --timeout 300000 ./apps/desktop/test/e2e/desktop.e2e.ts
           '
 
   verify:

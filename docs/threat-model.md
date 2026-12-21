@@ -517,7 +517,7 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
   folder, setup finished), checked by a schema; it holds no client data, not even the assessor's
   name. On Windows, WebView2 keeps its profile in the app's own folder and writes no crash dumps.
   The end-to-end test searches the data folder and the webview's storage for the engagement name
-  and passphrase in clear after a run (`apps/desktop/e2e`).
+  and passphrase in clear after a run (`apps/desktop/test/e2e`).
 - **Limits.** The webview engine is the operating system's (WebView2, WebKit, WebKitGTK), kept up
   to date by the OS, not by this project. Whoever can act as the logged-in user can drive the app
   as they can drive `aa`; the OS login and screen lock protect it, as in section 5.1.

@@ -42,7 +42,10 @@ export async function startApp(application: string, args: readonly string[]): Pr
     for (;;) {
       const value = await run<T>(script, ...args);
       if (value) return value;
-      if (Date.now() > end) throw new Error(`timed out waiting for: ${script}`);
+      if (Date.now() > end) {
+        const screen = await run<string>("return document.body.innerText").catch(() => "");
+        throw new Error(`timed out waiting for: ${script}\nthe window shows:\n${screen}`);
+      }
       await Bun.sleep(200);
     }
   };
