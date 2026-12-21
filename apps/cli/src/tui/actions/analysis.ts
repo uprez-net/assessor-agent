@@ -135,9 +135,14 @@ const ask: TuiAction = {
   slash: "ask",
   keywords: "aa ask question answer chat",
   restField: "question",
-  fields: [{ kind: "text", name: "question", label: "Question", required: true }],
+  fields: [
+    { kind: "text", name: "question", label: "Question", required: true },
+    { kind: "text", name: "asOf", label: "Assessment cutoff", hint: "YYYY-MM-DD (optional)" },
+  ],
   async run(context, values) {
     const question = values.question;
+    const asOf = parsedField(values, "asOf", "Assessment cutoff", parseDate);
+    if (!asOf.ok) return showError(context, "Ask", asOf.error);
     context.work.stage("Searching the evidence");
     await chat(
       context.store,
@@ -145,6 +150,7 @@ const ask: TuiAction = {
       context.deps,
       typeof question === "string" ? question : "",
       context.results,
+      asOf.value,
     );
   },
 };

@@ -83,9 +83,9 @@ export const FINDING: RuleFinding = {
 };
 
 /** In-memory sources over `CHUNKS`; `searches` records each search's text. */
-export function fixtureSources() {
+export function fixtureSources(chunks: readonly Chunk[] = CHUNKS) {
   const searches: string[] = [];
-  const byId = new Map(CHUNKS.map((c) => [c.id as string, c]));
+  const byId = new Map(chunks.map((c) => [c.id as string, c]));
   const sources: AgentSources = {
     evidence: {
       chunk: async (id) => ok(byId.get(id) ?? null),
@@ -94,7 +94,7 @@ export function fixtureSources() {
     },
     search: async (text, limit) => {
       searches.push(text);
-      return ok(CHUNKS.slice(0, limit).map((c) => ({ chunk: c, score: 1, spans: [] })));
+      return ok(chunks.slice(0, limit).map((c) => ({ chunk: c, score: 1, spans: [] })));
     },
     files: [FILE],
     control: (ismId) => (ismId === ISM ? CONTROL : undefined),

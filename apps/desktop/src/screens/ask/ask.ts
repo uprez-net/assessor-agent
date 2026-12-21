@@ -1,4 +1,4 @@
-import { AskReport, type AskStatus } from "@aa/core";
+import { AskReport } from "@aa/core";
 
 /**
  * The Ask screen's pure parts (P14-T9): a turn's report read with `aa ask`'s own schema, what
@@ -9,16 +9,6 @@ import { AskReport, type AskStatus } from "@aa/core";
 export const reportOf = (data: unknown): AskReport | null => {
   const parsed = AskReport.safeParse(data);
   return parsed.success ? parsed.data : null;
-};
-
-/** Why there is no answer, for every way of ending but `answered`. */
-export const STATUS_WORDS: Readonly<Record<Exclude<AskStatus, "answered">, string>> = {
-  unsupported:
-    "No answer: the model's draft cited a quote that is not in the evidence, even after one retry, so its words are withheld.",
-  "no-files": "No answer: no evidence has been added to this engagement yet.",
-  "no-evidence":
-    "No answer: nothing in the evidence matches the question. Try other words, or search.",
-  failed: "No answer: the model call failed.",
 };
 
 /**

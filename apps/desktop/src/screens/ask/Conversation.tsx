@@ -1,7 +1,8 @@
+import { askAnswerNotice, askCitationLocationText } from "@aa/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { CitationChip } from "#src/kit/Citation.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
-import { recall, reportOf, STATUS_WORDS } from "#src/screens/ask/ask.ts";
+import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
 
@@ -20,7 +21,7 @@ function Answer({ turn }: { turn: Turn }) {
     return (
       <p className="turn-refused">
         <span className="tone-label">Note: </span>
-        {STATUS_WORDS[report.status === "answered" ? "unsupported" : report.status]}
+        {askAnswerNotice(report)}
         {report.error !== undefined && ` ${report.error.message}`}
       </p>
     );
@@ -32,7 +33,7 @@ function Answer({ turn }: { turn: Turn }) {
           <CitationChip
             key={`${citation.span.chunkId}:${citation.span.start}`}
             quote={citation.span.quote}
-            file={citation.file}
+            file={askCitationLocationText(citation)}
           />
         ))}
       </p>
@@ -55,6 +56,7 @@ export function Conversation() {
   const turns = useAppState((state) => state.conversation);
   const busy = useAppState((state) => state.work !== null);
   const [question, setQuestion] = useState("");
+  const [asOf, setAsOf] = useState("");
   const [at, setAt] = useState(turns.length);
   const inputId = useId();
   const end = useRef<HTMLDivElement>(null);
@@ -67,7 +69,7 @@ export function Conversation() {
     if (text === "" || busy) return;
     setQuestion("");
     setAt(asked.length + 1);
-    void app.ask(text);
+    void app.ask(text, asOf || undefined);
   };
   return (
     <div className="conversation">
@@ -127,6 +129,10 @@ export function Conversation() {
             }
           }}
         />
+        <label className="field">
+          Assessment cutoff (optional)
+          <input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
+        </label>
         <div className="composer-actions">
           <button type="submit" className="button" disabled={busy || question.trim() === ""}>
             Ask

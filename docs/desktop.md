@@ -35,7 +35,7 @@ The sidebar lists every screen. The ones that need an engagement open say so unt
 | Screen | What it does | Same as |
 |---|---|---|
 | Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one | `aa init`, unlock, `aa destroy` |
-| Ask | Questions about the evidence, every claim cited; Up and Down recall earlier questions; keyword and semantic search | `aa ask`, `aa search` |
+| Ask | Questions with verified source citations, plus keyword and semantic search. Up and Down recall earlier questions | `aa ask`, `aa search` |
 | Evidence | Drop files or folders to ingest them, the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
 | Analysis | Mapping, gaps, controls in scope and their changes, scope changes | `aa map`, `aa gaps`, `aa controls` |
 | Review | Accept, edit or reject each proposal, with a justification for each edit and reject, and record a control's details | `aa review` |
@@ -48,6 +48,8 @@ The sidebar lists every screen. The ones that need an engagement open say so unt
 
 The command palette (Ctrl-K, or Cmd-K on a Mac) lists every action the terminal app has, found by
 the same fuzzy match. Each opens as a form with the same choices as its flags.
+
+Ask shows verified quotes with source coordinates such as attachment paths, pages, lines and cells. Enter an **Assessment cutoff** for a policy review or specify an unambiguous ISO date in the question. If the retrieved evidence is insufficient, search by exact identifier, rephrase the question or add evidence. When the engine withholds a draft, the screen displays the guard reason and directs you to the source. If the provider fails, check the model configuration.
 
 ## Shortcuts
 

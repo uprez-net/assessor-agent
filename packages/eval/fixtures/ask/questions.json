@@ -1,0 +1,17 @@
+[
+  {
+    "question": "Is cryptography policy POL-007 current as of 2026-12-21, and what does it establish about operating effectiveness?",
+    "evidence": [
+      { "path": "policies/cryptography-policy.md", "quote": "Status: Approved\nApproved: 2023-02-01\nNext review due: 2024-02-01" }
+    ],
+    "expectedFacts": ["marked approved", "2024-02-01, overdue as of 2026-12-21", "operating effectiveness using separate evidence"]
+  },
+  {
+    "question": "What rotation interval for encryption keys does POL-007 specify?",
+    "evidence": [{ "path": "policies/cryptography-policy.md", "quote": "Encryption keys are rotated every two years." }]
+  },
+  {
+    "question": "Which animal shelter is the owner of cryptography policy POL-007?",
+    "evidence": []
+  }
+]

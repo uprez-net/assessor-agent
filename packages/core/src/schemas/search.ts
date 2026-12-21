@@ -74,6 +74,22 @@ export const EvidenceLocation = z.strictObject({
 });
 export type EvidenceLocation = z.infer<typeof EvidenceLocation>;
 
+/** The source coordinates carried by a stored chunk or parser segment. */
+export function evidenceLocation(
+  path: string,
+  chunk: Omit<EvidenceLocation, "path">,
+): EvidenceLocation {
+  const { entryPath, page, lineStart, lineEnd, cellRange } = chunk;
+  return {
+    path,
+    ...(entryPath === undefined ? {} : { entryPath }),
+    ...(page === undefined ? {} : { page }),
+    ...(lineStart === undefined ? {} : { lineStart }),
+    ...(lineEnd === undefined ? {} : { lineEnd }),
+    ...(cellRange === undefined ? {} : { cellRange }),
+  };
+}
+
 /**
  * A location as one line: the file (quoted and escaped), the inner file (each part quoted and
  * escaped, a withheld name's placeholder in words), page, lines, cells.

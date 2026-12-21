@@ -1,4 +1,4 @@
-import type { AskReport } from "@aa/core";
+import { type AskReport, askCitationLocationText, type PlainDate } from "@aa/core";
 import type { ShellStore } from "@aa/ui";
 import { renderAskText } from "#src/agent/render.ts";
 import { askQuestion, BAD_QUESTION, MAX_QUESTION_CHARS } from "#src/commands/ask.ts";
@@ -25,9 +25,9 @@ export function showAnswer(store: ShellStore, report: AskReport): void {
     store.append({
       kind: "answer",
       text: shown(report.answer),
-      citations: report.citations.map(({ span, file }) => ({
-        file: shown(file),
-        quote: shown(span.quote),
+      citations: report.citations.map((citation) => ({
+        file: askCitationLocationText(citation),
+        quote: shown(citation.span.quote),
       })),
       by: byLine(report),
     });
@@ -37,7 +37,10 @@ export function showAnswer(store: ShellStore, report: AskReport): void {
     store.append({ kind: "output", title: "No evidence yet", text: NO_FILES, tone: "warning" });
     return;
   }
-  const tone = report.status === "no-evidence" ? "warning" : "error";
+  const tone =
+    report.status === "no-evidence" || report.status === "insufficient-evidence"
+      ? "warning"
+      : "error";
   store.append({ kind: "output", title: "No answer", text: renderAskText(report).trimEnd(), tone });
 }
 
@@ -51,6 +54,7 @@ export async function chat(
   deps: CommandDeps,
   question: string,
   results?: ResultSink,
+  asOf?: PlainDate,
 ): Promise<void> {
   const typed = question.trim();
   store.append({ kind: "user", text: shown(typed) });
@@ -58,7 +62,7 @@ export async function chat(
     store.append({ kind: "notice", text: errorText(BAD_QUESTION), tone: "error" });
     return;
   }
-  const result = await askQuestion(opened, deps, typed);
+  const result = await askQuestion(opened, deps, typed, asOf);
   if (result.ok) results?.("Ask", result.value);
   if (result.ok) showAnswer(store, result.value);
   else

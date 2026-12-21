@@ -1,4 +1,11 @@
-import type { AskReport, MapReport, Proposal, Span } from "@aa/core";
+import {
+  type AskReport,
+  askAnswerNotice,
+  askCitationLocationText,
+  type MapReport,
+  type Proposal,
+  type Span,
+} from "@aa/core";
 import { shown } from "#src/output.ts";
 
 /**
@@ -33,23 +40,16 @@ export function proposalsText(proposals: readonly Proposal[]): string {
 export const renderMapText = (report: MapReport): string =>
   `Mapped evidence to controls on engagement ${report.engagementId}.\n${proposalsText(report.proposals)}`;
 
-const ASK_STATUS: Readonly<Record<Exclude<AskReport["status"], "answered">, string>> = {
-  unsupported: "The model's answer did not cite the evidence word for word, so it is withheld.",
-  "no-files":
-    "The engagement holds no evidence yet, so there is nothing to answer from; the model was not asked. Ingest evidence first (aa ingest).",
-  "no-evidence":
-    "No evidence matches the question; the model was not asked. Ask about what the evidence says.",
-  failed: "The model gave no usable answer.",
-};
-
 /** `aa ask`: the answer and the quotes it rests on, or why there is none. */
 export function renderAskText(report: AskReport): string {
   const by = `${report.model}, prompt ${report.promptVersion}, from ${report.spans} spans`;
   if (report.status !== "answered" || report.answer === undefined) {
     const why =
       report.error === undefined ? "" : `\n  ${report.error.message} (${report.error.code})`;
-    return `${ASK_STATUS[report.status === "answered" ? "failed" : report.status]} (${by})${why}\n`;
+    return `${askAnswerNotice(report)} (${by})${why}\n`;
   }
-  const cited = report.citations.map(({ span, file }) => quoteLine(span, shown(file)));
+  const cited = report.citations.map((citation) =>
+    quoteLine(citation.span, askCitationLocationText(citation)),
+  );
   return [`${shown(report.answer)}\n`, `  Cited (${by}):\n`, ...cited].join("");
 }

@@ -4,6 +4,9 @@ dist/
 .DS_Store
 coverage/
 .tmp/
+# Local model-matrix runs (bun run eval:matrix --out eval-results) and Windows crash dumps.
+eval-results/
+*.stackdump
 # The evaluation pack holds synthetic log files as evidence.
 !packages/eval/fixtures/pack/**/*.log
 # Local environment files can hold API keys (Amendment A1): never commit them.

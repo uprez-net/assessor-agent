@@ -23,6 +23,7 @@ export {
   documentMetadata,
   FRONT_LINES,
   type FrontField,
+  frontFieldValue,
   frontLine,
 } from "#src/metadata.ts";
 export { isTabular, type PagedLine, pagedLines, pagedRawLines } from "#src/own-text.ts";

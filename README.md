@@ -34,7 +34,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 | `aa controls list` | Controls in scope for the engagement's classification | no |
 | `aa search <query>` | Hybrid keyword and semantic search with citations | optional |
 | `aa gaps --rules-only` | Evidence register, coverage gaps, currency, cross-references | no |
-| `aa map` / `aa ask` | Proposed outcomes and answers, every claim cited to a verbatim quote | yes |
+| `aa map` / `aa ask` | Proposed outcomes and answers with verified evidence quotes and source locations | yes |
 | `aa review` | Keyboard-driven review screen: accept, edit or reject each proposal, with a justification for each edit and reject; `d` records a control's implementation, responsibility, assessment methods and remediation | no |
 | `aa rfi` | RFI log and chase list | no |
 | `aa export --out <path>` | Controls matrix (XLSX) and report drafts (DOCX, Markdown) | no |
@@ -44,6 +44,8 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 | `aa destroy` | Crypto-shred an engagement | no |
 
 Every command supports `--json` and stable exit codes (0 success, 1 user error, 2 security refusal, 3 internal error).
+
+For a policy review, use `aa ask --as-of YYYY-MM-DD "<question>"` or name the cutoff in the question. Ask reports when the retrieved evidence is insufficient and explains when a draft is withheld. With `--json`, use `sourceLocation` for source coordinates and `span` for offsets within a chunk.
 
 ## Platforms
 

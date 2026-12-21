@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { AskReport, aaError, err, MapReport, ModelEndpoint, ok } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
 import {
+  completion,
   MADE_UP_QUOTE,
   type MockModelServer,
   mockModelServer,
@@ -9,6 +10,7 @@ import {
   syntheticModel,
 } from "@aa/llm/testing";
 import type { ProgramDeps } from "#src/program.ts";
+import { contradictoryPolicyReply } from "./ask-support.ts";
 import { auditTrail, jsonErrorCode, newWorld } from "./engagement-support.ts";
 import { gapsReport, rulesWorld } from "./rules-support.ts";
 
@@ -136,19 +138,71 @@ describe("aa gaps with the model", () => {
 });
 
 describe("aa ask", () => {
+  test("an explicit assessment cutoff overrides the date in the question and corrects an unsupported conclusion", async () => {
+    const setup = await modelWorld();
+    server.script(contradictoryPolicyReply);
+    const result = await setup.aa(
+      "ask",
+      "Is access policy POL-001 current as of 2025-01-10?",
+      "--as-of",
+      "2026-12-21",
+      "--json",
+    );
+    expect(result.code).toBe(0);
+    const report = AskReport.parse(JSON.parse(result.stdout));
+    expect(report).toMatchObject({
+      status: "answered",
+      asOf: "2026-12-21",
+      answer: expect.stringContaining("overdue as of 2026-12-21"),
+    });
+    expect(result.stdout).toContain("overdue as of 2026-12-21");
+    expect(result.stdout).not.toContain("operating effectively");
+    expect(report.citations[0]?.file).toBe("evidence/policies/access.md");
+  }, 60_000);
+
+  test("reports an evidence gap or a redacted rejection in JSON", async () => {
+    const setup = await modelWorld();
+    const ask = () => setup.aa("ask", "When is the policy review due?", "--json");
+    server.script(
+      completion(
+        JSON.stringify({ answer: "Unshown synthetic words", citations: [], insufficient: true }),
+      ),
+    );
+    const gap = await ask();
+    expect(gap.code).toBe(0);
+    expect(AskReport.parse(JSON.parse(gap.stdout))).toMatchObject({
+      status: "insufficient-evidence",
+      citations: [],
+    });
+    expect(gap.stdout).not.toContain("Unshown synthetic words");
+    answer(2, false);
+    const refused = await ask();
+    expect(refused.code).toBe(0);
+    expect(AskReport.parse(JSON.parse(refused.stdout))).toMatchObject({
+      status: "unsupported",
+      reasonCodes: ["invalid-quote"],
+      citations: [],
+    });
+    expect(refused.stdout).not.toContain(MADE_UP_QUOTE);
+  }, 60_000);
+
   test("answers with verified quotes and their files, or withholds an unverified answer", async () => {
     const setup = await modelWorld();
     answer(1);
     const asked = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?", "--json");
     expect(asked.code).toBe(0);
     const report = AskReport.parse(JSON.parse(asked.stdout));
-    expect(report).toMatchObject({ status: "answered", promptVersion: "ask@1" });
+    expect(report).toMatchObject({ status: "answered", promptVersion: "ask@3" });
     expect(report.citations.length).toBeGreaterThan(0);
     expect(report.citations.map((c) => c.file)).toContain("evidence/policies/access.md");
+    expect(report.citations[0]?.sourceLocation).toMatchObject({
+      path: "evidence/policies/access.md",
+      lineStart: expect.any(Number),
+    });
     answer(1);
     const text = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?");
     expect(text.stdout).toContain("The synthetic evidence answers the question.");
-    expect(text.stdout).toContain("[evidence/policies/access.md]");
+    expect(text.stdout).toContain('["evidence/policies/access.md", line');
 
     answer(2, false);
     const withheld = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?");

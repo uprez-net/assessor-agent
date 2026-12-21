@@ -389,6 +389,8 @@ The guards never change a proposal. Today they run in the evaluation suite; the 
 runs them in the product, with read-only tools and evidence wrapped as quoted data, is P5-T3
 (#49), and the review screen where a human accepts, edits or rejects is P5-T5 (#51).
 
+Ask verifies every citation against a chunk sent in the request and screens both the quoted evidence and the draft. Its source locations come from stored chunk metadata. An insufficient-evidence result describes the retrieved context. Withheld answers expose fixed reason codes. The model may state a review state for a cited revision as a claim. Each claim is checked against the complete metadata lines of its citation and the assessor's cutoff. A claim that contradicts those fields has the answer replaced by the conclusion the fields support. An answer that assesses a policy's approval or review currency without claims that verify is withheld. Operating effectiveness requires separate evidence. Other free-form answers still require the assessor to check the conclusion against the cited sources.
+
 Residual risk: the injection screen uses narrow cues so ordinary policy wording is not flagged,
 so it will miss injections phrased in other ways. The defence does not rest on it: the model has
 no write tool, cannot set an outcome, and every proposal goes to a human.

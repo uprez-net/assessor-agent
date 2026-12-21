@@ -3,6 +3,7 @@ import { aaError, type Embedder, err, ModelName } from "@aa/core";
 import { CHUNKS_TABLE, EVIDENCE_FILES_TABLE, tableRecord } from "@aa/store";
 import { chunkRecord, errorCode, evidenceRecord, unwrap } from "@aa/store/testing";
 import { engagement, wordEmbedder } from "@aa/vector/testing";
+import { evidenceSearch } from "#src/evidence.ts";
 import { hybridSearch } from "#src/hybrid.ts";
 import { openKeywordIndex } from "#src/keyword-index.ts";
 import { parseQuery } from "#src/query.ts";
@@ -36,6 +37,45 @@ async function leg(e: Awaited<ReturnType<typeof ready>>, query: string, embedder
 
 const position = (e: Awaited<ReturnType<typeof ready>>, chunkId: string) =>
   e.chunks.findIndex((chunk) => chunk.id === chunkId);
+
+test.each([false, true])("identifier-first retrieval with hybrid=%s", async (hybrid) => {
+  const wanted = [
+    "Action tracker A-1126-02: restore completed.",
+    "Committee minutes: reviewed A-1126-02 and noted EX-522 remains open.",
+    "Exception register EX-522: due Friday.",
+    "Control ISM-0041 was discussed on Friday.",
+  ];
+  const fragments = Array.from(
+    { length: 24 },
+    (_, n) => `Status action tracker 02 status action tracker 1126 tracker status 02 02 case ${n}.`,
+  );
+  const e = await ready([...fragments, ...wanted]);
+  const search = evidenceSearch(
+    e.store,
+    e.session,
+    e.keyword,
+    hybrid ? { embedder: e.embedder, model: MODEL } : null,
+  );
+  const exact = { prioritizeIdentifiers: true } as const;
+  const generic = "status action tracker status action tracker";
+  const single = unwrap(await search(`${generic} A-1126-02?`, 8, exact));
+  expect(
+    single
+      .slice(0, 2)
+      .map(({ chunk }) => chunk.text)
+      .sort(),
+  ).toEqual(wanted.slice(0, 2).sort());
+  const several = unwrap(await search(`${generic} A-1126-02 EX-522 and ISM 0041?`, 8, exact));
+  expect(
+    several
+      .slice(0, 4)
+      .map(({ chunk }) => chunk.text)
+      .sort(),
+  ).toEqual([...wanted].sort());
+  expect(new Set(several.map(({ chunk }) => chunk.id)).size).toBe(8);
+  expect(unwrap(await search(generic, 8, exact))).toEqual(unwrap(await search(generic, 8)));
+  expect(e.requests.length > 0).toBe(hybrid);
+});
 
 describe("the vector leg", () => {
   test("embeds the query with the instruction, then every new chunk, once", async () => {
