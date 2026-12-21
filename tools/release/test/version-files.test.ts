@@ -71,6 +71,16 @@ describe("the desktop app's version", () => {
     expect(desktopVersionDrift(version, read)).toEqual([]);
   });
 
+  test("a Windows checkout's CRLF line ends still read and set", () => {
+    for (const file of DESKTOP_VERSION_FILES) {
+      const crlf = (read(file.path) ?? "").replaceAll("\n", "\r\n");
+      const set = setVersionIn(file, crlf, "9.8.7");
+      if (!set.ok) throw new Error(set.message);
+      expect(versionIn(file, set.value)).toBe("9.8.7");
+      expect(set.value.replaceAll("\r\n", "")).not.toContain("\n");
+    }
+  });
+
   test("a desktop file left behind is named", () => {
     const behind = (path: string) =>
       path === "apps/desktop/src-tauri/tauri.conf.json"

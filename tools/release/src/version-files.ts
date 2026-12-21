@@ -24,18 +24,22 @@ export const CLI_MANIFEST: VersionFile = { path: VERSION_MANIFEST, pattern: JSON
 /** The CLI workspace's entry in bun.lock. */
 export const CLI_LOCK: VersionFile = { path: LOCKFILE, pattern: lockEntry("apps/cli", "@aa/cli") };
 
-/** The desktop app's versions (P14), which must equal the CLI's: one release, one version. */
+/**
+ * The desktop app's versions (P14), which must equal the CLI's: one release, one version, since
+ * the app refuses an engine of another version at start. Line ends may be CRLF (a Windows
+ * checkout).
+ */
 export const DESKTOP_VERSION_FILES: readonly VersionFile[] = [
   { path: "apps/desktop/package.json", pattern: JSON_VERSION },
   { path: LOCKFILE, pattern: lockEntry("apps/desktop", "@aa/desktop") },
   { path: "apps/desktop/src-tauri/tauri.conf.json", pattern: JSON_VERSION },
   {
     path: "apps/desktop/src-tauri/Cargo.toml",
-    pattern: /^(\[package\]\nname = "assessor-agent-desktop"\nversion = ")([^"]*)(")/m,
+    pattern: /^(\[package\]\r?\nname = "assessor-agent-desktop"\r?\nversion = ")([^"]*)(")/m,
   },
   {
     path: "apps/desktop/src-tauri/Cargo.lock",
-    pattern: /^(name = "assessor-agent-desktop"\nversion = ")([^"]*)(")/m,
+    pattern: /^(name = "assessor-agent-desktop"\r?\nversion = ")([^"]*)(")/m,
   },
 ];
 
