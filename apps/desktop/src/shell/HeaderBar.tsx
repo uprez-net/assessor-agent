@@ -27,7 +27,6 @@ export function HeaderBar() {
   if (engagement === null) {
     return (
       <header className="header">
-        <span className="header-title">Assessor Agent</span>
         <span className="header-note">No engagement open</span>
       </header>
     );

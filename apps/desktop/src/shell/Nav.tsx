@@ -9,6 +9,7 @@ export function Nav() {
   const open = useAppState((state) => state.engagement !== null);
   return (
     <nav className="nav" aria-label="Screens">
+      <p className="nav-brand">Assessor Agent</p>
       <ul>
         {SCREENS.map((id) => {
           const locked = !open && NEEDS_ENGAGEMENT.has(id);

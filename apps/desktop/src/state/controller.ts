@@ -1,7 +1,13 @@
-import type { GuiEngagementEntry, GuiEventOf, GuiPromptAnswer } from "@aa/core";
+import type { FieldValues, GuiEngagementEntry, GuiEventOf, GuiPromptAnswer } from "@aa/core";
 import { EngineClient, eventOf, type Reply, type Request } from "#src/engine/client.ts";
 import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
-import { type AppState, applyEvent, initialState, stopping } from "#src/state/app-state.ts";
+import {
+  type AppState,
+  applyEvent,
+  initialState,
+  type LogEntry,
+  stopping,
+} from "#src/state/app-state.ts";
 import {
   loadSettings,
   type Settings,
@@ -39,6 +45,17 @@ export interface UiState {
   readonly engagements: readonly GuiEngagementEntry[];
   /** An engagement to open first, from the launch arguments. */
   readonly launchEngagement: string | null;
+  /** The command palette is open (Ctrl-K or Cmd-K). */
+  readonly palette: boolean;
+  /** The last action run from the palette, shown until dismissed. */
+  readonly ran: Ran | null;
+}
+
+/** What one action run caused: the reply, and the blocks of output it added. */
+export interface Ran {
+  readonly title: string;
+  readonly reply: Reply;
+  readonly output: readonly LogEntry[];
 }
 
 /** How often input in the window resets the idle lock's wait, at most. */
@@ -70,6 +87,8 @@ export class AppController {
       dialog: null,
       engagements: [],
       launchEngagement: null,
+      palette: false,
+      ran: null,
     });
     this.client.subscribe((event) => {
       this.state.set((state) => applyEvent(state, event, this.#now()));
@@ -120,6 +139,17 @@ export class AppController {
 
   openDialog(dialog: UiState["dialog"]): void {
     this.ui.set((ui) => ({ ...ui, dialog }));
+  }
+
+  /**
+   * Runs one action of the registry (`runAction`), as its `aa` command runs: resolves with the
+   * reply and the blocks of output it added, for the screen to show.
+   */
+  async run(actionId: string, fields: FieldValues, title = actionId): Promise<Ran> {
+    const before = this.state.get().log.at(-1)?.id ?? 0;
+    const reply = await this.request({ request: "runAction", actionId, fields });
+    const output = this.state.get().log.filter((entry) => entry.id > before);
+    return { title, reply, output };
   }
 
   answer(promptId: number, answer: GuiPromptAnswer): Promise<Reply> {

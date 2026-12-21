@@ -40,6 +40,7 @@ export {
 } from "#src/review/state.ts";
 export type { ReviewEvidence, ReviewItem } from "#src/review/types.ts";
 export { clamp, type ListWindow, listWindow } from "#src/review/window.ts";
+export { actionText } from "#src/shell/commands.ts";
 export { KEYMAP, type KeyHelp, type KeySection } from "#src/shell/copy.ts";
 export { formState, formValues, MAX_FIELD_CHARS } from "#src/shell/form.ts";
 export { type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "#src/shell/fuzzy.ts";

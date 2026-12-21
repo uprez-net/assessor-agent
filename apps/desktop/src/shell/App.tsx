@@ -6,20 +6,30 @@ import { HeaderBar } from "#src/shell/HeaderBar.tsx";
 import { SCREEN_LABELS } from "#src/shell/labels.ts";
 import { Nav } from "#src/shell/Nav.tsx";
 import { WorkStrip } from "#src/shell/WorkStrip.tsx";
+import { resolveTheme } from "#src/state/settings.ts";
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** Theme and text size on the document, from the settings (no engagement data). */
 function useAppearance(): void {
   const theme = useSettings((s) => s.theme);
   const textSize = useSettings((s) => s.textSize);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.textSize = textSize;
+    const query = window.matchMedia(DARK_QUERY);
+    const apply = () => {
+      document.documentElement.dataset.theme = resolveTheme(theme, query.matches);
+      document.documentElement.dataset.textSize = textSize;
+    };
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
   }, [theme, textSize]);
 }
 
 /**
- * The window (P14-T3): the left navigation, the terminal app's header bar, the screen, and the
- * work strip at the bottom. Any key or click restarts the idle lock's wait.
+ * The window (P14-T3): a quiet sidebar with the screens on the left, and one focused pane with
+ * the terminal app's header bar, the screen and the work strip. Any key or click restarts the
+ * idle lock's wait.
  */
 export function App() {
   const app = useApp();
@@ -37,17 +47,19 @@ export function App() {
   const View = SCREEN_VIEWS[screen];
   return (
     <div className="app">
-      <HeaderBar />
-      <div className="body">
-        <Nav />
+      <Nav />
+      <div className="pane">
+        <HeaderBar />
         <main className="main" aria-labelledby="screen-title">
-          <h1 id="screen-title" className="screen-title">
-            {SCREEN_LABELS[screen]}
-          </h1>
-          {View === undefined ? <p className="empty">This screen is not ready yet.</p> : <View />}
+          <div className="main-inner">
+            <h1 id="screen-title" className="screen-title">
+              {SCREEN_LABELS[screen]}
+            </h1>
+            {View === undefined ? <p className="empty">This screen is not ready yet.</p> : <View />}
+          </div>
         </main>
+        <WorkStrip />
       </div>
-      <WorkStrip />
       <Overlays />
     </div>
   );

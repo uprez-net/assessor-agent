@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, saveSettings } from "#src/state/settings.ts";
+import {
+  DEFAULT_SETTINGS,
+  loadSettings,
+  resolveTheme,
+  SETTINGS_KEY,
+  saveSettings,
+} from "#src/state/settings.ts";
 import { memoryStorage } from "./support.ts";
 
 describe("the app's own settings", () => {
@@ -22,5 +28,11 @@ describe("the app's own settings", () => {
   test("broken storage falls back to the defaults", () => {
     expect(loadSettings(memoryStorage({ [SETTINGS_KEY]: "{" }))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(memoryStorage({ [SETTINGS_KEY]: "7" }))).toEqual(DEFAULT_SETTINGS);
+  });
+
+  test("the system theme follows the desktop; a chosen theme stays as chosen", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("contrast", false)).toBe("contrast");
   });
 });

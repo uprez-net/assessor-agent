@@ -33,6 +33,12 @@ export const DEFAULT_SETTINGS: Settings = {
   setupDone: false,
 };
 
+/** The theme drawn: "system" follows the desktop's light or dark setting. */
+export function resolveTheme(theme: Theme, prefersDark: boolean): Exclude<Theme, "system"> {
+  if (theme !== "system") return theme;
+  return prefersDark ? "dark" : "light";
+}
+
 /** The one storage key the app writes. */
 export const SETTINGS_KEY = "assessor-agent.settings";
 
