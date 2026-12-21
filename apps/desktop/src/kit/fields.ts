@@ -14,6 +14,7 @@ export type PathKind = "open-file" | "open-folder" | "open-any" | "save-file" | 
 /** Text fields that hold a path, by name: the actions' own field names. */
 const PATH_FIELDS: Readonly<Record<string, PathKind>> = {
   path: "open-any",
+  from: "open-file",
   folder: "open-folder",
   out: "save-file",
   expectedDocuments: "open-file",

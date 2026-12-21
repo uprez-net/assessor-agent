@@ -1,5 +1,8 @@
 import type { ComponentType } from "react";
+import { SetupScreen } from "#src/screens/SetupScreen.tsx";
 import type { Screen } from "#src/state/controller.ts";
 
 /** What each screen draws (P14-T5 to T15); a screen not listed yet says so. */
-export const SCREEN_VIEWS: Partial<Record<Screen, ComponentType>> = {};
+export const SCREEN_VIEWS: Partial<Record<Screen, ComponentType>> = {
+  setup: SetupScreen,
+};

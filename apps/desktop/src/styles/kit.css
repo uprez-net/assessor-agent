@@ -309,3 +309,112 @@
 .gallery section {
   margin-bottom: 2rem;
 }
+
+/* Screens: panels, the switcher, the setup rail. */
+.panel {
+  margin-bottom: 1.75rem;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.panel-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+.panel-intro,
+.lead {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+.lead {
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.panel-result {
+  margin-top: 1.25rem;
+}
+.switcher {
+  min-width: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  padding: 0.25rem;
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+  width: fit-content;
+}
+.switcher-item {
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.switcher-item[aria-pressed="true"] {
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.steps-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+.steps-rail li[aria-current="step"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.steps-rail li[aria-current="step"] .step-number {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.recovery-code {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.6rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.05em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.fact {
+  display: contents;
+}
+.facts dt {
+  color: var(--text-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.result-view {
+  margin-bottom: 1rem;
+}
+.cli-text summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}

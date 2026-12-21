@@ -30,5 +30,7 @@ export function useStore<T, S = T>(
   store: Store<T>,
   select: (value: T) => S = (v) => v as unknown as S,
 ): S {
-  return useSyncExternalStore(store.subscribe, () => select(store.get()));
+  const snapshot = () => select(store.get());
+  // The server snapshot is the same: the kit's tests draw screens to markup.
+  return useSyncExternalStore(store.subscribe, snapshot, snapshot);
 }
