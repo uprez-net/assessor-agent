@@ -1,0 +1,73 @@
+import type { EvidenceLibraryItem, GuiEventOf } from "@aa/core";
+import { useCallback, useEffect, useState } from "react";
+import { eventOf } from "#src/engine/client.ts";
+import { ErrorBanner } from "#src/kit/Feedback.tsx";
+import { WorkPanel } from "#src/kit/WorkPanel.tsx";
+import { ActionPanel } from "#src/screens/ActionPanel.tsx";
+import { ChunkDialog } from "#src/screens/evidence/ChunkDialog.tsx";
+import { IngestPanel } from "#src/screens/evidence/IngestPanel.tsx";
+import { Library } from "#src/screens/evidence/Library.tsx";
+import { addedIds } from "#src/screens/evidence/library.ts";
+import { useApp, useAppState } from "#src/shell/context.ts";
+
+/**
+ * Evidence (P14-T8): add evidence by drop or picker, follow the ingest's stages with Stop, read
+ * its report, browse the library of everything stored (new items marked), and rebuild the search
+ * index. The library is read through `evidence.list`; names are decrypted only in the engine.
+ */
+export function EvidenceScreen() {
+  const app = useApp();
+  const work = useAppState((state) => state.work);
+  const [items, setItems] = useState<readonly EvidenceLibraryItem[]>([]);
+  const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
+  const [detail, setDetail] = useState<GuiEventOf<"evidenceDetail"> | null>(null);
+  const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
+  const [now, setNow] = useState(Date.now());
+  const load = useCallback(
+    async (markNew: boolean) => {
+      const reply = await app.request({ request: "evidence.list" });
+      setErrors(reply.errors);
+      const listed = eventOf(reply, "evidence");
+      if (listed === undefined) return;
+      setItems((before) => {
+        if (markNew) setAdded(addedIds(before, listed.items));
+        return listed.items;
+      });
+    },
+    [app],
+  );
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+  useEffect(() => {
+    if (work === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, [work]);
+  const open = async (item: EvidenceLibraryItem) => {
+    const reply = await app.request({ request: "evidence.detail", fileId: item.id });
+    setErrors(reply.errors);
+    setDetail(eventOf(reply, "evidenceDetail") ?? null);
+  };
+  return (
+    <>
+      {work !== null && <WorkPanel work={work} now={now} onStop={() => app.stop()} />}
+      <IngestPanel onIngested={() => void load(true)} />
+      <section className="panel" aria-label="Evidence library">
+        <h2 className="panel-title">Evidence library</h2>
+        {errors.map((error) => (
+          <ErrorBanner key={`${error.code}:${error.message}`} error={error} />
+        ))}
+        <Library items={items} added={added} onOpen={(item) => void open(item)} />
+      </section>
+      <ActionPanel
+        actionId="index-rebuild"
+        submitLabel="Rebuild search index"
+        intro="Embeds every chunk again with the embeddings model in force. Use it after changing that model."
+        confirm="Every chunk is embedded again with the embeddings model in force. It can take a while; Stop keeps what is done, and the next rebuild carries on."
+        onDone={() => void load(false)}
+      />
+      {detail !== null && <ChunkDialog detail={detail} onClose={() => setDetail(null)} />}
+    </>
+  );
+}

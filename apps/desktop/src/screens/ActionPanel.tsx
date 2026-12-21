@@ -1,6 +1,7 @@
 import type { FieldValues } from "@aa/core";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
+import { Dialog } from "#src/kit/Dialog.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
 import { RunResult } from "#src/kit/RunResult.tsx";
@@ -17,6 +18,8 @@ export interface ActionPanelProps {
   readonly onDone?: (ran: Ran) => void;
   /** Runs once when shown, for an action with no fields that only reads, such as a list. */
   readonly autoRun?: boolean;
+  /** Asked before an action with no fields runs, for one that takes long or changes much. */
+  readonly confirm?: string;
 }
 
 /**
@@ -31,11 +34,13 @@ export function ActionPanel({
   initial,
   onDone,
   autoRun = false,
+  confirm,
 }: ActionPanelProps) {
   const app = useApp();
   const spec = useAppState((state) => state.actions.find((action) => action.id === actionId));
   const busy = useAppState((state) => state.work !== null);
   const [ran, setRan] = useState<Ran | null>(null);
+  const [asking, setAsking] = useState(false);
   const open = useAppState((state) => state.engagement !== null);
   const titleId = useId();
   const blocked = spec?.engagement === true && !open;
@@ -80,9 +85,34 @@ export function ActionPanel({
           onSubmit={(values) => void run(values)}
         />
       ) : (
-        <button type="button" className="button" disabled={busy} onClick={() => void run({})}>
+        <button
+          type="button"
+          className="button"
+          disabled={busy}
+          onClick={() => (confirm === undefined ? void run({}) : setAsking(true))}
+        >
           {submitLabel}
         </button>
+      )}
+      {asking && confirm !== undefined && (
+        <Dialog title={`${submitLabel}?`} onClose={() => setAsking(false)}>
+          <p className="dialog-message">{confirm}</p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setAsking(false);
+                void run({});
+              }}
+            >
+              {submitLabel}
+            </button>
+            <button type="button" className="button button-quiet" onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </div>
+        </Dialog>
       )}
       {ran !== null && (
         <div className="panel-result">

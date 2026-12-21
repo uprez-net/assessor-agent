@@ -1,6 +1,7 @@
 import type { GuiEngagementEntry } from "@aa/core";
 import { DataTable } from "#src/kit/DataTable.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
+import { dayOf } from "#src/kit/format.ts";
 
 export interface EngagementListProps {
   readonly items: readonly GuiEngagementEntry[];
@@ -8,9 +9,6 @@ export interface EngagementListProps {
   readonly onOpen: (entry: GuiEngagementEntry) => void;
   readonly onNew: () => void;
 }
-
-/** "2026-12-21": the day an engagement was made, from its manifest's instant. */
-export const dayOf = (instant: string | undefined): string => instant?.slice(0, 10) ?? "";
 
 /**
  * The engagements in the data folder, newest first (P14-T6), from their plaintext manifests:
