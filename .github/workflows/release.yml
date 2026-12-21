@@ -806,9 +806,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # Each msiexec gets five minutes and a verbose log, so a hang fails with the reason.
           foreach ($step in @("/fa", "/x")) {
-            $run = Start-Process msiexec.exe -ArgumentList "$step `"$env:MSI`" /qn" -Wait -PassThru
-            if ($run.ExitCode -ne 0) { throw "msiexec $step exited with $($run.ExitCode)" }
+            $log = Join-Path $env:RUNNER_TEMP "msiexec$($step.Replace('/', '-')).log"
+            $run = Start-Process msiexec.exe -ArgumentList "$step `"$env:MSI`" /qn /l*v `"$log`"" -PassThru
+            if (-not $run.WaitForExit(300000)) { Get-Content $log -Tail 120; throw "msiexec $step still running after 5 minutes" }
+            if ($run.ExitCode -ne 0) { Get-Content $log -Tail 120; throw "msiexec $step exited with $($run.ExitCode)" }
           }
           if (Test-Path $env:AA) { throw "aa.exe is still there" }
           if (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\Assessor Agent")) { throw "the install folder is still there" }
@@ -821,14 +824,18 @@ jobs:
         if: matrix.target == 'bun-windows-x64'
         shell: pwsh
         run: |
-          $run = Start-Process msiexec.exe -ArgumentList "/i `"$env:MSI`" INSTALLDESKTOP=1 /qn" -Wait -PassThru
-          if ($run.ExitCode -ne 0) { throw "msiexec /i INSTALLDESKTOP=1 exited with $($run.ExitCode)" }
+          $log = Join-Path $env:RUNNER_TEMP "msiexec-desktop.log"
+          $run = Start-Process msiexec.exe -ArgumentList "/i `"$env:MSI`" INSTALLDESKTOP=1 /qn /l*v `"$log`"" -PassThru
+          if (-not $run.WaitForExit(300000)) { Get-Content $log -Tail 120; throw "msiexec /i INSTALLDESKTOP=1 still running after 5 minutes" }
+          if ($run.ExitCode -ne 0) { Get-Content $log -Tail 120; throw "msiexec /i INSTALLDESKTOP=1 exited with $($run.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA "Programs\Assessor Agent\desktop\Assessor Agent.exe"
           if (-not (Test-Path $app)) { throw "no $app" }
           $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Assessor Agent (desktop app).lnk"
           if (-not (Test-Path $shortcut)) { throw "no desktop app shortcut" }
-          $run = Start-Process msiexec.exe -ArgumentList "/x `"$env:MSI`" /qn" -Wait -PassThru
-          if ($run.ExitCode -ne 0) { throw "msiexec /x exited with $($run.ExitCode)" }
+          $log = Join-Path $env:RUNNER_TEMP "msiexec-desktop-x.log"
+          $run = Start-Process msiexec.exe -ArgumentList "/x `"$env:MSI`" /qn /l*v `"$log`"" -PassThru
+          if (-not $run.WaitForExit(300000)) { Get-Content $log -Tail 120; throw "msiexec /x still running after 5 minutes" }
+          if ($run.ExitCode -ne 0) { Get-Content $log -Tail 120; throw "msiexec /x exited with $($run.ExitCode)" }
           if (Test-Path $app) { throw "the desktop app is still there" }
           if (-not (Test-Path (Join-Path $env:AA_DATA_DIR "keep"))) { throw "the settings were removed" }
 
