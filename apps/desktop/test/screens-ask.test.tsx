@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { recall, reportOf, STATUS_WORDS } from "#src/screens/ask/ask.ts";
+import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { Conversation } from "#src/screens/ask/Conversation.tsx";
 import { SearchHits } from "#src/screens/ask/SearchHits.tsx";
 import { AppContext } from "#src/shell/context.ts";
@@ -13,6 +13,7 @@ const report = (status: string, answer?: string) => ({
   engagementId: ENGAGEMENT,
   status,
   ...(answer !== undefined && { answer }),
+  ...(status === "unsupported" && { reasonCodes: ["invalid-quote"] }),
   citations:
     status === "answered"
       ? [
@@ -29,19 +30,21 @@ const report = (status: string, answer?: string) => ({
       : [],
   spans: 4,
   model: "qwen3:8b",
-  promptVersion: "ask@1",
+  promptVersion: "ask@2",
 });
 
 describe("ask", () => {
   test("reports are read with aa ask's own schema; anything else is not a report", () => {
     expect(reportOf(report("answered", "Yes."))?.status).toBe("answered");
     expect(reportOf({ answer: "unchecked words" })).toBeNull();
-    expect(Object.keys(STATUS_WORDS).sort()).toEqual([
+    for (const status of [
       "failed",
       "no-evidence",
       "no-files",
       "unsupported",
-    ]);
+      "insufficient-evidence",
+    ])
+      expect(reportOf(report(status))?.status as string).toBe(status);
   });
 
   test("Up and Down walk the questions asked; past the newest the box is empty", () => {
@@ -87,6 +90,13 @@ describe("ask", () => {
           pending: false,
         },
         { id: 2, question: "Backups?", report: report("unsupported"), errors: [], pending: false },
+        {
+          id: 3,
+          question: "Archives?",
+          report: report("insufficient-evidence"),
+          errors: [],
+          pending: false,
+        },
       ],
     }));
     const html = renderToStaticMarkup(
@@ -100,7 +110,8 @@ describe("ask", () => {
     expect(html).toContain("row.csv");
     expect(html).toContain("cells A3:C3");
     expect(html).toContain("1 verified quote ·");
-    expect(html).toContain("cited a quote that is not in the evidence");
+    expect(html).toContain("A citation did not match the evidence sent to the model");
+    expect(html).toContain("The retrieved evidence does not answer this question");
     expect(html).toContain("Clear conversation");
   });
 });

@@ -37,7 +37,10 @@ export function showAnswer(store: ShellStore, report: AskReport): void {
     store.append({ kind: "output", title: "No evidence yet", text: NO_FILES, tone: "warning" });
     return;
   }
-  const tone = report.status === "no-evidence" ? "warning" : "error";
+  const tone =
+    report.status === "no-evidence" || report.status === "insufficient-evidence"
+      ? "warning"
+      : "error";
   store.append({ kind: "output", title: "No answer", text: renderAskText(report).trimEnd(), tone });
 }
 

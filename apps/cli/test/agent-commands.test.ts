@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { AskReport, aaError, err, MapReport, ModelEndpoint, ok } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
 import {
+  completion,
   MADE_UP_QUOTE,
   type MockModelServer,
   mockModelServer,
@@ -136,13 +137,39 @@ describe("aa gaps with the model", () => {
 });
 
 describe("aa ask", () => {
+  test("reports an evidence gap or a redacted rejection in JSON", async () => {
+    const setup = await modelWorld();
+    const ask = () => setup.aa("ask", "When is the policy review due?", "--json");
+    server.script(
+      completion(
+        JSON.stringify({ answer: "Unshown synthetic words", citations: [], insufficient: true }),
+      ),
+    );
+    const gap = await ask();
+    expect(gap.code).toBe(0);
+    expect(AskReport.parse(JSON.parse(gap.stdout))).toMatchObject({
+      status: "insufficient-evidence",
+      citations: [],
+    });
+    expect(gap.stdout).not.toContain("Unshown synthetic words");
+    answer(2, false);
+    const refused = await ask();
+    expect(refused.code).toBe(0);
+    expect(AskReport.parse(JSON.parse(refused.stdout))).toMatchObject({
+      status: "unsupported",
+      reasonCodes: ["invalid-quote"],
+      citations: [],
+    });
+    expect(refused.stdout).not.toContain(MADE_UP_QUOTE);
+  }, 60_000);
+
   test("answers with verified quotes and their files, or withholds an unverified answer", async () => {
     const setup = await modelWorld();
     answer(1);
     const asked = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?", "--json");
     expect(asked.code).toBe(0);
     const report = AskReport.parse(JSON.parse(asked.stdout));
-    expect(report).toMatchObject({ status: "answered", promptVersion: "ask@1" });
+    expect(report).toMatchObject({ status: "answered", promptVersion: "ask@2" });
     expect(report.citations.length).toBeGreaterThan(0);
     expect(report.citations.map((c) => c.file)).toContain("evidence/policies/access.md");
     expect(report.citations[0]?.sourceLocation).toMatchObject({

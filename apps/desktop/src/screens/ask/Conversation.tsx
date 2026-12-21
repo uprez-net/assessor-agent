@@ -1,8 +1,8 @@
-import { askCitationLocationText } from "@aa/core";
+import { askAnswerNotice, askCitationLocationText } from "@aa/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { CitationChip } from "#src/kit/Citation.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
-import { recall, reportOf, STATUS_WORDS } from "#src/screens/ask/ask.ts";
+import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
 
@@ -21,7 +21,7 @@ function Answer({ turn }: { turn: Turn }) {
     return (
       <p className="turn-refused">
         <span className="tone-label">Note: </span>
-        {STATUS_WORDS[report.status === "answered" ? "unsupported" : report.status]}
+        {askAnswerNotice(report)}
         {report.error !== undefined && ` ${report.error.message}`}
       </p>
     );

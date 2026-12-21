@@ -52,7 +52,38 @@ describe("answer scoring", () => {
       citationPrecision: { hits: 0, total: 0, value: null },
       citationRecall: { hits: 0, total: 0, value: null },
       retrievalRecall: { hits: 0, total: 0, value: null },
+      retrievalMisses: 0,
+      guardRejections: 0,
+      providerFailures: 0,
+      groundedAnswers: 0,
+      insufficientEvidence: 0,
+      reasons: {},
       withheld: { hits: 0, total: 0, value: null },
+    });
+  });
+
+  test("separates an evidence gap, a guard rejection, provider failure and grounded answer", () => {
+    const metrics = answerMetrics([
+      { label: mfa, result: { status: "insufficient-evidence", citations: [], retrieved: [] } },
+      {
+        label: mfa,
+        result: {
+          status: "unsupported",
+          citations: [],
+          retrieved: mfa.evidence,
+          reasonCodes: ["invalid-quote", "screened-evidence"],
+        },
+      },
+      { label: mfa, result: { status: "failed", citations: [], retrieved: mfa.evidence } },
+      { label: mfa, result: { ...answered(mfa.evidence), retrieved: mfa.evidence } },
+    ]);
+    expect(metrics).toMatchObject({
+      retrievalMisses: 1,
+      guardRejections: 1,
+      providerFailures: 1,
+      groundedAnswers: 1,
+      insufficientEvidence: 1,
+      reasons: { "invalid-quote": 1, "screened-evidence": 1 },
     });
   });
 

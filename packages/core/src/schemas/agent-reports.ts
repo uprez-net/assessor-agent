@@ -30,6 +30,7 @@ export type MapReport = z.infer<typeof MapReport>;
 export const AnswerDraft = z.strictObject({
   answer: z.string().min(1).max(8000),
   citations: z.array(CitationClaim).max(MAX_CITATIONS),
+  insufficient: z.boolean().optional(),
 });
 export type AnswerDraft = z.infer<typeof AnswerDraft>;
 
@@ -39,8 +40,24 @@ export type AnswerDraft = z.infer<typeof AnswerDraft>;
  * an engagement with no evidence ingested yet (`no-files`) or no evidence found for the question
  * (`no-evidence`), the model not asked either way; or a model error.
  */
-export const AskStatus = z.enum(["answered", "unsupported", "no-files", "no-evidence", "failed"]);
+export const AskStatus = z.enum([
+  "answered",
+  "unsupported",
+  "no-files",
+  "no-evidence",
+  "failed",
+  "insufficient-evidence",
+]);
 export type AskStatus = z.infer<typeof AskStatus>;
+
+/** Fixed reasons safe to expose without showing any of the rejected draft. */
+export const AskWithheldReason = z.enum([
+  "missing-citation",
+  "invalid-quote",
+  "screened-evidence",
+  "screened-answer",
+]);
+export type AskWithheldReason = z.infer<typeof AskWithheldReason>;
 
 /** A verified citation of an answer, with the stored path of the file it quotes. */
 export const AskCitation = z.strictObject({
@@ -64,6 +81,8 @@ const answerFields = {
   promptVersion: PromptVersion,
   /** Only for `failed`: the model call's error, as its code and fixed message. */
   error: AaErrorJson.optional(),
+  /** Only for `unsupported`. No evidence or draft text. */
+  reasonCodes: z.array(AskWithheldReason).max(AskWithheldReason.options.length).optional(),
 };
 
 /** What `answerQuestion` in `@aa/agent` gives. */
@@ -73,3 +92,28 @@ export type Answer = z.infer<typeof Answer>;
 /** `aa ask --json`. */
 export const AskReport = z.strictObject({ engagementId: EngagementId, ...answerFields });
 export type AskReport = z.infer<typeof AskReport>;
+
+const ASK_NOTICE: Record<Exclude<AskStatus, "answered">, string> = {
+  unsupported:
+    "The draft was withheld. Search for the source and review it directly, or ask a more specific question.",
+  "no-files": "The engagement holds no evidence yet. Ingest evidence first.",
+  "no-evidence": "No evidence matches the question. Try other search terms or add evidence.",
+  failed: "The model gave no usable answer. Check the model configuration and try again.",
+  "insufficient-evidence":
+    "The retrieved evidence does not answer this question. Search with an exact identifier, rephrase the question, or add evidence.",
+};
+
+const REASON_TEXT: Record<AskWithheldReason, string> = {
+  "missing-citation": "The draft gave no citation.",
+  "invalid-quote": "A citation did not match the evidence sent to the model.",
+  "screened-evidence": "A cited passage was flagged by evidence screening.",
+  "screened-answer": "The draft was flagged by answer screening.",
+};
+
+export function askAnswerNotice(report: Pick<Answer, "status" | "reasonCodes">): string {
+  const status = report.status === "answered" ? "failed" : report.status;
+  return [
+    ASK_NOTICE[status],
+    ...(report.reasonCodes ?? []).map((reason) => REASON_TEXT[reason]),
+  ].join(" ");
+}
