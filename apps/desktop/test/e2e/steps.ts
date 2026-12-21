@@ -179,10 +179,15 @@ export function filesHolding(dir: string, text: string): string[] {
  * pressed twice.
  */
 export async function setupAnswer(app: Session, question: string, button = "Continue") {
+  await setupShows(app, question);
+  await click(app, button, ".setup-page");
+}
+
+/** Waits until the setup page shows `question`, with no dialog over it. */
+export async function setupShows(app: Session, question: string) {
   await app.until<boolean>(
     "const p = document.querySelector('.setup-page'); return !!p && p.innerText.includes(arguments[0]) && !document.querySelector('dialog[open]');",
     90_000,
     question,
   );
-  await click(app, button, ".setup-page");
 }

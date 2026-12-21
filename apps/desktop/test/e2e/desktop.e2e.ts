@@ -15,6 +15,7 @@ import {
   PACK_ZIP,
   PASSPHRASE,
   setupAnswer,
+  setupShows,
   shows,
   startModelServer,
 } from "./steps.ts";
@@ -70,11 +71,13 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     await setupAnswer(app, "Hosted services, NC engagements only");
     await fill(app, "Base URL of the server", server.baseUrl, ".setup-page");
     await click(app, "Continue", ".setup-page");
-    await setupAnswer(app, "Model server checked");
+    // The server's finding shows with the move after it; the next question is the models step's.
+    await setupShows(app, "Model server checked");
     expect(
       await app.run<string>("return document.querySelector('.setup-page').innerText"),
     ).toContain("Passed");
     expect(await axe(app)).toEqual([]);
+    await click(app, "Continue", ".setup-page");
     await setupAnswer(app, "Chat model (");
     await setupAnswer(app, "Embeddings model (");
     await setupAnswer(app, "Models chosen");
@@ -90,10 +93,11 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     );
     await app.run("document.querySelector('[data-provider=gemini] input').click();");
     await setupAnswer(app, "Hosted services, NC engagements only");
-    await setupAnswer(app, "Model server checked");
+    await setupShows(app, "Model server checked");
     expect(
       await app.run<string>("return document.querySelector('.setup-page').innerText"),
     ).toContain("Not contacted");
+    await click(app, "Continue", ".setup-page");
     await setupAnswer(app, "Chat model (leave empty");
     await setupAnswer(app, "Embeddings model (leave empty");
     await setupAnswer(app, "Models chosen");
