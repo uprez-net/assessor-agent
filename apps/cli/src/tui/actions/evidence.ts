@@ -42,9 +42,26 @@ const ingest: TuiAction = {
       required: true,
       hint: "originals are only read",
     },
-    { kind: "select", name: "label", label: "Classification of this evidence", choices: LABELS },
-    { kind: "text", name: "from", label: "Supplied by", placeholder: "the client's ISSO" },
-    { kind: "toggle", name: "hidden", label: "Include hidden files and folders" },
+    {
+      kind: "select",
+      name: "label",
+      label: "Classification of this evidence",
+      choices: LABELS,
+      hint: "recorded with each file",
+    },
+    {
+      kind: "text",
+      name: "from",
+      label: "Supplied by",
+      placeholder: "the client's ISSO",
+      hint: "who gave it to you; kept encrypted",
+    },
+    {
+      kind: "toggle",
+      name: "hidden",
+      label: "Include hidden files and folders",
+      hint: "names starting with a dot are skipped otherwise",
+    },
   ],
   async run(context, values) {
     const engagement = opened(context);
@@ -91,8 +108,18 @@ const search: TuiAction = {
       initial: "10",
       hint: `1 to ${MAX_SEARCH_HITS}`,
     },
-    { kind: "toggle", name: "any", label: "Any of the words, not all" },
-    { kind: "toggle", name: "keywordOnly", label: "Keyword only, without the embedding model" },
+    {
+      kind: "toggle",
+      name: "any",
+      label: "Any of the words, not all",
+      hint: "finds more, less exactly",
+    },
+    {
+      kind: "toggle",
+      name: "keywordOnly",
+      label: "Keyword only, without the embedding model",
+      hint: "exact words only; works with no model running",
+    },
   ],
   async run(context, values) {
     const engagement = opened(context);

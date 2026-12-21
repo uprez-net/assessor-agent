@@ -4,9 +4,11 @@ import {
   type AaError,
   aaError,
   type Classification,
+  DEFAULT_LOCAL_ENDPOINT,
   Engagement,
   err,
   IsmVersion,
+  isLocalProvider,
   ModelEndpointUrl,
   ok,
   type Result,
@@ -28,7 +30,7 @@ import { askInitModel, type InitModelOptions } from "#src/model/init-choice.ts";
 export const RECOVERY_PROMPT = "Make a recovery key (recommended)?";
 
 /** The local model server the wizard offers first: llama.cpp's `llama-server` on its own port. */
-export const DEFAULT_ENDPOINT = "http://127.0.0.1:8080/v1";
+export const DEFAULT_ENDPOINT = DEFAULT_LOCAL_ENDPOINT;
 
 /** What `aa init` was given as options; the wizard asks for the rest at a terminal. */
 export interface InitOptions extends InitModelOptions {
@@ -164,23 +166,35 @@ interface EndpointAnswer {
   readonly insecureLan: boolean;
 }
 
+/**
+ * True when `--provider` names a hosted provider (pinned, or `openai-compatible` with its own
+ * `--base-url`) and no `--endpoint` was given: the chat model needs no local server address, so
+ * none is asked (#256). The default local endpoint is kept, for search embeddings on this machine.
+ */
+const needsNoServer = (options: InitOptions): boolean =>
+  options.endpoint === undefined &&
+  options.provider !== undefined &&
+  !isLocalProvider(options.provider);
+
 /** The endpoint, parsed and passed through the hosted-provider gate (Amendment A1) and TLS. */
 async function askEndpoint(
   options: InitOptions,
   classification: Classification,
   deps: WizardDeps,
 ): Promise<Result<EndpointAnswer>> {
-  const text = await answer(
-    options.endpoint,
-    deps,
-    () =>
-      deps.prompter.text({
-        message: "Model server base URL",
-        help: ENDPOINT_HELP,
-        defaultValue: DEFAULT_ENDPOINT,
-      }),
-    ok(DEFAULT_ENDPOINT),
-  );
+  const text = needsNoServer(options)
+    ? ok(DEFAULT_ENDPOINT)
+    : await answer(
+        options.endpoint,
+        deps,
+        () =>
+          deps.prompter.text({
+            message: "Model server base URL",
+            help: ENDPOINT_HELP,
+            defaultValue: DEFAULT_ENDPOINT,
+          }),
+        ok(DEFAULT_ENDPOINT),
+      );
   if (!text.ok) return text;
   const url = ModelEndpointUrl.safeParse(text.value);
   if (!url.success) return err(BAD_ENDPOINT);

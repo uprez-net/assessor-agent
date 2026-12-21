@@ -140,7 +140,14 @@ const doctor: TuiAction = {
   slash: "doctor",
   keywords: "aa doctor health check diagnose",
   engagement: false,
-  fields: [{ kind: "toggle", name: "offline", label: "Skip every check that uses the network" }],
+  fields: [
+    {
+      kind: "toggle",
+      name: "offline",
+      label: "Skip every check that uses the network",
+      hint: "the model server check is skipped",
+    },
+  ],
   async run(context, values: FieldValues) {
     context.work.stage("Running the checks");
     const { env } = context.deps;

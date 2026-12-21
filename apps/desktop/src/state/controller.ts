@@ -25,8 +25,8 @@ import { createStore, type Store } from "#src/state/store.ts";
 /** The app's screens, in the order of the left navigation (P14-T3). */
 export const SCREENS = [
   "home",
-  "ask",
   "evidence",
+  "ask",
   "analysis",
   "review",
   "rfis",
@@ -45,6 +45,7 @@ export interface UiState {
   readonly dialog:
     | { readonly kind: "about" }
     | { readonly kind: "help" }
+    | { readonly kind: "glossary"; readonly term?: string }
     | { readonly kind: "engineStopped" }
     | { readonly kind: "closeWhileWorking" }
     | { readonly kind: "destroy"; readonly engagementId: string }

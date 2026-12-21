@@ -55,13 +55,30 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     expect(await axe(app)).toEqual([]);
   });
 
+  test("a hosted provider in the wizard asks for no address (#256)", async () => {
+    await click(app, "Create your first engagement");
+    const form = "dialog[open]";
+    await fill(app, "System classification", "NC", form);
+    await fill(app, "Chat provider", "gemini", form);
+    await app.until(`return ${shows("so no address is needed")}`);
+    const labels = await app.run<string>(
+      "return [...document.querySelectorAll('dialog[open] label')].map((l) => l.textContent).join('|')",
+    );
+    expect(labels).not.toContain("Local model server address");
+    expect(labels).not.toContain("Provider base URL");
+    expect(labels).not.toContain("Model server base URL");
+    expect(await axe(app)).toEqual([]);
+    await click(app, "Cancel", form);
+    await app.until("return document.querySelector('dialog[open]') === null");
+  });
+
   test("a new NC engagement through the wizard, opened", async () => {
     await click(app, "Create your first engagement");
     const form = "dialog[open]";
     await fill(app, "Engagement name", NAME, form);
     await fill(app, "System classification", "NC", form);
-    await fill(app, "Model server base URL", server.baseUrl, form);
     await fill(app, "Chat provider", "llama-cpp", form);
+    await fill(app, "Local model server address", server.baseUrl, form);
     expect(
       await app.run<number>(
         "return document.querySelectorAll('dialog[open] input[type=password]').length",

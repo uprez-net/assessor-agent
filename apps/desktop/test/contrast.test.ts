@@ -36,7 +36,11 @@ function contrast(a: string, b: string): number {
 }
 
 const BACKGROUNDS = ["bg", "sidebar", "surface", "surface-2"];
-const TEXT = ["text", "text-muted", "ok", "warning", "danger", "info"];
+/** Tinted backgrounds for banners, cards, badges and the current nav item (#259). */
+const SOFT = ["primary-soft", "ok-soft", "warning-soft", "danger-soft", "info-soft"];
+const TEXT = ["text", "text-muted", "ok", "warning", "danger", "info", "primary", "secondary"];
+/** Each nav group's tint, drawn as icons and text on the sidebar and on the soft tints. */
+const TINTS = ["tint-engagement", "tint-work", "tint-deliver", "tint-app"];
 
 describe("the themes' contrast", () => {
   test("the ratio matches WCAG's own worked values", () => {
@@ -53,13 +57,31 @@ describe("the themes' contrast", () => {
           expect({ theme, fg, bg, ok: ratio >= 4.5 }).toEqual({ theme, fg, bg, ok: true });
         }
     });
+    test(`${theme}: every text token and group tint reaches 4.5:1 on every soft tint`, () => {
+      for (const fg of [...TEXT, ...TINTS])
+        for (const bg of SOFT) {
+          const ratio = contrast(t[fg] as string, t[bg] as string);
+          expect({ theme, fg, bg, ok: ratio >= 4.5 }).toEqual({ theme, fg, bg, ok: true });
+        }
+    });
+    test(`${theme}: each nav group's tint reaches 4.5:1 on every background`, () => {
+      for (const fg of TINTS)
+        for (const bg of BACKGROUNDS) {
+          const ratio = contrast(t[fg] as string, t[bg] as string);
+          expect({ theme, fg, bg, ok: ratio >= 4.5 }).toEqual({ theme, fg, bg, ok: true });
+        }
+    });
     test(`${theme}: button text, control borders and the focus ring are readable`, () => {
       expect(contrast(t["accent-text"] as string, t.accent as string)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["primary-text"] as string, t.primary as string)).toBeGreaterThanOrEqual(
+        4.5,
+      );
       expect(contrast(t["danger-text"] as string, t.danger as string)).toBeGreaterThanOrEqual(4.5);
       for (const bg of BACKGROUNDS) {
         expect(contrast(t["border-strong"] as string, t[bg] as string)).toBeGreaterThanOrEqual(3);
         expect(contrast(t.focus as string, t[bg] as string)).toBeGreaterThanOrEqual(3);
         expect(contrast(t.accent as string, t[bg] as string)).toBeGreaterThanOrEqual(3);
+        expect(contrast(t.primary as string, t[bg] as string)).toBeGreaterThanOrEqual(3);
       }
     });
   }
@@ -68,7 +90,7 @@ describe("the themes' contrast", () => {
     const names = THEMES.map((theme) => Object.keys(tokensOf(theme)).sort());
     expect(names[1]).toEqual(names[0] as string[]);
     expect(names[2]).toEqual(names[0] as string[]);
-    for (const sheet of ["kit.css", "screens.css"]) {
+    for (const sheet of ["kit.css", "screens.css", "look.css", "layout.css"]) {
       const text = readFileSync(join(STYLES, sheet), "utf8");
       expect(text.match(/#[0-9a-f]{3,8}\b/gi)).toBeNull();
     }

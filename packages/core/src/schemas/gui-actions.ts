@@ -81,6 +81,8 @@ export const ActionSpec = z
   .strictObject({
     id: ActionId,
     title: label,
+    /** What it does, in one plain sentence, shown beside its tab and in the palette (#258). */
+    description: label.optional(),
     /** The palette's section, such as "Evidence" or "Outputs". */
     group: label,
     /** `/name` in the terminal app's input box; left out for an action reached only from the palette. */

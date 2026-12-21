@@ -50,7 +50,12 @@ const gaps: TuiAction = {
   slash: "gaps",
   keywords: "aa gaps rfi requests rules",
   fields: [
-    { kind: "toggle", name: "rulesOnly", label: "Rules only, with no model" },
+    {
+      kind: "toggle",
+      name: "rulesOnly",
+      label: "Rules only, with no model",
+      hint: "faster; drafts requests but proposes no outcomes",
+    },
     {
       kind: "text",
       name: "limit",
@@ -136,7 +141,13 @@ const ask: TuiAction = {
   keywords: "aa ask question answer chat",
   restField: "question",
   fields: [
-    { kind: "text", name: "question", label: "Question", required: true },
+    {
+      kind: "text",
+      name: "question",
+      label: "Question",
+      required: true,
+      hint: "in your own words; the answer quotes the evidence",
+    },
     { kind: "text", name: "asOf", label: "Assessment cutoff", hint: "YYYY-MM-DD (optional)" },
   ],
   async run(context, values) {

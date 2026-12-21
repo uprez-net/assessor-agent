@@ -1,0 +1,152 @@
+/*
+ * The layout of issue 255: the grouped navigation with its tints, the slim header and its details
+ * popover, screen intros, "More options" and the provider note. Colours come only from the
+ * tokens in app.css, so the light, dark and contrast themes and the contrast test cover them.
+ */
+
+/* Navigation groups, each with a heading and a tint on its current item. */
+.nav-group {
+  margin-bottom: 1rem;
+}
+.nav-heading {
+  margin: 0 0.75rem 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nav-tint, var(--text-muted));
+}
+.nav-engagement {
+  --nav-tint: var(--tint-engagement);
+}
+.nav-work {
+  --nav-tint: var(--tint-work);
+}
+.nav-deliver {
+  --nav-tint: var(--tint-deliver);
+}
+.nav-app {
+  --nav-tint: var(--tint-app);
+}
+.nav-item {
+  gap: 0.55rem;
+}
+.nav-icon {
+  color: var(--nav-tint, var(--text-muted));
+}
+.nav-item[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--nav-tint, var(--accent));
+}
+
+/* The slim header: one line at 900 by 600; the rest in a popover. */
+.header {
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  padding: 0.55rem 1.25rem;
+}
+.header-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-badge,
+.header-details {
+  position: relative;
+  flex: none;
+}
+.header-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 20;
+  min-width: 18rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.header-popover[hidden] {
+  display: none;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.facts-row {
+  display: contents;
+}
+.facts dt {
+  color: var(--text-muted);
+}
+.facts dd {
+  margin: 0;
+}
+.facts dd.is-warning {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* A screen's title, icon and one-line intro. */
+.screen-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.screen-intro {
+  margin: 0 0 1.5rem;
+  color: var(--text-muted);
+}
+.switcher-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tab-description {
+  margin: -0.75rem 0 1.25rem;
+  color: var(--text-muted);
+}
+
+/* Optional fields folded away; the provider note in place of an address. */
+.more-options {
+  margin: 0.25rem 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.more-options > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.more-options[open] > summary {
+  margin-bottom: 0.75rem;
+}
+.field-note {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--info-soft);
+  color: var(--text);
+}
+.field-note .icon {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--info);
+}
+
+/* Home's first steps when nothing is open. */
+.get-started ol {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+.get-started li {
+  margin-bottom: 0.35rem;
+}

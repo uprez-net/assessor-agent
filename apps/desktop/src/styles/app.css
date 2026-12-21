@@ -2,7 +2,9 @@
  * Assessor Agent desktop styles (P14-T3, P14-T4). Calm and quiet: a soft sidebar, one focused
  * pane, generous space, one restrained accent. Status is never told by colour alone: every badge
  * and tone also has words. Each theme's token pairs are checked by test/contrast.test.ts
- * (WCAG 2.2 AA: 4.5:1 for text, 3:1 for borders that mark a control and for focus).
+ * (WCAG 2.2 AA: 4.5:1 for text, 3:1 for borders that mark a control and for focus). The soft
+ * tints are backgrounds for banners, cards and badges; every text colour reads on each of them.
+ * Each nav group has its own tint, used for its icons and the current item's marker (#259).
  * "system" is resolved to light or dark by the app, so each theme is written once.
  */
 :root,
@@ -23,6 +25,18 @@
   --danger: #b0261c;
   --danger-text: #ffffff;
   --info: #2457c5;
+  --primary: #2457c5;
+  --primary-text: #ffffff;
+  --primary-soft: #e9effb;
+  --secondary: #6a4c9c;
+  --ok-soft: #e7f3ea;
+  --warning-soft: #fbf0e1;
+  --danger-soft: #fbeae8;
+  --info-soft: #e9effb;
+  --tint-engagement: #2457c5;
+  --tint-work: #17675a;
+  --tint-deliver: #6a4c9c;
+  --tint-app: #5c5852;
   --shadow: 0 12px 40px rgb(30 28 24 / 14%);
   color-scheme: light;
 }
@@ -44,6 +58,18 @@
   --danger: #ff9a95;
   --danger-text: #1a0606;
   --info: #93b4ff;
+  --primary: #8fb0ff;
+  --primary-text: #10203f;
+  --primary-soft: #1f2a40;
+  --secondary: #c7aef5;
+  --ok-soft: #1b2e21;
+  --warning-soft: #342816;
+  --danger-soft: #3a1f1d;
+  --info-soft: #1f2a40;
+  --tint-engagement: #8fb0ff;
+  --tint-work: #72d2bf;
+  --tint-deliver: #c7aef5;
+  --tint-app: #aaa69f;
   --shadow: 0 12px 40px rgb(0 0 0 / 45%);
   color-scheme: dark;
 }
@@ -65,6 +91,18 @@
   --danger: #ff6b6b;
   --danger-text: #000000;
   --info: #00ffff;
+  --primary: #ffff00;
+  --primary-text: #000000;
+  --primary-soft: #1a1a00;
+  --secondary: #00ffff;
+  --ok-soft: #002a10;
+  --warning-soft: #1a1a00;
+  --danger-soft: #2a0000;
+  --info-soft: #00202a;
+  --tint-engagement: #ffff00;
+  --tint-work: #00ff66;
+  --tint-deliver: #00ffff;
+  --tint-app: #ffffff;
   --shadow: none;
   color-scheme: dark;
 }

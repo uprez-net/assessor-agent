@@ -78,6 +78,7 @@ const forgetKey: TuiAction = {
       kind: "select",
       name: "role",
       label: "Whose key",
+      hint: "the provider of that role's model",
       choices: ModelRole.options.map((role) => ({ value: role, label: `The ${role} model's` })),
     },
   ],
