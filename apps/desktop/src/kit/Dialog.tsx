@@ -8,6 +8,8 @@ export interface DialogProps {
   /** Drawn in the warning colour, with the act named on its buttons. */
   readonly danger?: boolean | undefined;
   readonly wide?: boolean | undefined;
+  /** Names what the dialog is for, as `data-kind` (a sidecar question is "prompt"). */
+  readonly kind?: string | undefined;
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -17,7 +19,7 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
  * Esc closes it when it may be closed, focus returned on close. The native `<dialog>` element in
  * its modal mode keeps the page behind it inert.
  */
-export function Dialog({ title, children, onClose, danger, wide }: DialogProps) {
+export function Dialog({ title, children, onClose, danger, wide, kind }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -36,6 +38,7 @@ export function Dialog({ title, children, onClose, danger, wide }: DialogProps) 
       ref={ref}
       className={`dialog${danger === true ? " dialog-danger" : ""}${wide === true ? " dialog-wide" : ""}`}
       aria-labelledby={titleId}
+      data-kind={kind}
       onCancel={(event) => {
         event.preventDefault();
         onClose?.();

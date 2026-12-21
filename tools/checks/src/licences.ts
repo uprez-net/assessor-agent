@@ -36,3 +36,19 @@ export const LICENCE_OVERRIDES: ReadonlyMap<
     },
   ],
 ]);
+
+/**
+ * Packages allowed under a licence outside the allow-list, one exact version each, approved by
+ * the product owner for one use only. An exception applies only while the package still declares
+ * exactly `spdx`; each is also an approved devDependency, so it never ships in a binary.
+ */
+export const LICENCE_EXCEPTIONS: ReadonlyMap<string, { spdx: string; reason: string }> = new Map([
+  [
+    "axe-core@4.14.1",
+    {
+      spdx: "MPL-2.0",
+      reason:
+        "the desktop app's automated accessibility checks, test only (decision 0010, approved 21 December 2026)",
+    },
+  ],
+]);

@@ -184,6 +184,7 @@ export function PromptDialog({ prompt, onAnswer }: PromptDialogProps) {
       danger={danger}
       onClose={() => onAnswer(cancel)}
       wide={prompt.kind === "form"}
+      kind="prompt"
     >
       {prompt.message !== undefined && <p className="dialog-message">{prompt.message}</p>}
       {body}

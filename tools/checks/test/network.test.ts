@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { checkNetwork } from "#src/checks/network.ts";
+import { checkNetwork, LOOPBACK_CLIENT, offLoopback } from "#src/checks/network.ts";
 import { memoryRepo } from "#src/repo.ts";
 import { cleanFiles, repoWith, rulesOf } from "./support.ts";
 
@@ -65,6 +65,23 @@ describe("check:network", () => {
     expect([...new Set(rulesOf(report))]).toEqual([rule]);
     expect(report.violations[0]?.line).toBe(2);
     expect(report.violations[0]?.file).toBe("packages/ingest/src/planted.ts");
+  });
+
+  test("the WebDriver client may fetch, but only on 127.0.0.1; no other app file may", () => {
+    const client = (code: string) =>
+      checkNetwork(repoWith({ [LOOPBACK_CLIENT]: code })).violations.map((v) => v.rule);
+    expect(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the string is source code under test
+      client('const DRIVER = "http://127.0.0.1:4444";\nawait fetch(`${DRIVER}/session`);'),
+    ).toEqual([]);
+    expect(client('await fetch("https://example.com/x");')).toEqual(["network/loopback-only"]);
+    expect(client('const DRIVER = "http://localhost:4444";')).toEqual(["network/loopback-only"]);
+    expect(
+      rulesOf(checkNetwork(repoWith({ "apps/desktop/e2e/other.ts": "await fetch(DRIVER);" }))),
+    ).toEqual(["network/fetch"]);
+    expect(offLoopback("a\nb http://127.0.0.1.evil:1 c")).toEqual([
+      { line: 2, address: "http://127.0.0.1.evil:1" },
+    ]);
   });
 
   test("allows network access in packages/llm", () => {

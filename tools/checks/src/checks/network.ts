@@ -41,6 +41,25 @@ const BUN_PROBES = [
   "packages/parse/test/ocr-script.test.ts",
 ];
 
+/**
+ * The desktop app's end-to-end WebDriver client (#246): the one file outside packages/llm that may
+ * call fetch, and only to tauri-driver on this machine. Every address written in it must be on
+ * 127.0.0.1, which checkNetwork enforces (decision 0010, approved 21 December 2026).
+ */
+export const LOOPBACK_CLIENT = "apps/desktop/e2e/webdriver.ts";
+const LOOPBACK = "http://127.0.0.1:";
+
+/** The addresses in the loopback client that are not on 127.0.0.1, by line. */
+export function offLoopback(text: string): { line: number; address: string }[] {
+  const found: { line: number; address: string }[] = [];
+  text.split("\n").forEach((line, index) => {
+    for (const match of line.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'`]*/gi)) {
+      if (!match[0].startsWith(LOOPBACK)) found.push({ line: index + 1, address: match[0] });
+    }
+  });
+  return found;
+}
+
 /** Globals that open connections, other than fetch. */
 const SOCKET_GLOBALS = ["WebSocket", "XMLHttpRequest", "EventSource"];
 
@@ -49,14 +68,15 @@ const SOCKET_GLOBALS = ["WebSocket", "XMLHttpRequest", "EventSource"];
  * included, so CI never reaches the network.
  */
 export const NETWORK_PATTERNS: readonly BannedPattern[] = [
-  outsideLlm({
+  {
     rule: "network/fetch",
     message: "fetch is only allowed in packages/llm",
+    exempt: [NETWORK_WORKSPACE, LOOPBACK_CLIENT],
     // `typeof fetch` reads a type, and `({ fetch }) => …` names a parameter: neither calls it.
     token: new RegExp(String.raw`(?<!\btypeof\s+)(?:${valueUse("fetch")})`, "g"),
     tokenExcept: inParameterScope,
     hostApi: { globalThis: ["fetch"] },
-  }),
+  },
   outsideLlm({
     rule: "network/socket-api",
     message: "WebSocket, XMLHttpRequest and EventSource are only allowed in packages/llm",
@@ -85,5 +105,11 @@ export const NETWORK_PATTERNS: readonly BannedPattern[] = [
 
 /** check:network — no network access outside packages/llm (BUILD-SPEC P1). */
 export function checkNetwork(repo: Repo): CheckReport {
-  return { violations: scanBanned(repo, NETWORK_PATTERNS) };
+  const loopback = offLoopback(repo.readText(LOOPBACK_CLIENT) ?? "").map(({ line, address }) => ({
+    file: LOOPBACK_CLIENT,
+    line,
+    rule: "network/loopback-only",
+    message: `the WebDriver client may only reach ${LOOPBACK}<port>, not ${address}`,
+  }));
+  return { violations: [...scanBanned(repo, NETWORK_PATTERNS), ...loopback] };
 }

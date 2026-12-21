@@ -139,6 +139,14 @@ The key is never written to the configuration, `engagement.toml`, logs, the audi
 terminal. `aa model list` shows only where it is found (`key from $GEMINI_API_KEY` or `key in the
 OS keychain`); the variable's name is recorded with the configuration, the key never is.
 
+**The desktop app.** The app's engine reads variables from the app's own environment. An app
+started from the Start menu, the Dock or a Linux app launcher does not see variables set in a
+shell profile such as `~/.profile` or `~/.zshrc`, so the keychain is the easier choice there. To
+use a variable, set it where desktop apps see it (a user environment variable in Windows
+settings, `launchctl setenv` on macOS, `~/.config/environment.d/` on most Linux desktops), or
+start the app from a shell that has it. The variable is read when a model is called; the app
+never sees or stores the key (see [desktop.md](desktop.md)).
+
 With no terminal (scripts, CI), `aa model set` asks nothing: a fixed provider uses its usual
 variable unless `--key-env` names another, and `openai-compatible` uses no key unless `--key-env`
 is given.

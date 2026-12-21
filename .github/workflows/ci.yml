@@ -248,14 +248,75 @@ jobs:
         run: cargo build --locked --release --features custom-protocol
       - run: bun test apps/desktop
 
+  # The desktop app in a real window (P14-T17, #246): tauri-driver drives the debug build under
+  # Xvfb through WebKitWebDriver, with the compiled aa as its engine and only the synthetic
+  # evidence pack. Linux only: macOS has no WebDriver for WKWebView, and Windows (msedgedriver
+  # through tauri-driver) is left for a later change; both still build and run their unit tests
+  # in the desktop job above.
+  desktop-e2e:
+    name: desktop end to end (linux)
+    needs: scope
+    if: needs.scope.outputs.verify == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-install-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev webkit2gtk-driver xvfb
+      - name: Rust toolchain
+        working-directory: apps/desktop/src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            apps/desktop/src-tauri/target
+          key: cargo-e2e-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/rust-toolchain.toml') }}
+          restore-keys: cargo-e2e-${{ runner.os }}-
+      - uses: actions/cache@v6
+        id: tauri-driver
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-2.2.0-${{ runner.os }}
+      - if: steps.tauri-driver.outputs.cache-hit != 'true'
+        run: cargo install tauri-driver --version 2.2.0 --locked
+      - run: bun run build:host
+      - run: bun run build:desktop-ui
+      - name: build the app (debug, so it takes the engine from AA_DESKTOP_SIDECAR)
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked
+      - name: drive the app
+        env:
+          AA_E2E_APP: ${{ github.workspace }}/apps/desktop/src-tauri/target/debug/assessor-agent-desktop
+          AA_DESKTOP_SIDECAR: ${{ github.workspace }}/dist/host/aa
+        run: |
+          xvfb-run -a -s "-screen 0 1280x860x24" sh -c '
+            tauri-driver > tauri-driver.log 2>&1 &
+            sleep 2
+            bun test --timeout 300000 ./apps/desktop/e2e/desktop.e2e.ts
+          '
+
   verify:
     name: verify
-    needs: [scope, static, test, sandbox, desktop]
+    needs: [scope, static, test, sandbox, desktop, desktop-e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: scope, static checks, every test shard, the sandbox and desktop runs passed or were not needed
+      - name: scope, static checks, every test shard, the sandbox, desktop and desktop end-to-end runs passed or were not needed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

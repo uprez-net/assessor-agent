@@ -31,6 +31,8 @@ export const APPROVED_MANIFEST = {
     "@types/bun": "1.4.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    // The desktop app's accessibility checks (decision 0010, approved 21 December 2026).
+    "axe-core": "4.14.1",
     "fast-check": "4.11.0",
   },
 } as const;

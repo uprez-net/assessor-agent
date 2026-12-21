@@ -489,6 +489,39 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
   keychain is the documented headless fallback on Linux and a failed check on macOS and
   Windows.
 
+### 5.12 The desktop app (`apps/desktop`, P14, decision 0010)
+
+- **Shape.** A Tauri 2 shell (Rust, no product logic, no key) draws a React webview and starts
+  `aa __gui` as a child process. The two talk over that process's standard input and output in
+  JSON lines, each parsed with the `GuiRequest` or `GuiEvent` schema in `@aa/core`; a line that
+  fails is refused and the channel stays up. There is no port, socket or local server, so no
+  other process or web page can reach the engine. A release build starts only the engine that its
+  installer put beside it; `AA_DESKTOP_SIDECAR` works in debug builds only
+  (`src-tauri/src/sidecar.rs`).
+- **The engine does the work.** Every screen calls the same handlers as the terminal app, so keys,
+  unlock, the hosted gate (section 5.6), the audit records and review-only outcomes are those of
+  `aa`. Passphrases, recovery codes and API keys go to the engine once over stdio, typed into
+  masked fields that are cleared after sending; the engine never echoes them back in an event.
+- **The webview.** It loads only the bundled assets, under a strict content security policy
+  (`default-src 'self'`, no inline script, `connect-src` limited to Tauri's IPC). Navigation to
+  any other origin, new windows and deep links are refused (`window.rs`), the prototype is frozen,
+  and the shell has no updater, shell, deep-link or devtools feature. Only the dialog, opener and
+  single-instance plugins are used; the main window's capability allows only starting the
+  sidecar, its events, open and save dialogs and reveal in folder (`capabilities/main.json`).
+- **Native dialogs.** Open and save dialogs return a path the assessor picked; the path goes to
+  the engine as a field value, as on the command line. "Reveal in folder" shows only the output
+  folder the assessor gave an action, once that action has finished with no error; it opens the
+  file manager there and runs nothing.
+- **WebView storage.** Engagement data is held in memory only and cleared on lock, quit and the
+  idle lock. Local storage holds one key of app settings (theme, text size, idle minutes, data
+  folder, setup finished), checked by a schema; it holds no client data, not even the assessor's
+  name. On Windows, WebView2 keeps its profile in the app's own folder and writes no crash dumps.
+  The end-to-end test searches the data folder and the webview's storage for the engagement name
+  and passphrase in clear after a run (`apps/desktop/e2e`).
+- **Limits.** The webview engine is the operating system's (WebView2, WebKit, WebKitGTK), kept up
+  to date by the OS, not by this project. Whoever can act as the logged-in user can drive the app
+  as they can drive `aa`; the OS login and screen lock protect it, as in section 5.1.
+
 ## 6. How the claims are checked
 
 | Check | Runs | Where |
