@@ -1,4 +1,5 @@
 import type { Target } from "@aa/tools-build/targets";
+import { DESKTOP_DIR } from "#src/installer/desktop.ts";
 import {
   binaryInRoot,
   DISPLAY_NAME,
@@ -99,6 +100,9 @@ export function wixSource(input: MsiInput): string {
     '    <StandardDirectory Id="ProgramFiles6432Folder">',
     `      <Directory Id="INSTALLFOLDER" Name="${WINDOWS_FOLDER}">`,
     `        <Directory Id="BINFOLDER" Name="${binary[0]}" />`,
+    ...(input.desktop === true
+      ? [`        <Directory Id="DESKTOPFOLDER" Name="${DESKTOP_DIR}" />`]
+      : []),
     "      </Directory>",
     "    </StandardDirectory>",
     `    <Feature Id="Main" Title="${DISPLAY_NAME}">`,

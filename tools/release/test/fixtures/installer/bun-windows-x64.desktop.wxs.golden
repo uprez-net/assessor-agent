@@ -16,6 +16,7 @@
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="Assessor Agent">
         <Directory Id="BINFOLDER" Name="bun-windows-x64" />
+        <Directory Id="DESKTOPFOLDER" Name="desktop" />
       </Directory>
     </StandardDirectory>
     <Feature Id="Main" Title="Assessor Agent">
