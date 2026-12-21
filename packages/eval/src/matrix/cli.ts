@@ -31,7 +31,7 @@ import {
  */
 
 export const USAGE =
-  "usage: bun run eval:matrix --matrix <matrix.json> --out <dir> [--controls subset|all|ISM-0041,ISM-0043] [--dry-run] [--pack <dir>]\n";
+  "usage: bun run eval:matrix --matrix <matrix.json> --out <dir> [--controls subset|all|ISM-0041,ISM-0043] [--questions] [--dry-run] [--pack <dir>]\n";
 
 const BAD_ARGS = aaError("USER_INVALID_ARGUMENT", USAGE.trim());
 const BAD_MATRIX = aaError("USER_INVALID_ARGUMENT", "The matrix file is not a valid EvalMatrix");
@@ -42,6 +42,7 @@ export interface MatrixArgs {
   readonly controls: ControlChoice;
   readonly dryRun: boolean;
   readonly pack: string | undefined;
+  readonly questions?: true;
 }
 
 function controlChoice(text: string, bad: AaError): Result<ControlChoice> {
@@ -61,6 +62,7 @@ export function readArgs(argv: readonly string[], bad = BAD_ARGS): Result<Matrix
         controls: { type: "string", default: "subset" },
         "dry-run": { type: "boolean", default: false },
         pack: { type: "string" },
+        questions: { type: "boolean" },
       },
       strict: true,
       allowPositionals: false,
@@ -70,7 +72,14 @@ export function readArgs(argv: readonly string[], bad = BAD_ARGS): Result<Matrix
       return err(bad);
     }
     const { matrix, out, pack } = values;
-    return ok({ matrix, out, controls: controls.value, dryRun: values["dry-run"], pack });
+    return ok({
+      matrix,
+      out,
+      controls: controls.value,
+      dryRun: values["dry-run"],
+      pack,
+      ...(values.questions && { questions: true }),
+    });
   } catch {
     return err(bad);
   }
@@ -114,6 +123,7 @@ export const matrixOptions = (
   dryRun: args.dryRun,
   env,
   ...(args.pack !== undefined && { packDir: args.pack }),
+  ...(args.questions === true && { questions: true }),
 });
 
 export interface CliIo {

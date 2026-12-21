@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { recall, reportOf, STATUS_WORDS } from "#src/screens/ask/ask.ts";
+import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { Conversation } from "#src/screens/ask/Conversation.tsx";
 import { SearchHits } from "#src/screens/ask/SearchHits.tsx";
 import { AppContext } from "#src/shell/context.ts";
@@ -13,30 +13,38 @@ const report = (status: string, answer?: string) => ({
   engagementId: ENGAGEMENT,
   status,
   ...(answer !== undefined && { answer }),
+  ...(status === "unsupported" && { reasonCodes: ["invalid-quote"] }),
   citations:
     status === "answered"
       ? [
           {
             span: { chunkId: CHUNK, start: 0, end: 9, quote: "MFA is on" },
             file: "policies/access.md",
+            sourceLocation: {
+              path: "policies/access.md",
+              entryPath: ["notice.eml", "row.csv"],
+              cellRange: "A3:C3",
+            },
           },
         ]
       : [],
   spans: 4,
   model: "qwen3:8b",
-  promptVersion: "ask@1",
+  promptVersion: "ask@3",
 });
 
 describe("ask", () => {
   test("reports are read with aa ask's own schema; anything else is not a report", () => {
     expect(reportOf(report("answered", "Yes."))?.status).toBe("answered");
     expect(reportOf({ answer: "unchecked words" })).toBeNull();
-    expect(Object.keys(STATUS_WORDS).sort()).toEqual([
+    for (const status of [
       "failed",
       "no-evidence",
       "no-files",
       "unsupported",
-    ]);
+      "insufficient-evidence",
+    ])
+      expect(reportOf(report(status))?.status as string).toBe(status);
   });
 
   test("Up and Down walk the questions asked; past the newest the box is empty", () => {
@@ -60,9 +68,14 @@ describe("ask", () => {
           ]
         : [];
     const app = new AppController(transport, memoryStorage());
-    const asked = app.ask("Is MFA on?");
+    const asked = app.ask("Is MFA on?", "2026-12-21");
     expect(app.state.get().conversation).toMatchObject([{ question: "Is MFA on?", pending: true }]);
     await asked;
+    expect(transport.sent.at(-1)).toMatchObject({
+      request: "ask",
+      question: "Is MFA on?",
+      asOf: "2026-12-21",
+    });
     expect(app.state.get().conversation[0]).toMatchObject({ pending: false });
     transport.line({ event: "locked", reason: "idle" });
     await settle();
@@ -82,6 +95,30 @@ describe("ask", () => {
           pending: false,
         },
         { id: 2, question: "Backups?", report: report("unsupported"), errors: [], pending: false },
+        {
+          id: 3,
+          question: "Archives?",
+          report: report("insufficient-evidence"),
+          errors: [],
+          pending: false,
+        },
+        {
+          id: 4,
+          question: "Was the draft screened?",
+          report: {
+            ...report("unsupported"),
+            reasonCodes: ["screened-answer", "screened-evidence"],
+          },
+          errors: [],
+          pending: false,
+        },
+        {
+          id: 5,
+          question: "Did the model respond?",
+          report: report("failed"),
+          errors: [],
+          pending: false,
+        },
       ],
     }));
     const html = renderToStaticMarkup(
@@ -91,9 +128,17 @@ describe("ask", () => {
     );
     expect(html).toContain("Yes, MFA is on.");
     expect(html).toContain("policies/access.md");
+    expect(html).toContain("notice.eml");
+    expect(html).toContain("row.csv");
+    expect(html).toContain("cells A3:C3");
     expect(html).toContain("1 verified quote ·");
-    expect(html).toContain("cited a quote that is not in the evidence");
+    expect(html).toContain("A citation did not match the evidence sent to the model");
+    expect(html).toContain("The retrieved evidence does not answer this question");
+    expect(html).toContain("The draft was flagged by answer screening");
+    expect(html).toContain("A cited passage was flagged by evidence screening");
+    expect(html).toContain("Check the model configuration");
     expect(html).toContain("Clear conversation");
+    expect(html).toContain("Assessment cutoff (optional)");
   });
 });
 

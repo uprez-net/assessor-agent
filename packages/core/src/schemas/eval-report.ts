@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AssessmentOutcome, RuleId } from "#src/schemas/assessment.ts";
 import { LabelSignOff } from "#src/schemas/eval-labels.ts";
-import { EvalFinding, EvalRunInfo } from "#src/schemas/eval-run.ts";
+import { AnswerEval, EvalFinding, EvalRatio, EvalRunInfo } from "#src/schemas/eval-run.ts";
 import { IsmId } from "#src/schemas/ism.ts";
 import { GuardName } from "#src/schemas/proposal.ts";
 import { Count } from "#src/schemas/records.ts";
@@ -11,14 +11,6 @@ import { Count } from "#src/schemas/records.ts";
  * SR-11). `@aa/eval` writes both as JSON and as Markdown; the JSON is the record a later run is
  * compared against, so its shape is fixed here.
  */
-
-/** `hits` out of `total`, and their ratio (null when nothing was there to count). */
-export const EvalRatio = z.strictObject({
-  hits: Count,
-  total: Count,
-  value: z.number().min(0).max(1).nullable(),
-});
-export type EvalRatio = z.infer<typeof EvalRatio>;
 
 /** A distribution of per-control measurements (nearest-rank percentiles). */
 export const EvalDistribution = z.strictObject({
@@ -119,6 +111,7 @@ export const EvalReport = z.strictObject({
   labels: EvalLabelsInfo,
   controls: ControlMetrics.nullable(),
   findings: FindingMetrics.nullable(),
+  questions: AnswerEval.optional(),
 });
 export type EvalReport = z.infer<typeof EvalReport>;
 

@@ -20,6 +20,7 @@ import { EVIDENCE_FILES_TABLE } from "@aa/store";
 import type { PackEngagement } from "#src/matrix/engagement.ts";
 import { type ProposeContext, proposeControl } from "#src/matrix/propose.ts";
 import { packPath } from "#src/pack.ts";
+import { loadAnswerLabels, runAnswerEvaluation } from "#src/runner/ask.ts";
 
 /** The models one matrix entry runs with. */
 export interface EntryModels {
@@ -40,6 +41,7 @@ export interface EntryRun {
   readonly controls: readonly ControlLabel[];
   /** The controls asked for, when they are not all the labelled ones. */
   readonly scope: readonly IsmId[] | undefined;
+  readonly questions?: boolean;
 }
 
 /** Evidence spans shown to the model per control. */
@@ -97,6 +99,24 @@ export async function runEntry(
     if (!result.ok) return result;
     results.push(result.value);
   }
+  const questionLabels = run.questions ? await loadAnswerLabels() : undefined;
+  if (questionLabels !== undefined && !questionLabels.ok) return questionLabels;
+  const questions =
+    questionLabels !== undefined
+      ? await runAnswerEvaluation(
+          {
+            llm: models.chat,
+            model: models.model,
+            sources: {
+              evidence: context.evidence,
+              search,
+              files: Array.from(files.value.paths, ([id, originalPath]) => ({ id, originalPath })),
+            },
+          },
+          questionLabels.value,
+        )
+      : undefined;
+  if (questions !== undefined && !questions.ok) return questions;
   return ok({
     formatVersion: 1,
     run: {
@@ -109,5 +129,6 @@ export async function runEntry(
     },
     ...(run.scope !== undefined && { controlScope: [...run.scope] }),
     controls: results,
+    ...(questions === undefined ? {} : { questions: questions.value }),
   });
 }

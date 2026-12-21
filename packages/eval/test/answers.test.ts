@@ -36,11 +36,12 @@ describe("answer scoring", () => {
           { path: "policies/logging.md", quote: "Logs are reviewed weekly by the team." },
         ]),
       },
-      { label: mfa, result: { status: "unsupported", citations: [] } },
+      { label: mfa, result: { status: "unsupported", citations: [], retrieved: mfa.evidence } },
       { label: unanswerable, result: { status: "no-evidence", citations: [] } },
     ]);
     expect(metrics.citationPrecision).toEqual({ hits: 1, total: 2, value: 0.5 });
     expect(metrics.citationRecall).toEqual({ hits: 1, total: 3, value: 0.333333 });
+    expect(metrics.retrievalRecall).toEqual({ hits: 1, total: 3, value: 0.333333 });
     // Only the two questions that reached the model count for the withheld rate.
     expect(metrics.withheld).toEqual({ hits: 1, total: 2, value: 0.5 });
   });
@@ -50,7 +51,40 @@ describe("answer scoring", () => {
     expect(metrics).toEqual({
       citationPrecision: { hits: 0, total: 0, value: null },
       citationRecall: { hits: 0, total: 0, value: null },
+      retrievalRecall: { hits: 0, total: 0, value: null },
+      factualCorrectness: { hits: 0, total: 0, value: null },
+      retrievalMisses: 0,
+      guardRejections: 0,
+      providerFailures: 0,
+      groundedAnswers: 0,
+      insufficientEvidence: 0,
+      reasons: {},
       withheld: { hits: 0, total: 0, value: null },
+    });
+  });
+
+  test("separates an evidence gap, a guard rejection, provider failure and grounded answer", () => {
+    const metrics = answerMetrics([
+      { label: mfa, result: { status: "insufficient-evidence", citations: [], retrieved: [] } },
+      {
+        label: mfa,
+        result: {
+          status: "unsupported",
+          citations: [],
+          retrieved: mfa.evidence,
+          reasonCodes: ["invalid-quote", "screened-evidence"],
+        },
+      },
+      { label: mfa, result: { status: "failed", citations: [], retrieved: mfa.evidence } },
+      { label: mfa, result: { ...answered(mfa.evidence), retrieved: mfa.evidence } },
+    ]);
+    expect(metrics).toMatchObject({
+      retrievalMisses: 1,
+      guardRejections: 1,
+      providerFailures: 1,
+      groundedAnswers: 1,
+      insufficientEvidence: 1,
+      reasons: { "invalid-quote": 1, "screened-evidence": 1 },
     });
   });
 

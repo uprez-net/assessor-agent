@@ -39,6 +39,10 @@ const FIELDS = {
 /** A front-page field `documentMetadata` reads. */
 export type FrontField = keyof typeof FIELDS;
 
+/** A named metadata value, taken from one complete line. */
+export const frontFieldValue = (line: string, field: FrontField): string | undefined =>
+  FIELDS[field].exec(line.trim())?.[1]?.trim();
+
 type FoundFields = Partial<Record<FrontField, { value: string; line: number }>>;
 
 /** A title's last word to the kind of evidence it names. */
@@ -98,8 +102,8 @@ const frontLines = (document: RuleDocument) => ownLines(document).slice(0, FRONT
 function frontFields(lines: readonly string[]): FoundFields {
   const found: FoundFields = {};
   lines.forEach((line, index) => {
-    for (const [field, pattern] of Object.entries(FIELDS) as [FrontField, RegExp][]) {
-      const value = pattern.exec(line)?.[1]?.trim();
+    for (const field of Object.keys(FIELDS) as FrontField[]) {
+      const value = frontFieldValue(line, field);
       if (value !== undefined && found[field] === undefined) found[field] = { value, line: index };
     }
   });

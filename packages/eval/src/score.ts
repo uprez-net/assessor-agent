@@ -26,6 +26,7 @@ export function scoreRun(labels: EvalLabels, run: EvalRun): EvalReport {
     },
     controls: run.controls === undefined ? null : controlMetrics(labels, run, run.controls),
     findings: run.findings === undefined ? null : findingMetrics(labels.findings, run.findings),
+    ...(run.questions === undefined ? {} : { questions: run.questions }),
   };
 }
 

@@ -13,6 +13,8 @@ export interface KeywordQuery {
 
 /** `ISM 1173` as typed: the id `ISM-1173`, as the tokeniser reads it in the evidence (#127). */
 const SPACED_ISM_ID = /\bISM\s+(\d{4})(?!\p{N})/giu;
+const IDENTIFIER =
+  /(?<![\p{L}\p{N}\p{Pd}−])[\p{L}\p{N}]+(?:[\p{Pd}−][\p{L}\p{N}]+)+(?![\p{L}\p{N}\p{Pd}−])|\bISM\d{4}\b/giu;
 
 /** Text in straight or curly double quotes is a phrase. */
 const QUOTED = /["“”]([^"“”]*)["“”]?/g;
@@ -64,4 +66,18 @@ export function parseQuery(input: string): Result<KeywordQuery> {
   const tokens = queryTokens(query).length;
   if (tokens === 0) return err(NO_WORDS);
   return tokens > MAX_QUERY_TOKENS ? err(TOO_MANY) : ok(query);
+}
+
+/** Identifier-like words use the same phrase semantics as a typed search. */
+export function identifierQueries(text: string, limit: number): KeywordQuery[] {
+  const queries = new Map<string, KeywordQuery>();
+  const normalised = text.normalize("NFKC").replace(SPACED_ISM_ID, "ISM-$1");
+  for (const [word] of normalised.matchAll(IDENTIFIER)) {
+    if (!/\p{L}/u.test(word) || !/\p{N}/u.test(word)) continue;
+    const parsed = parseQuery(word);
+    if (!parsed.ok) continue;
+    queries.set(JSON.stringify(parsed.value), parsed.value);
+    if (queries.size === limit) break;
+  }
+  return [...queries.values()];
 }

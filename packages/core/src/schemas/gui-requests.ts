@@ -5,6 +5,7 @@ import { AssessmentOutcome, DecisionAction } from "#src/schemas/assessment.ts";
 import { ControlDetails } from "#src/schemas/control-details.ts";
 import { ActionId, FieldValue, FieldValues } from "#src/schemas/gui-actions.ts";
 import { Classification, IsmId, IsmVersion } from "#src/schemas/ism.ts";
+import { PlainDate } from "#src/schemas/records.ts";
 
 /**
  * The requests of the desktop sidecar's channel (`aa __gui`, P14-T2): one JSON object per line on
@@ -102,7 +103,7 @@ export const GuiRequest = z.discriminatedUnion("request", [
   request("runAction", { actionId: ActionId, fields: FieldValues }),
   request("cancel", {}),
   request("answerPrompt", { promptId: z.int().positive(), answer: GuiPromptAnswer }),
-  request("ask", { question: z.string().max(100_000) }),
+  request("ask", { question: z.string().max(100_000), asOf: PlainDate.optional() }),
   request("review.decide", { decision: ReviewDecisionRequest }),
   request("review.details", { details: ReviewDetailsRequest }),
   request("review.close", {}),

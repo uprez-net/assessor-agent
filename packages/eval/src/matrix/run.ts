@@ -47,6 +47,7 @@ export interface MatrixOptions {
   readonly prompt?: VersionedPrompt;
   /** Runs everything but the model calls, with an offline stand-in model, and reads no key. */
   readonly dryRun?: boolean;
+  readonly questions?: boolean;
   /** Where API keys are read from (the variables the matrix names) and proxy settings checked. */
   readonly env: Environment;
   /** Only the bundled pack is accepted; anything else is refused (`checkSyntheticPack`). */
@@ -92,6 +93,7 @@ function runOne(
       startedAt: (options.clock ?? systemClock).now().toString({ smallestUnit: "millisecond" }),
       controls,
       scope: all ? undefined : controls.map((control) => control.ismId),
+      questions: options.questions === true && !dryRun,
     });
   });
 }

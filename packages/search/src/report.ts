@@ -1,4 +1,4 @@
-import { MAX_MORE_EXCERPTS, type SearchHit, type TextSpan } from "@aa/core";
+import { evidenceLocation, MAX_MORE_EXCERPTS, type SearchHit, type TextSpan } from "@aa/core";
 import { EXCERPT_CONTEXT, excerptOf } from "#src/excerpt.ts";
 import type { KeywordHit } from "#src/keyword-index.ts";
 
@@ -26,12 +26,7 @@ export function searchHit(hit: KeywordHit, path: string): SearchHit {
   return {
     chunkId: chunk.id,
     fileId: chunk.fileId,
-    path,
-    ...(chunk.entryPath === undefined ? {} : { entryPath: chunk.entryPath }),
-    ...(chunk.page === undefined ? {} : { page: chunk.page }),
-    ...(chunk.lineStart === undefined ? {} : { lineStart: chunk.lineStart }),
-    ...(chunk.lineEnd === undefined ? {} : { lineEnd: chunk.lineEnd }),
-    ...(chunk.cellRange === undefined ? {} : { cellRange: chunk.cellRange }),
+    ...evidenceLocation(path, chunk),
     score,
     spans: [...spans],
     excerpt: excerptOf(chunk.text, spans[0]),
