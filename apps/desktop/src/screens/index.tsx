@@ -9,6 +9,7 @@ import { MemoryScreen, RfiScreen } from "#src/screens/RfiScreen.tsx";
 import { ReviewScreen } from "#src/screens/review/ReviewScreen.tsx";
 import { SettingsScreen } from "#src/screens/SettingsScreen.tsx";
 import { SetupScreen } from "#src/screens/SetupScreen.tsx";
+import { SystemScreen } from "#src/screens/SystemScreen.tsx";
 import type { Screen } from "#src/state/controller.ts";
 
 /** What each screen draws (P14-T5 to T15); a screen not listed yet says so. */
@@ -23,5 +24,6 @@ export const SCREEN_VIEWS: Partial<Record<Screen, ComponentType>> = {
   review: ReviewScreen,
   outputs: OutputsScreen,
   settings: SettingsScreen,
+  system: SystemScreen,
   models: ModelsScreen,
 };
