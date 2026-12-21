@@ -29,3 +29,18 @@ export const SetupAnswers = z.strictObject({
   embeddingsModel: ModelName.optional(),
 });
 export type SetupAnswers = z.infer<typeof SetupAnswers>;
+
+/**
+ * The moves offered after each setup step, as the values of its choice (#260): the terminal shows
+ * them as a list, the desktop app as buttons in the step's footer. Esc (no answer) goes back.
+ */
+export const SETUP_MOVES = {
+  continue: "continue",
+  again: "again",
+  back: "back",
+  leave: "leave",
+  create: "create",
+} as const;
+
+/** The title of the question that ends setup, on its summary page. */
+export const SETUP_DONE_TITLE = "Setup is done";

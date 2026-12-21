@@ -90,7 +90,7 @@ describe("the themes' contrast", () => {
     const names = THEMES.map((theme) => Object.keys(tokensOf(theme)).sort());
     expect(names[1]).toEqual(names[0] as string[]);
     expect(names[2]).toEqual(names[0] as string[]);
-    for (const sheet of ["kit.css", "screens.css", "look.css", "layout.css"]) {
+    for (const sheet of ["kit.css", "screens.css", "look.css", "layout.css", "setup.css"]) {
       const text = readFileSync(join(STYLES, sheet), "utf8");
       expect(text.match(/#[0-9a-f]{3,8}\b/gi)).toBeNull();
     }

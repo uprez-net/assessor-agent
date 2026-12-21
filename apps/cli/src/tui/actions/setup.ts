@@ -24,7 +24,11 @@ export const SETUP_ACTION: TuiAction = {
       typeof values.from === "string" && values.from.trim() !== "" ? values.from.trim() : undefined;
     const answers = await readAnswers({ from });
     if (!answers.ok) return showError(context, "Setup", answers.error);
-    await guidedSetup(context, { answers: answers.value, allowHosted: false, offerCreate: false });
+    // The desktop app (the one that takes results as data) lists the hosted providers too, for
+    // NC engagements (#260): setup never contacts one, and `aa init` keeps the hosted gate. The
+    // terminal app's /setup offers them only with --allow-hosted, as before.
+    const allowHosted = context.results !== undefined;
+    await guidedSetup(context, { answers: answers.value, allowHosted, offerCreate: false });
     context.app.refreshHeader();
   },
 };

@@ -51,17 +51,20 @@ export { KEYMAP, type KeyHelp, type KeySection } from "#src/shell/copy.ts";
 export { formState, formValues, MAX_FIELD_CHARS } from "#src/shell/form.ts";
 export { type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "#src/shell/fuzzy.ts";
 export { GLOSSARY, type GlossaryEntry, glossaryEntry } from "#src/shell/glossary.ts";
+export { serverGuide, setupNextStep } from "#src/shell/setup-help.ts";
 export {
   BASE_URL_HELP,
   CLASSIFICATION_CHOICES,
   CLASSIFICATION_HELP,
   ENDPOINT_HELP,
+  HOSTED_SETUP_NOTE,
   hostedProviderNote,
   ISM_HELP,
   KEY_ENV_HELP,
   LOCAL_SERVER_HELP,
   MODEL_HELP,
   NAME_HELP,
+  PROVIDER_CARDS,
   PROVIDER_HELP,
   RECOVERY_HELP,
 } from "#src/shell/wizard-help.ts";

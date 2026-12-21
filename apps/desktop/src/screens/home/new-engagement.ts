@@ -150,3 +150,26 @@ export function initOptionsOf(form: NewEngagementForm): GuiInitOptions {
     recovery: form.recovery,
   };
 }
+
+/**
+ * The wizard's first form after setup (#260): the provider setup chose, with the address typed
+ * for it (a local server's, or an OpenAI-compatible service's base URL). A provider only NC may
+ * use starts the engagement at NC, which the assessor can still change.
+ */
+export function formFromSetup(start: {
+  readonly provider?: ModelProvider | undefined;
+  readonly endpoint?: string | undefined;
+}): NewEngagementForm {
+  const { provider, endpoint } = start;
+  if (provider === undefined) return EMPTY_FORM;
+  const base = LOCAL_PROVIDERS.includes(provider)
+    ? EMPTY_FORM
+    : withClassification(EMPTY_FORM, "NC");
+  const form = withProvider(base, provider);
+  const typed = endpoint?.trim() ?? "";
+  if (typed === "") return form;
+  const ask = providerAsk(provider);
+  if (ask === "local") return { ...form, endpoint: typed };
+  if (ask === "baseUrl") return { ...form, baseUrl: typed };
+  return form;
+}

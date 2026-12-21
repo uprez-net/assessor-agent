@@ -1,4 +1,4 @@
-import { CLASSIFICATION_MARKING, Classification } from "@aa/core";
+import { CLASSIFICATION_MARKING, Classification, type ModelProvider } from "@aa/core";
 
 /**
  * What each `aa init` question means, shown under it at a terminal, in the terminal app and in
@@ -62,3 +62,37 @@ export const KEY_ENV_HELP =
 
 export const RECOVERY_HELP =
   "A one-time code that opens the engagement if the passphrase is lost. It is shown once, after the engagement is made: write it down and keep it offline.";
+
+/** Each provider's name and one plain sentence, on the desktop setup's provider cards (#260). */
+export const PROVIDER_CARDS: Readonly<
+  Record<ModelProvider, { readonly name: string; readonly description: string }>
+> = {
+  "llama-cpp": {
+    name: "llama.cpp",
+    description:
+      "llama-server on this computer or your network. The usual choice, and the default.",
+  },
+  ollama: { name: "Ollama", description: "An Ollama server on this computer or your network." },
+  vllm: {
+    name: "vLLM",
+    description: "A vLLM server, usually on a Linux GPU machine on your network.",
+  },
+  "openai-compatible": {
+    name: "Other OpenAI-compatible server",
+    description: "Any server with an OpenAI-compatible API, at the base URL you give.",
+  },
+  openai: { name: "OpenAI", description: "OpenAI's hosted models, on the internet." },
+  anthropic: {
+    name: "Anthropic",
+    description: "Anthropic's hosted Claude models, on the internet.",
+  },
+  gemini: { name: "Gemini", description: "Google's hosted Gemini models, on the internet." },
+  openrouter: {
+    name: "OpenRouter",
+    description: "Hosted models from many companies through OpenRouter, on the internet.",
+  },
+};
+
+/** What setup does with a hosted service (#260): nothing is contacted and no key is held. */
+export const HOSTED_SETUP_NOTE =
+  "Needs no server address. Setup does not contact it: you choose it when you create an NC engagement, and its API key is asked for then.";

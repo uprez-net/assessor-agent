@@ -12,14 +12,18 @@ import { DestroyDialog, type DestroyForm } from "#src/screens/home/DestroyDialog
 import { EngagementList } from "#src/screens/home/EngagementList.tsx";
 import { GetStarted } from "#src/screens/home/GetStarted.tsx";
 import { NewEngagement } from "#src/screens/home/NewEngagement.tsx";
-import { initOptionsOf, type NewEngagementForm } from "#src/screens/home/new-engagement.ts";
+import {
+  formFromSetup,
+  initOptionsOf,
+  type NewEngagementForm,
+} from "#src/screens/home/new-engagement.ts";
 import { OpenEngagement } from "#src/screens/home/OpenEngagement.tsx";
 import { RecoveryCode } from "#src/screens/home/RecoveryCode.tsx";
 import { RecoveryUnlock } from "#src/screens/home/RecoveryUnlock.tsx";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
 
 type Open =
-  | { readonly kind: "new" }
+  | { readonly kind: "new"; readonly start?: NewEngagementForm }
   | { readonly kind: "recovery"; readonly id: EngagementId }
   | { readonly kind: "destroy"; readonly entry: GuiEngagementEntry }
   | { readonly kind: "code"; readonly id: EngagementId; readonly code: string }
@@ -47,6 +51,7 @@ export function HomeScreen() {
   const app = useApp();
   const items = useUi((ui) => ui.engagements);
   const launch = useUi((ui) => ui.launchEngagement);
+  const wizardStart = useUi((ui) => ui.wizardStart);
   const openId = useAppState((state) => state.engagement?.id ?? null);
   const busy = useAppState((state) => state.work !== null);
   const [dialog, setDialog] = useState<Open>(null);
@@ -68,6 +73,12 @@ export function HomeScreen() {
     app.ui.set((ui) => ({ ...ui, launchEngagement: null }));
     const id = EngagementIdSchema.safeParse(launch);
     if (id.success) void unlock(id.data);
+  });
+  // Setup's "Create your first engagement" opens the wizard with its provider (#260).
+  useEffect(() => {
+    if (wizardStart === null) return;
+    app.ui.set((ui) => ({ ...ui, wizardStart: null }));
+    setDialog({ kind: "new", start: formFromSetup(wizardStart) });
   });
   const create = async (form: NewEngagementForm) => {
     setDialog(null);
@@ -164,6 +175,7 @@ export function HomeScreen() {
       {dialog?.kind === "new" && (
         <NewEngagement
           busy={busy}
+          start={dialog.start}
           onCreate={(f) => void create(f)}
           onClose={() => setDialog(null)}
         />

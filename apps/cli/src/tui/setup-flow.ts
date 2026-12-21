@@ -1,12 +1,15 @@
 import {
+  type CheckStatus,
   ModelEndpointUrl,
   type ModelName,
   ModelName as ModelNameSchema,
   ModelProvider,
+  SETUP_DONE_TITLE,
+  SETUP_MOVES,
   type SetupAnswers,
 } from "@aa/core";
 import { providerProfile } from "@aa/llm";
-import type { Choice, ShellStore } from "@aa/ui";
+import type { Choice, ShellStore, Tone } from "@aa/ui";
 import { renderDoctorText } from "#src/doctor/render.ts";
 import type { DoctorCheck, DoctorReport } from "#src/doctor/report.ts";
 import { doctorDepsOf } from "#src/doctor/run.ts";
@@ -58,18 +61,23 @@ interface Found {
   create: boolean;
 }
 
-const CONTINUE = "continue";
-const AGAIN = "again";
-const BACK = "back";
-const LEAVE = "leave";
-const CREATE = "create";
+const { continue: CONTINUE, again: AGAIN, back: BACK, leave: LEAVE, create: CREATE } = SETUP_MOVES;
 
-const show = (
-  store: ShellStore,
-  title: string,
-  text: string,
-  tone: "plain" | "warning" = "plain",
-) => void store.append({ kind: "output", title, text, tone });
+const show = (store: ShellStore, title: string, text: string, tone: Tone = "plain") =>
+  void store.append({ kind: "output", title, text, tone });
+
+/**
+ * A check's tone (#260): passed (success), needs attention (warning), failed (error), or not
+ * checked at all (info, a hosted provider). The desktop app shows it in words and an icon.
+ */
+export const checkTone = (status: CheckStatus | "attention"): Tone =>
+  status === "ok"
+    ? "success"
+    : status === "failed"
+      ? "error"
+      : status === "skipped"
+        ? "info"
+        : "warning";
 
 /** The move after a step: on, again (the same step), back, or leave; Esc goes back. */
 async function move(
@@ -157,7 +165,7 @@ async function server(context: ActionContext, found: Found, allowHosted: boolean
     status === "failed"
       ? `${detail}\nStart the server (MODEL-SETUP.md), then check again; you can also go on and set it up later.`
       : detail,
-    status === "failed" ? "warning" : "plain",
+    checkTone(status),
   );
   return move(store, "Model server checked", [{ value: AGAIN, label: "Check again" }]);
 }
@@ -205,7 +213,12 @@ async function models(context: ActionContext, found: Found): Promise<SetupEvent 
 async function keychain(context: ActionContext, found: Found): Promise<SetupEvent | null> {
   context.work.stage("Asking the OS keychain");
   found.keychain = await checkSetupKeychain(context.deps);
-  show(context.store, STEP_TITLES.keychain, `${found.keychain.status}: ${found.keychain.detail}`);
+  show(
+    context.store,
+    STEP_TITLES.keychain,
+    `${found.keychain.status}: ${found.keychain.detail}`,
+    checkTone(found.keychain.status),
+  );
   return move(context.store, "Keychain checked", [{ value: AGAIN, label: "Check again" }]);
 }
 
@@ -217,7 +230,13 @@ async function check(context: ActionContext, found: Found): Promise<SetupEvent |
     context.store,
     STEP_TITLES.check,
     [renderDoctorText(found.doctor, false).trimEnd(), ...failures].join("\n"),
-    failures.length > 0 ? "warning" : "plain",
+    checkTone(
+      failures.length > 0
+        ? "failed"
+        : found.doctor.checks.every((one) => one.status === "ok" || one.status === "skipped")
+          ? "ok"
+          : "attention",
+    ),
   );
   return move(context.store, "Installation checked", [{ value: AGAIN, label: "Check again" }]);
 }
@@ -236,7 +255,7 @@ async function summary(context: ActionContext, found: Found, offerCreate: boolea
   const extra = offerCreate ? [{ value: CREATE, label: "Create an engagement now" }] : [];
   const answer = await context.store.ask({
     kind: "select",
-    title: "Setup is done",
+    title: SETUP_DONE_TITLE,
     choices: [...extra, { value: CONTINUE, label: "Finish" }, { value: BACK, label: "Back" }],
     initial: extra.length > 0 ? CREATE : CONTINUE,
   });

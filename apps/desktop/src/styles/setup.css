@@ -1,0 +1,121 @@
+/* Guided setup in its own pane (issue 260): step states, provider cards, results, footer. */
+
+.step-done {
+  color: var(--ok);
+}
+.step-done .step-number {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.step-number svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.steps-rail .step-current .step-number {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.setup-page > .panel-title {
+  margin-top: 0;
+}
+
+.setup-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1.25rem 0 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.setup-question {
+  flex-basis: 100%;
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.setup-finding .output-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.setup-next {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--info-soft);
+  color: var(--text);
+}
+.setup-next svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--info);
+}
+
+.provider-group {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+.provider-group legend {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.provider-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+.provider-card {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.provider-card input {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+}
+.provider-card:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.provider-card-picked {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.provider-card-name {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding-right: 1.5rem;
+  font-weight: 600;
+}
+.provider-card-text {
+  color: var(--text-muted);
+}
+.provider-hosted .provider-card-name svg {
+  color: var(--warning);
+}
+.provider-card-note {
+  font-size: 0.85rem;
+  color: var(--text);
+}

@@ -14,6 +14,7 @@ import {
   PACK,
   PACK_ZIP,
   PASSPHRASE,
+  setupAnswer,
   shows,
   startModelServer,
 } from "./steps.ts";
@@ -54,6 +55,61 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     await click(app, "Skip for now");
     await app.until(`return ${shows("Create your first engagement")}`);
     expect(await axe(app)).toEqual([]);
+  });
+
+  test("setup runs in its own pane with a local server, then a hosted card (#260)", async () => {
+    await go(app, "Settings");
+    await click(app, "Run setup again");
+    await click(app, "Start setup", ".setup");
+    await setupAnswer(app, "Start setup");
+    await app.until("return document.querySelector('[data-provider=llama-cpp]') !== null", 30_000);
+    expect(
+      await app.run<number>("return document.querySelectorAll('[data-provider]').length"),
+    ).toBe(8);
+    expect(await axe(app)).toEqual([]);
+    await setupAnswer(app, "Hosted services, NC engagements only");
+    await fill(app, "Base URL of the server", server.baseUrl, ".setup-page");
+    await click(app, "Continue", ".setup-page");
+    await setupAnswer(app, "Model server checked");
+    expect(
+      await app.run<string>("return document.querySelector('.setup-page').innerText"),
+    ).toContain("Passed");
+    expect(await axe(app)).toEqual([]);
+    await setupAnswer(app, "Chat model (");
+    await setupAnswer(app, "Embeddings model (");
+    await setupAnswer(app, "Models chosen");
+    await setupAnswer(app, "Keychain checked");
+    await setupAnswer(app, "Installation checked");
+    await setupAnswer(app, "Setup is done", "Finish");
+    await click(app, "Run setup again", ".setup-page");
+
+    await setupAnswer(app, "Start setup");
+    await app.until(
+      "return document.querySelector('[data-provider=gemini] input') !== null",
+      30_000,
+    );
+    await app.run("document.querySelector('[data-provider=gemini] input').click();");
+    await setupAnswer(app, "Hosted services, NC engagements only");
+    await setupAnswer(app, "Model server checked");
+    expect(
+      await app.run<string>("return document.querySelector('.setup-page').innerText"),
+    ).toContain("Not contacted");
+    await setupAnswer(app, "Chat model (leave empty");
+    await setupAnswer(app, "Embeddings model (leave empty");
+    await setupAnswer(app, "Models chosen");
+    await setupAnswer(app, "Keychain checked");
+    await setupAnswer(app, "Installation checked");
+    expect(await axe(app)).toEqual([]);
+    await setupAnswer(app, "Setup is done", "Create your first engagement");
+    await app.until("return document.querySelector('dialog[open]') !== null", 30_000);
+    expect(
+      await app.run<string>(
+        "return [...document.querySelectorAll('dialog[open] select')].map((s) => s.value).join('|')",
+      ),
+    ).toContain("gemini");
+    await app.until(`return ${shows("so no address is needed")}`);
+    await click(app, "Cancel", "dialog[open]");
+    await app.until("return document.querySelector('dialog[open]') === null");
   });
 
   test("a hosted provider in the wizard asks for no address (#256)", async () => {

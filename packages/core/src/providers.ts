@@ -45,3 +45,17 @@ export const LOCAL_PROVIDERS: readonly ModelProvider[] =
 export const HOSTED_PROVIDERS: readonly ModelProvider[] = ModelProvider.options.filter(
   (provider) => !isLocalProvider(provider),
 );
+
+/**
+ * The hosted services served only from their own host (OpenAI, Anthropic, Gemini, OpenRouter).
+ * Setup lists them apart from the servers on this computer or the network, which include any
+ * other OpenAI-compatible server at the address the assessor gives (#260).
+ */
+export const PINNED_PROVIDERS: readonly ModelProvider[] = ModelProvider.options.filter(
+  (provider) => PROVIDER_BASES[provider].kind === "pinned",
+);
+
+/** The model servers that may run on this computer or the network: every provider not pinned. */
+export const NETWORK_PROVIDERS: readonly ModelProvider[] = ModelProvider.options.filter(
+  (provider) => PROVIDER_BASES[provider].kind !== "pinned",
+);

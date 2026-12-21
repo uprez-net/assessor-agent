@@ -27,6 +27,8 @@ import {
 
 export interface NewEngagementProps {
   readonly busy: boolean;
+  /** The form to start from: the provider setup chose (#260); empty otherwise. */
+  readonly start?: NewEngagementForm | undefined;
   readonly onCreate: (form: NewEngagementForm) => void;
   readonly onClose: () => void;
 }
@@ -71,9 +73,9 @@ const MORE: readonly (keyof NewEngagementForm)[] = ["model", "keyEnv"];
  * and, for a hosted provider, the consent that equals `--allow-hosted`) the engine asks next, in
  * `aa init`'s own words. The passphrase goes to the engine once and is cleared from the form.
  */
-export function NewEngagement({ busy, onCreate, onClose }: NewEngagementProps) {
+export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementProps) {
   const id = useId();
-  const [form, setForm] = useState<NewEngagementForm>(EMPTY_FORM);
+  const [form, setForm] = useState<NewEngagementForm>(start ?? EMPTY_FORM);
   const [shown, setShown] = useState<ReturnType<typeof formProblems>>({});
   const set = (change: Partial<NewEngagementForm>) => setForm((f) => ({ ...f, ...change }));
   const allowed = providersFor(form.classification);
