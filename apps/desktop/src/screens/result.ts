@@ -14,10 +14,17 @@ const isRecordList = (value: unknown): value is Row[] =>
 
 /** The records a result lists: the result itself, or the first list of records in it. */
 export function rowsOf(data: unknown): Row[] | null {
-  if (isRecordList(data)) return data;
-  if (!isRecord(data)) return null;
-  const list = Object.values(data).find(isRecordList);
-  return list ?? null;
+  return listsOf(data)[0]?.[1] ?? null;
+}
+
+/**
+ * Every list of records a result holds, with its key ("" for a result that is itself a list),
+ * such as `aa gaps`'s register, coverage gaps and drafted requests, each drawn as its own table.
+ */
+export function listsOf(data: unknown): [string, Row[]][] {
+  if (isRecordList(data)) return [["", data]];
+  if (!isRecord(data)) return [];
+  return Object.entries(data).filter((entry): entry is [string, Row[]] => isRecordList(entry[1]));
 }
 
 /** The columns of a list of records: every key, in the order they first appear. */
@@ -34,6 +41,7 @@ export function cellText(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value) && value.length === 0) return "none";
   if (Array.isArray(value) && value.every((item) => typeof item !== "object"))
     return value.join(", ");
   const text = JSON.stringify(value);

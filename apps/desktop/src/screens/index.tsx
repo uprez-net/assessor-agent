@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { AnalysisScreen } from "#src/screens/AnalysisScreen.tsx";
 import { AskScreen } from "#src/screens/ask/AskScreen.tsx";
 import { EvidenceScreen } from "#src/screens/evidence/EvidenceScreen.tsx";
 import { HomeScreen } from "#src/screens/home/HomeScreen.tsx";
@@ -12,5 +13,6 @@ export const SCREEN_VIEWS: Partial<Record<Screen, ComponentType>> = {
   home: HomeScreen,
   evidence: EvidenceScreen,
   ask: AskScreen,
+  analysis: AnalysisScreen,
   models: ModelsScreen,
 };
