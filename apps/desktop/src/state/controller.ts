@@ -7,6 +7,7 @@ import type {
 } from "@aa/core";
 import { EngineClient, eventOf, type Reply, type Request, resultData } from "#src/engine/client.ts";
 import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
+import type { SetupChoice } from "#src/screens/setup/setup-view.ts";
 import {
   type AppState,
   applyEvent,
@@ -25,8 +26,8 @@ import { createStore, type Store } from "#src/state/store.ts";
 /** The app's screens, in the order of the left navigation (P14-T3). */
 export const SCREENS = [
   "home",
-  "ask",
   "evidence",
+  "ask",
   "analysis",
   "review",
   "rfis",
@@ -45,6 +46,7 @@ export interface UiState {
   readonly dialog:
     | { readonly kind: "about" }
     | { readonly kind: "help" }
+    | { readonly kind: "glossary"; readonly term?: string }
     | { readonly kind: "engineStopped" }
     | { readonly kind: "closeWhileWorking" }
     | { readonly kind: "destroy"; readonly engagementId: string }
@@ -56,6 +58,10 @@ export interface UiState {
   readonly palette: boolean;
   /** The last action run from the palette, shown until dismissed. */
   readonly ran: Ran | null;
+  /** Setup runs on its own screen: its questions are drawn there, not as dialogs (#260). */
+  readonly inlineSetup: boolean;
+  /** The provider setup found, for the new engagement wizard to start from (#260). */
+  readonly wizardStart: SetupChoice | null;
 }
 
 /** What one action run caused: the reply, and the blocks of output it added. */
@@ -96,6 +102,8 @@ export class AppController {
       launchEngagement: null,
       palette: false,
       ran: null,
+      inlineSetup: false,
+      wizardStart: null,
     });
     this.client.subscribe((event) => {
       this.state.set((state) => applyEvent(state, event, this.#now()));

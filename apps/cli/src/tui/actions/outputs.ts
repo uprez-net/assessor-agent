@@ -39,6 +39,7 @@ const exportAction: TuiAction = {
       kind: "toggle",
       name: "partial",
       label: "Export the decided controls though some are undecided",
+      hint: "otherwise every control in scope must be decided first",
     },
     outField("Also write in clear to", "a new folder; leave empty to keep them encrypted only"),
   ],
@@ -75,7 +76,16 @@ const sealVerify: TuiAction = {
   keywords: "aa seal verify pack check",
   engagement: false,
   restField: "folder",
-  fields: [{ kind: "text", name: "folder", label: "The pack's folder", required: true }, keyField],
+  fields: [
+    {
+      kind: "text",
+      name: "folder",
+      label: "The pack's folder",
+      required: true,
+      hint: "the folder Seal made",
+    },
+    keyField,
+  ],
   async run(context, values) {
     const key = parsePublicKey(optionalText(values, "publicKey"));
     if (!key.ok) return showError(context, "Pack check", key.error);

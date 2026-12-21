@@ -1,0 +1,284 @@
+/*
+ * The refreshed look (issue 259, issue 255, issue 258): colour from the tokens in app.css, icons beside words,
+ * soft tinted cards and banners, filled badges, tooltips and info popovers. No colour of its own:
+ * every value is a token, so each theme and its contrast test cover it.
+ */
+
+/* Icons sit on the text's line and take its colour. */
+.icon {
+  flex: none;
+  vertical-align: -0.2em;
+}
+.button,
+.badge,
+.banner-heading,
+.card-title,
+.toast,
+.nav-item,
+.tab,
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Buttons: the primary colour for the main act, quiet for the rest. */
+.button {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-text);
+  border-radius: 0.6rem;
+  font-weight: 600;
+}
+.button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.button-quiet {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+  font-weight: 500;
+}
+.button-quiet:hover:not(:disabled) {
+  background: var(--primary-soft);
+  filter: none;
+}
+.button-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Badges: filled with a soft tint, with an icon and words. */
+.badge {
+  gap: 0.3rem;
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.badge-primary {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.badge-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.badge-warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.badge-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.badge-info {
+  background: var(--info-soft);
+  color: var(--info);
+}
+[data-theme="contrast"] .badge {
+  border-color: currentColor;
+}
+
+/* Banners, notices and empty states on soft tints. */
+.banner-user {
+  background: var(--warning-soft);
+}
+.banner-security {
+  background: var(--danger-soft);
+}
+.banner-internal {
+  background: var(--info-soft);
+}
+.toast.tone-success {
+  background: var(--ok-soft);
+}
+.toast.tone-warning {
+  background: var(--warning-soft);
+}
+.toast.tone-error {
+  background: var(--danger-soft);
+}
+.toast.tone-info {
+  background: var(--info-soft);
+}
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  background: var(--primary-soft);
+  border-style: dashed;
+}
+.empty-state .empty-text {
+  margin: 0 0 0.5rem;
+}
+.empty-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--primary);
+}
+
+/* The work strip and progress bars in the primary colour. */
+.strip {
+  background: var(--surface);
+}
+progress {
+  accent-color: var(--primary);
+}
+.strip-progress {
+  height: 0.6rem;
+}
+
+/* Cards. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.card {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.card-title .icon {
+  color: var(--primary);
+}
+.card-text {
+  margin: 0;
+  color: var(--text-muted);
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.card-primary {
+  background: var(--primary-soft);
+}
+.card-ok {
+  background: var(--ok-soft);
+}
+.card-warning {
+  background: var(--warning-soft);
+}
+.card-danger {
+  background: var(--danger-soft);
+}
+.card-info {
+  background: var(--info-soft);
+}
+
+/* Tooltips and info popovers. */
+.tooltip-anchor,
+.info {
+  position: relative;
+  display: inline-flex;
+}
+.tooltip,
+.info-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.tooltip {
+  width: max-content;
+  max-width: 18rem;
+}
+.info-popover {
+  display: grid;
+  gap: 0.4rem;
+  width: 20rem;
+}
+.tooltip[hidden],
+.info-popover[hidden] {
+  display: none;
+}
+.info-button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--primary);
+  cursor: pointer;
+}
+.info-button:hover {
+  background: var(--primary-soft);
+}
+.info-term {
+  color: var(--text-muted);
+}
+
+/* The glossary. */
+.glossary {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.glossary-row {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+.glossary-row.is-current {
+  background: var(--primary-soft);
+}
+.glossary dt {
+  font-weight: 600;
+}
+.glossary dd {
+  margin: 0;
+}
+
+/* The gallery's palette and icons. */
+.swatches,
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.swatch,
+.icon-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.swatch-chip {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.4rem;
+}

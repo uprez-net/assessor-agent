@@ -68,6 +68,9 @@ const BY_EXTENSION: ReadonlyMap<string, MediaType> = new Map([
   ["tiff", MEDIA.tiff],
 ]);
 
+/** Every extension a name may claim a media type by, for the desktop picker's filter (#257). */
+export const KNOWN_EXTENSIONS: readonly string[] = [...BY_EXTENSION.keys()];
+
 /**
  * The media type a file name claims by its extension, or undefined. Only ever a claim: what a
  * file is comes from its bytes (sniff.ts); the claim is kept to record a mismatch.

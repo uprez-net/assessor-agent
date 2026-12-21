@@ -14,6 +14,16 @@ export const MODEL = "synthetic-model";
 
 const ROOT = join(import.meta.dir, "..", "..", "..", "..");
 export const PACK = join(ROOT, "packages", "eval", "fixtures", "pack", "policies");
+/** The synthetic pack's ZIP upload, added by typed path (#257). */
+export const PACK_ZIP = join(
+  ROOT,
+  "packages",
+  "eval",
+  "fixtures",
+  "pack",
+  "archives",
+  "client-upload-2026-10.zip",
+);
 const AXE = readFileSync(join(ROOT, "node_modules", "axe-core", "axe.min.js"), "utf8");
 
 /** The headings the app gives a failed action (kit/errors.ts). */
@@ -161,4 +171,18 @@ export function filesHolding(dir: string, text: string): string[] {
   };
   walk(dir);
   return found;
+}
+
+/**
+ * Waits for the setup page to ask `question` (its own words, drawn in the page, #260), then
+ * presses the first of its buttons with `button`. Waiting first keeps a step's button from being
+ * pressed twice.
+ */
+export async function setupAnswer(app: Session, question: string, button = "Continue") {
+  await app.until<boolean>(
+    "const p = document.querySelector('.setup-page'); return !!p && p.innerText.includes(arguments[0]) && !document.querySelector('dialog[open]');",
+    90_000,
+    question,
+  );
+  await click(app, button, ".setup-page");
 }

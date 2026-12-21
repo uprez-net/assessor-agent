@@ -31,7 +31,7 @@ export function SearchHits({ data }: { data: unknown }) {
     <>
       {note !== null && <p className="panel-intro">{note}</p>}
       {hits.length === 0 ? (
-        <EmptyState title="No hits">
+        <EmptyState title="No hits" icon="search">
           Try other words, "any of the words", or a shorter phrase.
         </EmptyState>
       ) : (

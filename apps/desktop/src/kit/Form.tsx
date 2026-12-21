@@ -1,7 +1,13 @@
 import type { FieldSpec, FieldValues } from "@aa/core";
 import { type ReactNode, useId, useState } from "react";
 import { openDialog, saveDialog } from "#src/engine/transport.ts";
-import { formProblems, initialValues, type PathKind, pathKindOf } from "#src/kit/fields.ts";
+import {
+  formProblems,
+  initialValues,
+  type PathKind,
+  pathKindOf,
+  splitFields,
+} from "#src/kit/fields.ts";
 
 /** Opens the native dialog a path field asks for; resolves with the path, or null. */
 export async function browseFor(kind: PathKind, title: string): Promise<string | null> {
@@ -138,7 +144,8 @@ export interface GeneratedFormProps {
 
 /**
  * A form built from an action's field specs (P14-T4): labelled inputs with hints, placeholders,
- * required marks and inline checks; Enter submits (the native form), Esc in a dialog cancels.
+ * required marks and inline checks; optional fields under More options (#255), opened when one
+ * of them has a problem; Enter submits (the native form), Esc in a dialog cancels.
  */
 export function GeneratedForm({
   fields,
@@ -151,6 +158,17 @@ export function GeneratedForm({
 }: GeneratedFormProps) {
   const [values, setValues] = useState<FieldValues>(() => initialValues(fields, initial));
   const [shown, setShown] = useState<Record<string, string>>({});
+  const { main, more } = splitFields(fields);
+  const draw = (field: FieldSpec) => (
+    <Field
+      key={field.name}
+      field={field}
+      value={values[field.name]}
+      problem={shown[field.name]}
+      browse={browse}
+      onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+    />
+  );
   return (
     <form
       className="form"
@@ -162,16 +180,16 @@ export function GeneratedForm({
         if (Object.keys(problems).length === 0) onSubmit(values);
       }}
     >
-      {fields.map((field) => (
-        <Field
-          key={field.name}
-          field={field}
-          value={values[field.name]}
-          problem={shown[field.name]}
-          browse={browse}
-          onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
-        />
-      ))}
+      {main.map(draw)}
+      {more.length > 0 && (
+        <details
+          className="more-options"
+          open={more.some((field) => shown[field.name] !== undefined) || undefined}
+        >
+          <summary>More options</summary>
+          {more.map(draw)}
+        </details>
+      )}
       <div className="form-actions">
         <button type="submit" className="button" disabled={busy === true}>
           {submitLabel}

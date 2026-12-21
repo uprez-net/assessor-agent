@@ -3,6 +3,7 @@ import { ModelProvider } from "#src/constants.ts";
 import { EngagementId, EvidenceFileId, ProposalId } from "#src/ids.ts";
 import { AssessmentOutcome, DecisionAction } from "#src/schemas/assessment.ts";
 import { ControlDetails } from "#src/schemas/control-details.ts";
+import { EVIDENCE_PATH_MAX, EVIDENCE_PATHS_MAX } from "#src/schemas/evidence-path.ts";
 import { ActionId, FieldValue, FieldValues } from "#src/schemas/gui-actions.ts";
 import { Classification, IsmId, IsmVersion } from "#src/schemas/ism.ts";
 import { PlainDate } from "#src/schemas/records.ts";
@@ -109,6 +110,10 @@ export const GuiRequest = z.discriminatedUnion("request", [
   request("review.close", {}),
   request("evidence.list", {}),
   request("evidence.detail", { fileId: EvidenceFileId }),
+  /** What each queued path is (#257), read-only and needing no engagement: nothing is opened. */
+  request("evidence.check", {
+    paths: z.array(z.string().min(1).max(EVIDENCE_PATH_MAX)).min(1).max(EVIDENCE_PATHS_MAX),
+  }),
   request("setIdleMinutes", { minutes: IdleMinutes }),
   request("setAssessor", { name: z.string().max(200) }),
   /** Any key or click in the app: the idle lock's wait starts again. */

@@ -1,26 +1,38 @@
 import type { GuiEventOf } from "@aa/core";
 import type { ReactNode } from "react";
 import { errorView } from "#src/kit/errors.ts";
+import { Icon, type IconName } from "#src/kit/icons.tsx";
 import type { LogEntry } from "#src/state/app-state.ts";
 
-/** An empty state: what is missing and the one thing to do about it. */
+/** An empty state: what is missing, why it matters, and the one next step as a button. */
 export function EmptyState({
   title,
   children,
   action,
+  icon = "info",
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  icon?: IconName;
 }) {
   return (
     <div className="empty-state">
+      <Icon name={icon} className="empty-icon" />
       <p className="empty-title">{title}</p>
       {children !== undefined && <p className="empty-text">{children}</p>}
       {action}
     </div>
   );
 }
+
+/** Each tone's icon, beside its word: status is never told by colour alone. */
+export const TONE_ICONS: Readonly<Record<string, IconName>> = {
+  error: "error",
+  warning: "warning",
+  success: "success",
+  info: "info",
+};
 
 const TONE_WORDS: Readonly<Record<string, string>> = {
   error: "Error",
@@ -40,7 +52,10 @@ export function ErrorBanner({
   const view = errorView(error);
   return (
     <div className={`banner banner-${view.kind}`} role="alert">
-      <p className="banner-heading">{view.heading}</p>
+      <p className="banner-heading">
+        <Icon name={view.kind === "security" ? "lock" : "error"} />
+        {view.heading}
+      </p>
       <p className="banner-message">{view.message}</p>
       <p className="banner-next">{view.next}</p>
       {view.report && onReport !== undefined && (
@@ -59,6 +74,9 @@ export function Toasts({ entries }: { entries: readonly LogEntry[] }) {
     <div className="toasts" role="log" aria-live="polite" aria-label="Notices">
       {notices.map((entry) => (
         <p key={entry.id} className={`toast tone-${entry.tone}`}>
+          {TONE_ICONS[entry.tone] !== undefined && (
+            <Icon name={TONE_ICONS[entry.tone] as IconName} />
+          )}
           {TONE_WORDS[entry.tone] !== undefined && (
             <span className="tone-label">{TONE_WORDS[entry.tone]}: </span>
           )}

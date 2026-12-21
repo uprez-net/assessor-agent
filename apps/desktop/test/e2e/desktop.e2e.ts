@@ -12,7 +12,9 @@ import {
   go,
   NAME,
   PACK,
+  PACK_ZIP,
   PASSPHRASE,
+  setupAnswer,
   shows,
   startModelServer,
 } from "./steps.ts";
@@ -55,13 +57,85 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     expect(await axe(app)).toEqual([]);
   });
 
+  test("setup runs in its own pane with a local server, then a hosted card (#260)", async () => {
+    await go(app, "Settings");
+    await click(app, "Run setup again");
+    await click(app, "Start setup", ".setup");
+    await setupAnswer(app, "Start setup");
+    await app.until("return document.querySelector('[data-provider=llama-cpp]') !== null", 30_000);
+    expect(
+      await app.run<number>("return document.querySelectorAll('[data-provider]').length"),
+    ).toBe(8);
+    expect(await axe(app)).toEqual([]);
+    await setupAnswer(app, "Hosted services, NC engagements only");
+    await fill(app, "Base URL of the server", server.baseUrl, ".setup-page");
+    await click(app, "Continue", ".setup-page");
+    await setupAnswer(app, "Model server checked");
+    expect(
+      await app.run<string>("return document.querySelector('.setup-page').innerText"),
+    ).toContain("Passed");
+    expect(await axe(app)).toEqual([]);
+    await setupAnswer(app, "Chat model (");
+    await setupAnswer(app, "Embeddings model (");
+    await setupAnswer(app, "Models chosen");
+    await setupAnswer(app, "Keychain checked");
+    await setupAnswer(app, "Installation checked");
+    await setupAnswer(app, "Setup is done", "Finish");
+    await click(app, "Run setup again", ".setup-page");
+
+    await setupAnswer(app, "Start setup");
+    await app.until(
+      "return document.querySelector('[data-provider=gemini] input') !== null",
+      30_000,
+    );
+    await app.run("document.querySelector('[data-provider=gemini] input').click();");
+    await setupAnswer(app, "Hosted services, NC engagements only");
+    await setupAnswer(app, "Model server checked");
+    expect(
+      await app.run<string>("return document.querySelector('.setup-page').innerText"),
+    ).toContain("Not contacted");
+    await setupAnswer(app, "Chat model (leave empty");
+    await setupAnswer(app, "Embeddings model (leave empty");
+    await setupAnswer(app, "Models chosen");
+    await setupAnswer(app, "Keychain checked");
+    await setupAnswer(app, "Installation checked");
+    expect(await axe(app)).toEqual([]);
+    await setupAnswer(app, "Setup is done", "Create your first engagement");
+    await app.until("return document.querySelector('dialog[open]') !== null", 30_000);
+    expect(
+      await app.run<string>(
+        "return [...document.querySelectorAll('dialog[open] select')].map((s) => s.value).join('|')",
+      ),
+    ).toContain("gemini");
+    await app.until(`return ${shows("so no address is needed")}`);
+    await click(app, "Cancel", "dialog[open]");
+    await app.until("return document.querySelector('dialog[open]') === null");
+  });
+
+  test("a hosted provider in the wizard asks for no address (#256)", async () => {
+    await click(app, "Create your first engagement");
+    const form = "dialog[open]";
+    await fill(app, "System classification", "NC", form);
+    await fill(app, "Chat provider", "gemini", form);
+    await app.until(`return ${shows("so no address is needed")}`);
+    const labels = await app.run<string>(
+      "return [...document.querySelectorAll('dialog[open] label')].map((l) => l.textContent).join('|')",
+    );
+    expect(labels).not.toContain("Local model server address");
+    expect(labels).not.toContain("Provider base URL");
+    expect(labels).not.toContain("Model server base URL");
+    expect(await axe(app)).toEqual([]);
+    await click(app, "Cancel", form);
+    await app.until("return document.querySelector('dialog[open]') === null");
+  });
+
   test("a new NC engagement through the wizard, opened", async () => {
     await click(app, "Create your first engagement");
     const form = "dialog[open]";
     await fill(app, "Engagement name", NAME, form);
     await fill(app, "System classification", "NC", form);
-    await fill(app, "Model server base URL", server.baseUrl, form);
     await fill(app, "Chat provider", "llama-cpp", form);
+    await fill(app, "Local model server address", server.baseUrl, form);
     expect(
       await app.run<number>(
         "return document.querySelectorAll('dialog[open] input[type=password]').length",
@@ -103,6 +177,17 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
       120_000,
     );
     expect(answer).toContain("The synthetic evidence answers the question.");
+    expect(await axe(app)).toEqual([]);
+  });
+
+  test("evidence is added by typed path, a ZIP archive included (#257)", async () => {
+    await go(app, "Evidence");
+    await app.type(".ingest-paths textarea", `"${PACK_ZIP}"`);
+    await click(app, "Add", ".ingest-paths");
+    await app.until(`return ${shows("ZIP archive")}`, 30_000);
+    expect(await axe(app)).toEqual([]);
+    await click(app, "Add the evidence", ".panel");
+    await app.until(`return ${shows("Added 1 of 1 path.")}`, 120_000);
     expect(await axe(app)).toEqual([]);
   });
 

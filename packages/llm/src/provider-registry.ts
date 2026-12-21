@@ -1,4 +1,12 @@
-import { aaError, err, type ModelProvider, ok, type Result } from "@aa/core";
+import {
+  aaError,
+  err,
+  type ModelProvider,
+  ok,
+  PROVIDER_BASES,
+  type ProviderBase,
+  type Result,
+} from "@aa/core";
 
 /**
  * The provider registry (Amendment A1; decision 0002): one table, the single source of truth for
@@ -9,14 +17,10 @@ import { aaError, err, type ModelProvider, ok, type Result } from "@aa/core";
  */
 
 /**
- * Where a provider's base URL comes from. `pinned`: the provider is served only from this URL;
- * any other is refused. `default`: a local server's usual address, which the assessor may change.
- * `user`: no default, the assessor gives the URL (`openai-compatible`).
+ * Where a provider's base URL comes from: `@aa/core`'s PROVIDER_BASES, so `aa init`, setup and the
+ * desktop app's wizard show the same addresses this registry enforces.
  */
-export type ProviderBase =
-  | { readonly kind: "pinned"; readonly url: string }
-  | { readonly kind: "default"; readonly url: string }
-  | { readonly kind: "user" };
+export type { ProviderBase };
 
 /**
  * How the API key can be sent, one entry per style. Every provider's OpenAI-compatible endpoint
@@ -56,8 +60,8 @@ export interface ProviderProfile {
 }
 
 /** A local server: the assessor's machine or LAN; it takes the whole OpenAI request shape. */
-const localServer = (url: string): ProviderProfile => ({
-  base: { kind: "default", url },
+const localServer = (provider: ModelProvider): ProviderProfile => ({
+  base: PROVIDER_BASES[provider],
   keyVariable: null,
   auth: "bearer",
   embeddings: "yes",
@@ -87,11 +91,11 @@ const localServer = (url: string): ProviderProfile => ({
  * instruction (#120, `#src/client.ts`).
  */
 export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>> = Object.freeze({
-  "llama-cpp": localServer("http://127.0.0.1:8080/v1"),
-  ollama: localServer("http://127.0.0.1:11434/v1"),
-  vllm: localServer("http://127.0.0.1:8000/v1"),
+  "llama-cpp": localServer("llama-cpp"),
+  ollama: localServer("ollama"),
+  vllm: localServer("vllm"),
   openai: {
-    base: { kind: "pinned", url: "https://api.openai.com/v1/" },
+    base: PROVIDER_BASES.openai,
     keyVariable: "OPENAI_API_KEY",
     auth: "bearer",
     embeddings: "yes",
@@ -101,7 +105,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     temperature: true,
   },
   anthropic: {
-    base: { kind: "pinned", url: "https://api.anthropic.com/v1/" },
+    base: PROVIDER_BASES.anthropic,
     keyVariable: "ANTHROPIC_API_KEY",
     auth: "bearer",
     embeddings: "no",
@@ -111,7 +115,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     temperature: false,
   },
   gemini: {
-    base: { kind: "pinned", url: "https://generativelanguage.googleapis.com/v1beta/openai/" },
+    base: PROVIDER_BASES.gemini,
     keyVariable: "GEMINI_API_KEY",
     auth: "bearer",
     embeddings: "yes",
@@ -121,7 +125,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     temperature: true,
   },
   openrouter: {
-    base: { kind: "pinned", url: "https://openrouter.ai/api/v1/" },
+    base: PROVIDER_BASES.openrouter,
     keyVariable: "OPENROUTER_API_KEY",
     auth: "bearer",
     embeddings: "no",
@@ -131,7 +135,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     temperature: true,
   },
   "openai-compatible": {
-    base: { kind: "user" },
+    base: PROVIDER_BASES["openai-compatible"],
     keyVariable: null,
     auth: "bearer",
     embeddings: "if_offered",
