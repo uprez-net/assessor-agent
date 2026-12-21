@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GuiActionSpec } from "@aa/core";
+import { EngagementId, type GuiActionSpec } from "@aa/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisScreen } from "#src/screens/AnalysisScreen.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
@@ -21,7 +21,16 @@ const spec = (id: string): GuiActionSpec => ({
 describe("analysis", () => {
   test("offers map, gaps, controls, ISM changes and scope, and a way to Review", () => {
     const app = new AppController(fakeTransport(), memoryStorage());
-    app.state.set((state) => ({ ...state, actions: ACTIONS.map(spec) }));
+    app.state.set((state) => ({
+      ...state,
+      actions: ACTIONS.map(spec),
+      engagement: {
+        id: EngagementId.parse("01a296a5-65be-77f4-8108-b822e0599c1d"),
+        name: "Synthetic",
+        classification: "OS",
+        ismVersion: "2000.06",
+      },
+    }));
     const html = renderToStaticMarkup(
       <AppContext.Provider value={app}>
         <AnalysisScreen />
