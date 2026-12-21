@@ -49,7 +49,8 @@ export function Tooltip({
   const on = (event: HelpEvent) => setOpen((was) => nextOpen(was, event));
   return (
     // Hover is tracked on the anchor, which holds the control and the tooltip, so the tooltip stays
-    // open while the pointer moves onto it (WCAG 2.2, 1.4.13).
+    // open while the pointer moves onto it (WCAG 2.2, 1.4.13). The control inside takes focus.
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover only; the control takes focus
     <span
       className="tooltip-anchor"
       onMouseEnter={() => on("enter")}
