@@ -77,3 +77,100 @@
   border-left: 3px solid var(--border-strong);
   white-space: pre-wrap;
 }
+
+/* Review: the list on the left, the control on the right. */
+.review-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.field-inline select {
+  font: inherit;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+.review-message {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+.review-body {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+.review-list {
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.review-list ul {
+  margin: 0;
+  list-style: none;
+}
+.review-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  width: 100%;
+  padding: 0 0.85rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.review-row[aria-current="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.review-id {
+  font-weight: 600;
+}
+.review-status,
+.review-outcome {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.review-outcome {
+  grid-column: 1 / -1;
+}
+.review-pane {
+  margin-top: 1rem;
+}
+.review-decision {
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+}
+.review-evidence {
+  max-height: 28rem;
+  overflow-y: auto;
+}
+.decision textarea {
+  font: inherit;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+fieldset.decision {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}

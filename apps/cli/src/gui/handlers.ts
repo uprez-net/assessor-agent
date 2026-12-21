@@ -1,4 +1,4 @@
-import { aaError, type GuiRequest } from "@aa/core";
+import { aaError, type GuiRequest, type Result } from "@aa/core";
 import { answerProblem, promptOf } from "#src/gui/bridge.ts";
 import { guiActionSpec, listEngagements } from "#src/gui/catalog.ts";
 import { evidenceDetail, listEvidence } from "#src/gui/evidence.ts";
@@ -48,6 +48,21 @@ const ask = on<"ask">(async (request, context) => {
     await chat(context.store, opened, deps, request.question, results);
   });
 });
+
+/** A review decision or details recorded, as `--json` prints them, or why they were refused. */
+function recorded(context: RequestContext, actionId: string, result: Result<unknown>): void {
+  if (!result.ok) {
+    context.fail(result.error);
+    return;
+  }
+  context.options.emit({
+    event: "result",
+    requestId: context.id,
+    actionId,
+    title: "Review",
+    data: result.value,
+  });
+}
 
 /** `answerPrompt`: checked as the dialog checks it; a refused answer asks the same prompt again. */
 const answerPrompt = on<"answerPrompt">(async (request, context) => {
@@ -104,11 +119,11 @@ export const GUI_HANDLERS: Readonly<Record<GuiRequest["request"], Handler>> = {
   ask,
   cancel: on<"cancel">(async (_request, context) => context.session.runner.cancel()),
   answerPrompt,
-  "review.decide": on<"review.decide">((request, context) =>
-    context.review.decide(request.decision).then(() => undefined),
+  "review.decide": on<"review.decide">(async (request, context) =>
+    recorded(context, "review-decide", await context.review.decide(request.decision)),
   ),
-  "review.details": on<"review.details">((request, context) =>
-    context.review.details(request.details).then(() => undefined),
+  "review.details": on<"review.details">(async (request, context) =>
+    recorded(context, "review-details", await context.review.details(request.details)),
   ),
   "review.close": on<"review.close">(async (_request, context) => context.review.close()),
   "evidence.list": evidenceList,

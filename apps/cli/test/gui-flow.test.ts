@@ -212,6 +212,8 @@ describe("aa __gui", () => {
       ismId: "ISM-9001",
       action: "accept",
     });
+    // The decision comes back on its own request's reply, so the app can match it.
+    expect(decided.find((event) => event.event === "result")?.requestId).toBeNumber();
     await gui.request({ request: "review.close" });
     await gui.next("done", (event) => event.requestId === reviewId, from);
 

@@ -95,14 +95,6 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
   const review = guiReview({
     opened: (title, items) => emit({ event: "review", title, items: [...items] }),
     closed: () => emit({ event: "reviewClosed" }),
-    recorded: (kind, value) =>
-      emit({
-        event: "result",
-        actionId: kind === "decision" ? "review-decide" : "review-details",
-        title: "Review",
-        data: value,
-      }),
-    refused: (error) => emit(errorEvent(error)),
   });
   const prompter = secretPrompter(tuiPrompter(store));
   const deps = {

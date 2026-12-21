@@ -1,6 +1,8 @@
 import {
-  type AaError,
   aaError,
+  err,
+  ok,
+  type Result,
   type ReviewDecisionRequest,
   type ReviewDetailsRequest,
 } from "@aa/core";
@@ -11,20 +13,20 @@ import type { ReviewTerminal } from "#src/review/run.ts";
 export interface GuiReview extends ReviewTerminal {
   /** True while the review screen is open. */
   open(): boolean;
-  decide(request: ReviewDecisionRequest): Promise<unknown>;
-  details(request: ReviewDetailsRequest): Promise<unknown>;
+  /** The recorded decision as `--json` prints it, or why it was refused. */
+  decide(request: ReviewDecisionRequest): Promise<Result<unknown>>;
+  /** The recorded details as `--json` prints them, or why they were refused. */
+  details(request: ReviewDetailsRequest): Promise<Result<unknown>>;
   activity(): void;
   close(): void;
 }
 
 export const NO_REVIEW = aaError("USER_CONFLICT", "The review screen is not open");
 
-/** Where the review screen's queue goes, and its decisions' outcomes. */
+/** Where the review screen's queue goes when it opens and closes. */
 export interface ReviewSinks {
   opened(title: string, items: readonly unknown[]): void;
   closed(): void;
-  recorded(kind: "decision" | "details", value: unknown): void;
-  refused(error: AaError): void;
 }
 
 /** A value as JSON carries it: what `--json` would print for it. */
@@ -62,16 +64,14 @@ export function guiReview(sinks: ReviewSinks): GuiReview {
     },
     open: () => props !== null,
     async decide(request) {
-      if (props === null) return sinks.refused(NO_REVIEW);
+      if (props === null) return err(NO_REVIEW);
       const recorded = await props.onDecide(request);
-      if (recorded.ok) sinks.recorded("decision", asJson(recorded.value));
-      else sinks.refused(recorded.error);
+      return recorded.ok ? ok(asJson(recorded.value)) : recorded;
     },
     async details(request) {
-      if (props === null) return sinks.refused(NO_REVIEW);
+      if (props === null) return err(NO_REVIEW);
       const recorded = await props.onDetails(request);
-      if (recorded.ok) sinks.recorded("details", asJson(recorded.value));
-      else sinks.refused(recorded.error);
+      return recorded.ok ? ok(asJson(recorded.value)) : recorded;
     },
     activity: () => props?.onActivity?.(),
     close: end,

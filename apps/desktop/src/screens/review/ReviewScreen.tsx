@@ -1,0 +1,209 @@
+import { ControlDetails, Decision } from "@aa/core";
+import {
+  decided,
+  detailed,
+  type Intent,
+  initialState,
+  type KeyPress,
+  moveTo,
+  OUTCOME_FILTERS,
+  type OutcomeFilter,
+  pressKey,
+  type ReviewItem,
+  type ReviewState,
+  refilter,
+  refused,
+  STATUS_FILTERS,
+  type StatusFilter,
+  selectedItem,
+} from "@aa/ui/pure";
+import { useEffect, useRef, useState } from "react";
+import { resultData } from "#src/engine/client.ts";
+import { EmptyState } from "#src/kit/Feedback.tsx";
+import { ControlList, LIST_ROWS } from "#src/screens/review/ControlList.tsx";
+import { ControlPane } from "#src/screens/review/ControlPane.tsx";
+import { DecisionPanel } from "#src/screens/review/DecisionPanel.tsx";
+import { keyPressOf, typedIntoField } from "#src/screens/review/review-keys.ts";
+import { useApp, useAppState } from "#src/shell/context.ts";
+import type { AppController } from "#src/state/controller.ts";
+
+/** Records what the assessor did (P4): only these requests, sent by their own act, set an outcome. */
+export async function record(
+  app: AppController,
+  intent: Intent,
+): Promise<(state: ReviewState) => ReviewState> {
+  if (intent.kind === "quit") {
+    await app.request({ request: "review.close" });
+    return (state) => state;
+  }
+  const reply =
+    intent.kind === "decide"
+      ? await app.request({ request: "review.decide", decision: intent.request })
+      : await app.request({ request: "review.details", details: intent.request });
+  const error = reply.errors[0];
+  if (error !== undefined) return (state) => refused(state, `${error.message} (${error.code})`);
+  if (intent.kind === "decide") {
+    const decision = Decision.safeParse(resultData(reply, "review-decide"));
+    return decision.success ? (state) => decided(state, decision.data) : (state) => state;
+  }
+  const details = ControlDetails.safeParse(resultData(reply, "review-details"));
+  return details.success ? (state) => detailed(state, details.data) : (state) => state;
+}
+
+const ACTIONS = [
+  { key: "a", label: "Accept" },
+  { key: "e", label: "Edit" },
+  { key: "r", label: "Reject" },
+  { key: "d", label: "Details" },
+  { key: "?", label: "Keys" },
+] as const;
+
+/** The open review queue: the list, the selected control, and what the assessor is doing. */
+function Review({ items }: { items: readonly ReviewItem[] }) {
+  const app = useApp();
+  const [state, setState] = useState(() => initialState(items, LIST_ROWS));
+  const current = useRef(state);
+  current.current = state;
+  const press = (key: KeyPress) => {
+    const step = pressKey(current.current, key);
+    setState(step.state);
+    if (step.intent !== undefined) void record(app, step.intent).then((change) => setState(change));
+  };
+  const type = (text: string) => {
+    const mode = current.current.mode;
+    if (mode.kind !== "reason" && mode.kind !== "details") return;
+    const cleared = { ...current.current, mode: { ...mode, text: "" } };
+    setState(pressKey(cleared, { input: text }).state);
+  };
+  const item = selectedItem(state);
+  return (
+    // The review keys work anywhere on the screen but in a text field, as in the terminal app.
+    // biome-ignore lint/a11y/noStaticElementInteractions: a keyboard scope for the review keys; every key also has a button
+    <div
+      className="review"
+      onKeyDown={(event) => {
+        if (typedIntoField(event.target) && event.key !== "Escape") return;
+        const key = keyPressOf(event);
+        if (key === null) return;
+        event.preventDefault();
+        press(key);
+      }}
+    >
+      <div className="review-tools">
+        <label className="field-inline">
+          Status
+          <select
+            value={state.filter.status}
+            onChange={(e) =>
+              setState(
+                refilter(state, state.items, {
+                  ...state.filter,
+                  status: e.target.value as StatusFilter,
+                }),
+              )
+            }
+          >
+            {STATUS_FILTERS.map((status) => (
+              <option key={status} value={status}>
+                {status.replace("-", " ")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field-inline">
+          Outcome
+          <select
+            value={state.filter.outcome}
+            onChange={(e) =>
+              setState(
+                refilter(state, state.items, {
+                  ...state.filter,
+                  outcome: e.target.value as OutcomeFilter,
+                }),
+              )
+            }
+          >
+            {OUTCOME_FILTERS.map((outcome) => (
+              <option key={outcome} value={outcome}>
+                {outcome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span role="status" className="table-count">
+          {state.visible.length} of {state.items.length} controls
+        </span>
+        <button type="button" className="button button-quiet" onClick={() => press({ input: "q" })}>
+          Close review
+        </button>
+      </div>
+      {state.message !== undefined && (
+        <p className="review-message" role="status">
+          {state.message}
+        </p>
+      )}
+      <div className="review-body">
+        <ControlList state={state} onSelect={(cursor) => setState(moveTo(state, cursor))} />
+        <div>
+          {item === undefined ? (
+            <EmptyState title="No control matches the filters" />
+          ) : (
+            <>
+              <div className="form-actions">
+                {ACTIONS.map((action) => (
+                  <button
+                    key={action.key}
+                    type="button"
+                    className={`button${action.key === "a" ? "" : " button-quiet"}`}
+                    aria-keyshortcuts={action.key}
+                    disabled={state.mode.kind !== "browse"}
+                    onClick={() => press({ input: action.key })}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+              <DecisionPanel state={state} press={press} type={type} />
+              <ControlPane item={item} />
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Review (P14-T11): the assessor decides every outcome (P4). Opens `aa review`'s own queue through
+ * the engine, then accept, edit, reject and details are recorded by `aa review`'s own handlers.
+ * Nothing the model wrote is an outcome until the assessor acts.
+ */
+export function ReviewScreen() {
+  const app = useApp();
+  const review = useAppState((state) => state.review);
+  const busy = useAppState((state) => state.work !== null);
+  useEffect(
+    () => () => void (app.state.get().review !== null && app.request({ request: "review.close" })),
+    [app],
+  );
+  if (review === null)
+    return (
+      <EmptyState
+        title="Review the proposals"
+        action={
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => void app.run("review", {}, "Review")}
+          >
+            Open the review queue
+          </button>
+        }
+      >
+        Every control with a proposal or a decision. Accept, edit or reject each; the model only
+        proposes.
+      </EmptyState>
+    );
+  return <Review items={review.items as ReviewItem[]} />;
+}

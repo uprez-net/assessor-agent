@@ -54,10 +54,12 @@ export type FormStep =
   | { readonly kind: "form"; readonly form: DetailsForm; readonly message?: string }
   | { readonly kind: "done"; readonly draft: DetailsDraft };
 
-const RESPONSIBILITIES = [undefined, ...Responsibility.options] as const;
+/** The responsibility choices, by the number the form takes: 0 for not set. */
+export const RESPONSIBILITIES = [undefined, ...Responsibility.options] as const;
 const METHODS = AssessmentMethod.options;
 const TEXT_LIMIT: Partial<Record<DetailsStep, number>> = { provider: 200, remediationDue: 10 };
-const LABEL: Record<DetailsStep, string> = {
+/** Each step's label, the same in the terminal and desktop apps. */
+export const DETAILS_LABELS: Readonly<Record<DetailsStep, string>> = {
   implementation: "Implementation",
   responsibility: "Responsibility",
   provider: "Provider's name",
@@ -193,7 +195,7 @@ export function pressFormKey(form: DetailsForm, key: FormKey): FormStep {
 
 /** The key line for the form's step. */
 export function detailsPrompt(form: DetailsForm): string {
-  const label = LABEL[form.step];
+  const label = DETAILS_LABELS[form.step];
   if (form.step === "responsibility") {
     const choices = RESPONSIBILITIES.map((r, i) => `${i} ${r ?? "not set"}`).join("  ");
     return `${label}: [${form.choice}] (Up/Down or 0-${RESPONSIBILITIES.length - 1}, Enter, Esc)  ${choices}`;

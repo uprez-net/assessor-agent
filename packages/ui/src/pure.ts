@@ -4,7 +4,12 @@
  * app draw the same state with their own views.
  */
 
-export { type DetailsForm, startDetails } from "#src/review/details-form.ts";
+export {
+  DETAILS_LABELS,
+  type DetailsForm,
+  RESPONSIBILITIES,
+  startDetails,
+} from "#src/review/details-form.ts";
 export { evidenceLines } from "#src/review/evidence.ts";
 export {
   filterItems,
@@ -20,7 +25,7 @@ export {
   shownOutcome,
 } from "#src/review/filter.ts";
 export { highlightedLines, type Segment, segmentsOf } from "#src/review/highlight.ts";
-export { pressKey } from "#src/review/keys.ts";
+export { KEY_HELP, pressKey } from "#src/review/keys.ts";
 export { ACTION_DONE, statusLabel } from "#src/review/labels.ts";
 export {
   BROWSE,
