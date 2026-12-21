@@ -192,7 +192,7 @@ describe("aa ask", () => {
     const asked = await setup.aa("ask", "When", "is", "the", "policy", "review", "due?", "--json");
     expect(asked.code).toBe(0);
     const report = AskReport.parse(JSON.parse(asked.stdout));
-    expect(report).toMatchObject({ status: "answered", promptVersion: "ask@2" });
+    expect(report).toMatchObject({ status: "answered", promptVersion: "ask@3" });
     expect(report.citations.length).toBeGreaterThan(0);
     expect(report.citations.map((c) => c.file)).toContain("evidence/policies/access.md");
     expect(report.citations[0]?.sourceLocation).toMatchObject({

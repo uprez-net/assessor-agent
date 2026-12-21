@@ -30,7 +30,7 @@ const report = (status: string, answer?: string) => ({
       : [],
   spans: 4,
   model: "qwen3:8b",
-  promptVersion: "ask@2",
+  promptVersion: "ask@3",
 });
 
 describe("ask", () => {

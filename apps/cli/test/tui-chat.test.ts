@@ -104,7 +104,7 @@ describe("chat in the app", () => {
       expect(answer?.kind === "answer" && answer.citations[0]?.file).toContain(
         '"evidence/policies/access.md", line',
       );
-      expect(answer?.kind === "answer" && answer.by).toContain("ask@2");
+      expect(answer?.kind === "answer" && answer.by).toContain("ask@3");
       a.controller.quit();
     });
     await setup.world.run(["tui", "--engagement", setup.id], { appTerminal: terminal });

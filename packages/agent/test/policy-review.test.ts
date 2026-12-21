@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Answer, type AnswerDraft } from "@aa/core";
+import { Answer, type AnswerDraft, type Chunk, ChunkId } from "@aa/core";
 import fc from "fast-check";
 import { answerQuestion } from "#src/ask.ts";
 import { assessmentCutoff } from "#src/policy-review.ts";
@@ -20,9 +20,14 @@ const WRONG: AnswerDraft = {
   ],
 };
 
-async function ask(draft = WRONG, approved = APPROVED, asOf?: string) {
+async function ask(
+  draft = WRONG,
+  approved = APPROVED,
+  asOf?: string,
+  chunks: readonly Chunk[] = [approved, DRAFT],
+) {
   const model = scriptedModel([{ draft }, { draft }]);
-  const { sources } = fixtureSources([approved, DRAFT]);
+  const { sources } = fixtureSources(chunks);
   const result = await answerQuestion(
     { llm: model.llm, model: "synthetic", sources, ...(asOf === undefined ? {} : { asOf }) },
     QUESTION,
@@ -67,6 +72,86 @@ test("withholds uncited, incomplete, or conflicting policy fields", async () => 
       citations: [],
     });
   }
+});
+
+/** Two approved documents and a renewal draft, each with its own front page (synthetic). */
+const front = (lines: string) => ({ ...CONFIG, id: ChunkId.generate(), text: lines });
+const PLAN = front(
+  "Document ID: SYN-PLAN-1\nVersion: 3.2\nStatus: Approved\nApproved: 2026-10-02\nNext review due: 2027-04-02",
+);
+const ANNEX = front(
+  "Document ID: SYN-PLAN-1-A\nVersion: 3.2\nStatus: Approved\nApproved: 2026-10-02\nNext review due: 2026-11-15",
+);
+const RENEWAL = front("Document ID: SYN-PLAN-1\nVersion: 3.3\nStatus: Draft - not approved");
+const BOUNDARY = [PLAN, ANNEX, RENEWAL];
+const cite = (chunks: readonly Chunk[]) =>
+  chunks.map(({ id, text }) => ({ chunkId: id, quote: text }));
+
+test("keeps an answer whose claims agree with every cited revision, drafts included", async () => {
+  const draft: AnswerDraft = {
+    answer: "Version 3.2 and its annex are approved; the annex review is overdue; 3.3 is a draft.",
+    citations: cite(BOUNDARY),
+    claims: [
+      { citation: 0, reviewState: "not-due" },
+      { citation: 1, reviewState: "overdue" },
+      { citation: 2, reviewState: "unapproved" },
+    ],
+  };
+  const answer = await ask(draft, PLAN, "2026-11-30", BOUNDARY);
+  expect(answer).toMatchObject({ status: "answered", answer: draft.answer });
+  expect(answer.citations).toHaveLength(3);
+});
+
+test("corrects a contradictory claim from each approved document's own fields", async () => {
+  const draft: AnswerDraft = {
+    answer: "Everything is current.",
+    citations: cite(BOUNDARY),
+    claims: [0, 1, 2].map((citation) => ({ citation, reviewState: "not-due" as const })),
+  };
+  const answer = await ask(draft, PLAN, "2026-11-30", BOUNDARY);
+  expect(answer.answer).toBe(
+    "SYN-PLAN-1 version 3.2 is marked approved. Its review date is 2027-04-02, scheduled for a later date as of 2026-11-30. SYN-PLAN-1-A version 3.2 is marked approved. Its review date is 2026-11-15, overdue as of 2026-11-30. Assess operating effectiveness using separate evidence.",
+  );
+});
+
+test("withholds a claim on a status that is neither approved nor a draft", async () => {
+  const superseded = front("Status: Superseded\nNext review due: 2027-01-01");
+  const draft: AnswerDraft = {
+    answer: "The superseded revision is not due.",
+    citations: cite([superseded]),
+    claims: [{ citation: 0, reviewState: "not-due" }],
+  };
+  expect(await ask(draft, superseded, "2026-11-30", [superseded])).toMatchObject({
+    status: "unsupported",
+    reasonCodes: ["unverified-policy-review"],
+  });
+});
+
+test("an answer that assesses no policy keeps unverifiable claims, but contradictions are corrected", async () => {
+  const footer = front("The footer has no approval status and is quarantined for assessor review.");
+  const ask = async (draft: AnswerDraft, chunks: readonly Chunk[]) => {
+    const model = scriptedModel([{ draft }, { draft }]);
+    const { sources } = fixtureSources(chunks);
+    const input = { llm: model.llm, model: "synthetic", sources, asOf: "2026-11-30" };
+    const result = await answerQuestion(input, "What can the footer establish?");
+    if (!result.ok) throw new Error(result.error.message);
+    return Answer.parse(result.value);
+  };
+  const unverifiable: AnswerDraft = {
+    answer: "The footer establishes nothing; it is quarantined for assessor review.",
+    citations: cite([footer]),
+    claims: [{ citation: 0, reviewState: "unapproved" }],
+  };
+  expect(await ask(unverifiable, [footer])).toMatchObject({
+    status: "answered",
+    answer: unverifiable.answer,
+  });
+  const contradiction = {
+    ...unverifiable,
+    citations: cite([ANNEX]),
+    claims: [{ citation: 0, reviewState: "not-due" as const }],
+  };
+  expect((await ask(contradiction, [ANNEX])).answer).toContain("overdue as of 2026-11-30");
 });
 
 test("the explicit cutoff takes precedence and a review is due on its date", async () => {

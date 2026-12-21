@@ -65,7 +65,7 @@ test("the Ask smoke comparison measures retrieval and factual correctness indepe
         },
       },
       {
-        prompt: "ask@2",
+        prompt: "ask@3",
         metrics: {
           retrievalRecall: { value: 1 },
           factualCorrectness: { value: 1 },
