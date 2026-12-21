@@ -54,6 +54,14 @@ it meets any ISM control. It describes design intent and the checks that test it
   the design says so (section 5.3).
 - **The running `aa` process and the user account it runs as are trusted** while an engagement is
   unlocked. See section 7.
+- **The desktop app (decision 0010, Amendment A4) adds two boundaries.** Its webview is the least
+  trusted part of the app: it holds no key and no engagement data beyond what is on screen, loads
+  only bundled assets under a strict CSP, and its capabilities allow only the sidecar, file and
+  folder dialogs and reveal in folder. It reaches the engine only through the Tauri shell, which
+  passes JSON lines to the `aa __gui` sidecar over the child's stdio: no port is opened, so no other
+  local process can reach an unlocked engagement through the app. The sidecar holds the keys and
+  runs the CLI's own code; a secret typed in the app crosses the channel once and is never echoed.
+  The full desktop section is 5.12 (P14-T17).
 
 ## 3. Adversaries and threats in scope
 
