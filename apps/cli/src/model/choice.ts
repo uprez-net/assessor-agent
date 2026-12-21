@@ -96,6 +96,9 @@ function variableOf(usual: string | null, prompter: Prompter): Promise<Result<st
   });
 }
 
+/** The masked prompt for an API key kept in the OS keychain (Amendment A1). */
+export const API_KEY_PROMPT = "API key (stored in the OS keychain)";
+
 /**
  * Where the key is found. `--key-env` names the variable. A local server needs none. Otherwise,
  * at a terminal, the assessor picks an environment variable (the provider's usual one offered,
@@ -130,7 +133,7 @@ async function keyOf(
   if (!way.ok) return way;
   if (way.value === "none") return ok(none);
   if (way.value === "env") return map(await variableOf(usual, prompter), env);
-  const typed = await prompter.password({ message: "API key (stored in the OS keychain)" });
+  const typed = await prompter.password({ message: API_KEY_PROMPT });
   if (!typed.ok) return typed;
   return map(ApiKey.from(typed.value.trim()), (key) => ({
     source: { from: "keychain" },

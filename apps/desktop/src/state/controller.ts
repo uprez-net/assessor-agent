@@ -1,0 +1,281 @@
+import type { FieldValues, GuiEngagementEntry, GuiEventOf, GuiPromptAnswer } from "@aa/core";
+import { EngineClient, eventOf, type Reply, type Request, resultData } from "#src/engine/client.ts";
+import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
+import {
+  type AppState,
+  applyEvent,
+  initialState,
+  type LogEntry,
+  stopping,
+} from "#src/state/app-state.ts";
+import {
+  loadSettings,
+  type Settings,
+  type SettingsStorage,
+  saveSettings,
+} from "#src/state/settings.ts";
+import { createStore, type Store } from "#src/state/store.ts";
+
+/** The app's screens, in the order of the left navigation (P14-T3). */
+export const SCREENS = [
+  "home",
+  "ask",
+  "evidence",
+  "analysis",
+  "review",
+  "rfis",
+  "memory",
+  "outputs",
+  "models",
+  "settings",
+  "system",
+] as const;
+export type Screen = (typeof SCREENS)[number] | "setup";
+
+/** What the window shows besides the engine's state: the screen, and a dialog the app opened. */
+export interface UiState {
+  readonly screen: Screen;
+  /** A dialog of the app's own (not a sidecar prompt). */
+  readonly dialog:
+    | { readonly kind: "about" }
+    | { readonly kind: "help" }
+    | { readonly kind: "engineStopped" }
+    | { readonly kind: "closeWhileWorking" }
+    | { readonly kind: "destroy"; readonly engagementId: string }
+    | null;
+  readonly engagements: readonly GuiEngagementEntry[];
+  /** An engagement to open first, from the launch arguments. */
+  readonly launchEngagement: string | null;
+  /** The command palette is open (Ctrl-K or Cmd-K). */
+  readonly palette: boolean;
+  /** The last action run from the palette, shown until dismissed. */
+  readonly ran: Ran | null;
+}
+
+/** What one action run caused: the reply, and the blocks of output it added. */
+export interface Ran {
+  readonly title: string;
+  readonly reply: Reply;
+  readonly output: readonly LogEntry[];
+}
+
+/** How often input in the window resets the idle lock's wait, at most. */
+const ACTIVITY_MS = 5_000;
+
+/**
+ * The app: the engine client, the engine's state, the window's own state and the settings. One
+ * instance for the window, made in main.tsx; tests make their own with a fake transport.
+ */
+export class AppController {
+  readonly client: EngineClient;
+  readonly state: Store<AppState>;
+  readonly ui: Store<UiState>;
+  readonly settings: Store<Settings>;
+  readonly #transport: Transport;
+  readonly #storage: SettingsStorage;
+  readonly #now: () => number;
+  #lastActivity = 0;
+
+  constructor(transport: Transport, storage: SettingsStorage, now: () => number = Date.now) {
+    this.#transport = transport;
+    this.#storage = storage;
+    this.#now = now;
+    this.client = new EngineClient(transport);
+    this.state = createStore<AppState>(initialState);
+    this.settings = createStore(loadSettings(storage));
+    this.ui = createStore<UiState>({
+      screen: this.settings.get().setupDone ? "home" : "setup",
+      dialog: null,
+      engagements: [],
+      launchEngagement: null,
+      palette: false,
+      ran: null,
+    });
+    this.client.subscribe((event) => {
+      this.state.set((state) => applyEvent(state, event, this.#now()));
+      if (event.event === "locked") this.#afterLock(event);
+    });
+    transport.onStatus((status) => this.#onStatus(status));
+    transport.onMenu((id) => this.menu(id));
+    transport.onCloseRequested(() => this.closeRequested());
+  }
+
+  /** Starts the engine, then lists what the home screen needs. */
+  async boot(): Promise<void> {
+    let started: Started;
+    try {
+      started = await this.#transport.start(this.settings.get().dataDir || undefined);
+    } catch (status) {
+      this.#onStatus(status as EngineStatus);
+      return;
+    }
+    this.state.set((state) => ({
+      ...state,
+      engine: {
+        state: "running",
+        restarted: false,
+        appVersion: started.appVersion,
+        sidecarVersion: started.sidecarVersion,
+      },
+    }));
+    this.ui.set((ui) => ({ ...ui, launchEngagement: started.launch.engagement ?? null }));
+    await this.request({ request: "setIdleMinutes", minutes: this.settings.get().idleMinutes });
+    await this.request({ request: "listActions" });
+    await this.refreshEngagements();
+  }
+
+  request(request: Request): Promise<Reply> {
+    return this.client.request(request);
+  }
+
+  async refreshEngagements(): Promise<void> {
+    const reply = await this.request({ request: "listEngagements" });
+    const listed = eventOf(reply, "engagements");
+    if (listed !== undefined) this.ui.set((ui) => ({ ...ui, engagements: listed.items }));
+  }
+
+  go(screen: Screen): void {
+    this.ui.set((ui) => ({ ...ui, screen }));
+  }
+
+  openDialog(dialog: UiState["dialog"]): void {
+    this.ui.set((ui) => ({ ...ui, dialog }));
+  }
+
+  /**
+   * Runs one action of the registry (`runAction`), as its `aa` command runs: resolves with the
+   * reply and the blocks of output it added, for the screen to show.
+   */
+  async run(actionId: string, fields: FieldValues, title = actionId): Promise<Ran> {
+    const before = this.state.get().log.at(-1)?.id ?? 0;
+    const reply = await this.request({ request: "runAction", actionId, fields });
+    const output = this.state.get().log.filter((entry) => entry.id > before);
+    return { title, reply, output };
+  }
+
+  /**
+   * Asks a question as `aa ask` does (FR-21): the turn shows at once, and the answer only once
+   * every quote is checked. The conversation is kept in memory only and cleared on lock.
+   */
+  async ask(question: string): Promise<void> {
+    const id = (this.state.get().conversation.at(-1)?.id ?? 0) + 1;
+    const turn = { id, question, errors: [], pending: true };
+    this.state.set((state) => ({ ...state, conversation: [...state.conversation, turn] }));
+    const reply = await this.request({ request: "ask", question });
+    const report = resultData(reply, "ask");
+    this.state.set((state) => ({
+      ...state,
+      conversation: state.conversation.map((t) =>
+        t.id === id ? { ...t, report, errors: reply.errors, pending: false } : t,
+      ),
+    }));
+  }
+
+  /** Clear conversation: nothing of it is kept. */
+  clearConversation(): void {
+    this.state.set((state) => ({ ...state, conversation: [] }));
+  }
+
+  /** Drops blocks of output by title, such as `aa init`'s text with the recovery code once shown. */
+  forgetOutput(title: string): void {
+    this.state.set((state) => ({
+      ...state,
+      log: state.log.filter((entry) => entry.title !== title),
+    }));
+  }
+
+  answer(promptId: number, answer: GuiPromptAnswer): Promise<Reply> {
+    return this.request({ request: "answerPrompt", promptId, answer });
+  }
+
+  /** Stop: cancellable work ends after the step in hand. */
+  stop(): void {
+    this.state.set(stopping);
+    void this.request({ request: "cancel" });
+  }
+
+  /** Input in the window: the idle lock's wait starts again (at most every few seconds). */
+  activity(): void {
+    const now = this.#now();
+    if (this.state.get().engagement === null || now - this.#lastActivity < ACTIVITY_MS) return;
+    this.#lastActivity = now;
+    void this.request({ request: "activity" });
+  }
+
+  updateSettings(change: Partial<Settings>): void {
+    const next = { ...this.settings.get(), ...change };
+    saveSettings(this.#storage, next);
+    this.settings.set(next);
+    if (change.idleMinutes !== undefined) {
+      void this.request({ request: "setIdleMinutes", minutes: change.idleMinutes });
+    }
+  }
+
+  /** Changes the data folder: the engagement locks, and the engine starts again on the new one. */
+  async changeDataDir(dataDir: string): Promise<void> {
+    this.updateSettings({ dataDir });
+    await this.#transport.stop(false);
+    this.client.abandon();
+    this.state.set((state) => ({ ...initialState, actions: state.actions }));
+    await this.boot();
+  }
+
+  /** A native menu item. */
+  menu(id: MenuId): void {
+    if (id === "about") this.openDialog({ kind: "about" });
+    else if (id === "help") this.openDialog({ kind: "help" });
+    else if (id === "lock") void this.request({ request: "lock" });
+    else if (id === "switch") void this.request({ request: "lock", switching: true });
+    else this.quit();
+  }
+
+  /** The close button: with work running, ask; otherwise lock and quit. */
+  closeRequested(): void {
+    if (this.state.get().work !== null) this.openDialog({ kind: "closeWhileWorking" });
+    else this.quit();
+  }
+
+  /** Quit: the engine locks the engagement first (reason exit), then the app closes. */
+  quit(): void {
+    void this.#transport.stop(true);
+  }
+
+  /** After the engine restarts or a dialog asks for it. */
+  async restartEngine(): Promise<void> {
+    this.openDialog(null);
+    await this.boot();
+  }
+
+  #afterLock(event: GuiEventOf<"locked">): void {
+    if (event.reason === "destroy") return;
+    this.ui.set((ui) => ({ ...ui, screen: ui.screen === "setup" ? "setup" : "home" }));
+    void this.refreshEngagements();
+  }
+
+  #onStatus(status: EngineStatus): void {
+    this.client.abandon();
+    const locked = (state: AppState): AppState => ({
+      ...applyEvent(state, { event: "locked", reason: "exit" }, this.#now()),
+      work: null,
+    });
+    if (status.state === "running") {
+      // It died once and was started again: the engagement it held is locked.
+      this.state.set((state) => ({
+        ...locked(state),
+        engine: { ...state.engine, state: "running", restarted: true },
+      }));
+      this.go("home");
+      void this.refreshEngagements();
+      return;
+    }
+    const detail =
+      status.state === "mismatch"
+        ? `app ${status.app}, engine ${status.sidecar || "unknown"}`
+        : undefined;
+    this.state.set((state) => ({
+      ...locked(state),
+      engine: { ...state.engine, state: status.state, detail },
+    }));
+    if (status.state === "stopped") this.openDialog({ kind: "engineStopped" });
+  }
+}

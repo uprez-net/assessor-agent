@@ -10,5 +10,7 @@ if [ -L "$link" ]; then
   case "$(readlink "$link")" in "$root"/*) rm -f "$link" ;; esac
 fi
 rm -rf "$root"
+rm -rf "/Applications/Assessor Agent.app"
 pkgutil --forget net.uprez.assessor-agent > /dev/null 2>&1 || true
+pkgutil --forget net.uprez.assessor-agent.desktop > /dev/null 2>&1 || true
 echo "Removed Assessor Agent. Your settings and engagements are kept."

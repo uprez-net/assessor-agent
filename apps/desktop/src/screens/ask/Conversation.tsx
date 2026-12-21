@@ -1,0 +1,146 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { CitationChip } from "#src/kit/Citation.tsx";
+import { ErrorBanner } from "#src/kit/Feedback.tsx";
+import { recall, reportOf, STATUS_WORDS } from "#src/screens/ask/ask.ts";
+import { useApp, useAppState } from "#src/shell/context.ts";
+import type { Turn } from "#src/state/app-state.ts";
+
+function Answer({ turn }: { turn: Turn }) {
+  if (turn.pending) return <p className="turn-pending">Checking every quote against its source…</p>;
+  const report = reportOf(turn.report);
+  if (report === null)
+    return (
+      <>
+        {turn.errors.map((error) => (
+          <ErrorBanner key={`${error.code}:${error.message}`} error={error} />
+        ))}
+      </>
+    );
+  if (report.status !== "answered" || report.answer === undefined)
+    return (
+      <p className="turn-refused">
+        <span className="tone-label">Note: </span>
+        {STATUS_WORDS[report.status === "answered" ? "unsupported" : report.status]}
+        {report.error !== undefined && ` ${report.error.message}`}
+      </p>
+    );
+  return (
+    <>
+      <p className="turn-answer">{report.answer}</p>
+      <p className="turn-sources">
+        {report.citations.map((citation) => (
+          <CitationChip
+            key={`${citation.span.chunkId}:${citation.span.start}`}
+            quote={citation.span.quote}
+            file={citation.file}
+          />
+        ))}
+      </p>
+      <p className="turn-meta">
+        {report.citations.length} verified {report.citations.length === 1 ? "quote" : "quotes"} ·{" "}
+        {report.model}
+      </p>
+    </>
+  );
+}
+
+/**
+ * Ask (P14-T9): the questions and the answers as a conversation. An answer appears only once every
+ * quote is checked (FR-21), with each quote as a chip that opens it; an answer the guards refused
+ * says why and shows none of its words. Up and Down recall earlier questions. Nothing is kept:
+ * the conversation lives in memory and goes on lock or Clear.
+ */
+export function Conversation() {
+  const app = useApp();
+  const turns = useAppState((state) => state.conversation);
+  const busy = useAppState((state) => state.work !== null);
+  const [question, setQuestion] = useState("");
+  const [at, setAt] = useState(turns.length);
+  const inputId = useId();
+  const end = useRef<HTMLDivElement>(null);
+  const asked = turns.map((turn) => turn.question);
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  });
+  const send = () => {
+    const text = question.trim();
+    if (text === "" || busy) return;
+    setQuestion("");
+    setAt(asked.length + 1);
+    void app.ask(text);
+  };
+  return (
+    <div className="conversation">
+      <ol className="turns" aria-label="Conversation" aria-live="polite">
+        {turns.map((turn) => (
+          <li key={turn.id} className="turn">
+            <p className="turn-question">
+              <span className="visually-hidden">You asked: </span>
+              {turn.question}
+            </p>
+            <div className="turn-reply">
+              <span className="visually-hidden">Answer: </span>
+              <Answer turn={turn} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div ref={end} />
+      {turns.length === 0 && (
+        <p className="empty">
+          Ask about the evidence. Every answer quotes it, and every quote is checked against its
+          source.
+        </p>
+      )}
+      <form
+        className="composer"
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
+        }}
+      >
+        <label htmlFor={inputId} className="visually-hidden">
+          Question
+        </label>
+        <textarea
+          id={inputId}
+          rows={2}
+          value={question}
+          placeholder="Ask a question about the evidence"
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              send();
+            } else if (
+              (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+              !question.includes("\n")
+            ) {
+              event.preventDefault();
+              const moved = recall(
+                asked,
+                Math.min(at, asked.length),
+                event.key === "ArrowUp" ? -1 : 1,
+              );
+              setAt(moved.at);
+              setQuestion(moved.text);
+            }
+          }}
+        />
+        <div className="composer-actions">
+          <button type="submit" className="button" disabled={busy || question.trim() === ""}>
+            Ask
+          </button>
+          <button
+            type="button"
+            className="button button-quiet"
+            disabled={turns.length === 0}
+            onClick={() => app.clearConversation()}
+          >
+            Clear conversation
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

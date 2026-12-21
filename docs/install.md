@@ -149,6 +149,26 @@ aa setup --non-interactive --from answers.json --json
 over the file. It exits 0 when the installation checks pass (an unreachable model server is
 reported, not a failure), 1 for a bad answer, and 3 when `aa doctor` finds a failed check.
 
+## The desktop app (optional)
+
+Each installer can also install the Assessor Agent desktop app, which runs the same `aa` it
+installs (one copy of the engine). It is off unless you choose it, so a CLI-only install stays as
+it is. After a desktop install, the app opens on its first-run setup in place of `aa setup`.
+
+| Platform | Choose it | Silent install with the app | Remove the app alone |
+|---|---|---|---|
+| Windows x64 | "Desktop app" on the feature page | `msiexec /i <file>.msi INSTALLDESKTOP=1 /qn` | change the install in Apps and features |
+| macOS | "Desktop app" on Customise | `sudo installer -pkg <file>.pkg -applyChoiceChangesXML desktop-choices.xml -target /` ([desktop-choices.xml](../tools/release/macos/desktop-choices.xml)) | move `Assessor Agent.app` to the Bin |
+| Debian, Ubuntu x64 | also install `assessor-agent-desktop-<version>-linux-x64.deb` | `sudo apt install -y ./<file>.deb ./assessor-agent-desktop-<version>-linux-x64.deb` | `sudo apt remove assessor-agent-desktop` |
+| Fedora, RHEL x64 | also install `assessor-agent-desktop-<version>-linux-x64.rpm` | `sudo dnf install -y ./<file>.rpm ./assessor-agent-desktop-<version>-linux-x64.rpm` | `sudo dnf remove assessor-agent-desktop` |
+| `install.sh` (glibc x64) | answer y to "Install the desktop app too?" | `sh <file>-install.sh --non-interactive --desktop` | run it again without `--desktop` |
+
+The app needs a system webview: WebView2 on Windows (part of Windows 11 and current Windows 10),
+WebKitGTK 4.1 on Linux (the `.deb` and `.rpm` pull it in; `install.sh` says how to get it). It is
+built for Windows x64, macOS and glibc Linux x64. Alpine is not offered the app: Tauri's webview has
+no musl build. Linux and Windows on arm64 come once there are native runners to build them on.
+Uninstalling the CLI removes the app too; your settings and engagements are kept either way.
+
 ## Upgrading and uninstalling
 
 Run the newer installer over the older one: it replaces the program files and keeps your settings

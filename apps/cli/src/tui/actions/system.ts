@@ -1,3 +1,4 @@
+import { ok } from "@aa/core";
 import { type FieldValues, KEYMAP } from "@aa/ui";
 import { diagnose } from "#src/commands/doctor.ts";
 import { prepareSupportReport } from "#src/commands/support.ts";
@@ -9,6 +10,7 @@ import {
   type ActionContext,
   ASSESSOR_KEY,
   flagOf,
+  report,
   showError,
   type TuiAction,
 } from "#src/tui/action.ts";
@@ -33,7 +35,7 @@ async function runFrom(context: ActionContext, action: TuiAction): Promise<void>
 function showIdleLock(context: ActionContext): void {
   const minutes = idleMinutes(context.deps.env);
   if (!minutes.ok) {
-    showError(context.store, "Idle lock", minutes.error);
+    showError(context, "Idle lock", minutes.error);
     return;
   }
   context.store.append({
@@ -144,12 +146,7 @@ const doctor: TuiAction = {
     const { env } = context.deps;
     const run = { ...doctorDepsOf(context.deps), offline: flagOf(values, "offline"), env };
     const result = await diagnose(context.dataRoot, run, context.opened ?? undefined);
-    context.store.append({
-      kind: "output",
-      title: "Doctor",
-      text: renderDoctorText(result, false).trimEnd(),
-      tone: "plain",
-    });
+    report(context, "Doctor", ok(result), (value) => renderDoctorText(value, false));
   },
 };
 
@@ -164,12 +161,7 @@ const support: TuiAction = {
   async run(context) {
     context.work.stage("Collecting versions, platform and offline checks");
     const result = await prepareSupportReport(context.dataRoot, doctorDepsOf(context.deps));
-    context.store.append({
-      kind: "output",
-      title: "Issue report",
-      text: renderSupportMarkdown(result).trimEnd(),
-      tone: "plain",
-    });
+    report(context, "Issue report", ok(result), renderSupportMarkdown);
   },
 };
 

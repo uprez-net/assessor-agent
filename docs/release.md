@@ -94,7 +94,12 @@ What stops an unreviewed commit from being signed:
 9. **installers** (every run that makes a draft, no secrets; decision 0009): builds every
    installer from the draft's binaries with `bun run release installer`, on `ubuntu-24.04` (the
    `.deb`, `.rpm`, `.apk` and `install.sh` of the four Linux targets, with nfpm), `macos-15` (both
-   `.pkg`, with `pkgbuild` and `productbuild`) and `windows-latest` (both `.msi`, with WiX). nfpm
+   `.pkg`, with `pkgbuild` and `productbuild`) and `windows-latest` (both `.msi`, with WiX). Each
+   runner first builds the optional desktop app (Phase 14) with the pinned Rust toolchain and
+   `cargo build --locked` for Linux x64, both macOS targets and Windows x64, and stages it with
+   `bun run release desktop`; the `.msi` and `.pkg` offer it as an unselected feature or choice,
+   `install.sh` as `--desktop`, and Debian and Fedora get a separate
+   `assessor-agent-desktop-<version>-linux-x64.deb` and `.rpm`. nfpm
    and WiX are downloaded at the versions pinned in the workflow's `env` and checked by SHA-256
    before use, like minisign. **The installers are not signed** (no certificates yet); on a tag
    run a notice says so.
@@ -127,6 +132,7 @@ What stops an unreviewed commit from being signed:
 | `third-party/<name>@<version>/` | Each shipped package's own `LICENSE`, `LICENCE`, `COPYING` and `NOTICE` files, copied unchanged, so their copyright lines ship; `LICENCES.md` names the packages that carry none |
 | `INSTALLERS.md` | The download-and-run guide for the installers ([`docs/install.md`](install.md)) |
 | `assessor-agent-<version>-<platform>.msi`, `.pkg`, `.deb`, `.rpm`, `.apk`, `-install.sh` | The installers (decision 0009), unsigned for now; each holds its target's binary and the shared files, with the draft's earlier `SHA256SUMS` |
+| `assessor-agent-desktop-<version>-linux-x64.deb`, `.rpm` | The optional desktop app for Debian and Fedora (Phase 14), which depends on the same version's CLI package and WebKitGTK 4.1; on the other platforms the app is inside the installer |
 | `SHA256SUMS.reproducible` | Checksums of the unsigned, reproducible build |
 | `SHA256SUMS` | Checksums of every file in the draft, signed binaries included |
 | `SHA256SUMS.minisig` | minisign signature of `SHA256SUMS` (only when the key is set) |
@@ -285,8 +291,9 @@ file, which decides the bump; [`changelog/README.md`](../changelog/README.md) sa
 means and how to write the notes.
 
 1. On a branch from `staging`, write `changelog/next.md`: front matter `bump: major`, `minor` or
-   `patch`, then the release notes. Run `bun run release prepare`: it sets the new version and
-   renames the file `changelog/v<version>.md`. Merge that into `staging`.
+   `patch`, then the release notes. Run `bun run release prepare`: it sets the new version (the
+   CLI's and the desktop app's, which must match; `release check-pr` and a test fail on drift)
+   and renames the file `changelog/v<version>.md`. Merge that into `staging`.
 2. Open the pull request from `staging` into `main`. The changelog step of CI's static checks job
    (part of the required verify check) fails unless the pull request adds exactly one changelog file, for its own
    version, whose bump takes `main`'s version to that version, and that version's tag does not

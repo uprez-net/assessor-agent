@@ -43,7 +43,7 @@ Every command opens as a short form with the same choices as its flags; Tab move
 | `/export` | Controls matrix and report drafts | `aa export` |
 | `/seal`, `/seal-verify` | Seals the engagement; checks a pack | `aa seal` |
 | `/audit`, `/audit-export` | Checks or exports the audit trail | `aa audit verify`, `aa audit export` |
-| `/model` (Ctrl-O), `/models`, `/model-test`, `/model-defaults` | Choose, list and test models | `aa model` |
+| `/model` (Ctrl-O), `/models`, `/model-test`, `/model-defaults`, `/model-forget-key` | Choose, list and test models; forget a keychain key | `aa model` |
 | `/settings` (Ctrl-S) | Models, rules, scope, your name, the idle lock | several |
 | `/doctor`, `/support` | Checks the install; prepares an issue report with no client data | `aa doctor`, `aa support` |
 | `/help`, `/clear`, `/lock`, `/switch`, `/destroy`, `/quit` | The app itself | |

@@ -1,5 +1,5 @@
 import { isRecord, readJson } from "#src/json.ts";
-import { ALLOWED_LICENCES, LICENCE_OVERRIDES } from "#src/licences.ts";
+import { ALLOWED_LICENCES, LICENCE_EXCEPTIONS, LICENCE_OVERRIDES } from "#src/licences.ts";
 import {
   installedManifestPath,
   LOCKFILE,
@@ -33,6 +33,11 @@ function effectiveLicence(pkg: LockedPackage, declared: string | undefined): str
   return override !== undefined && override.declared === declared ? override.spdx : declared;
 }
 
+/** True when the exact package is a reviewed exception and still declares its licence. */
+export function excepted(pkg: Pick<LockedPackage, "name" | "version">, licence: string): boolean {
+  return LICENCE_EXCEPTIONS.get(`${pkg.name}@${pkg.version}`)?.spdx === licence;
+}
+
 function formatSummary(
   counts: ReadonlyMap<string, number>,
   checked: number,
@@ -62,7 +67,8 @@ export function installedLicence(repo: Repo, pkg: LockedPackage): InstalledLicen
   const path = installedManifestPath(repo, pkg);
   if (path === undefined) return undefined;
   const licence = effectiveLicence(pkg, declaredLicence(readJson(repo, path)));
-  const allowed = licence !== undefined && satisfies(licence, ALLOWED_LICENCES);
+  const allowed =
+    licence !== undefined && (satisfies(licence, ALLOWED_LICENCES) || excepted(pkg, licence));
   return { path, licence, allowed };
 }
 

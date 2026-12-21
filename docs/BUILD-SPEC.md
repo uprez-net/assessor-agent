@@ -653,3 +653,13 @@ Asked for by the product owner on 19 December 2026 (epic #213); the details are 
 - The packaging tools (WiX Toolset, nfpm) are CI only, pinned by version and SHA-256 (Package decisions, Supply chain); they are never project dependencies.
 - `aa setup` stores no setting: models stay configured per engagement through `aa init` and `aa model set`.
 - Exit criteria add an `installer-check` job: every installer installs, passes `aa doctor --offline` and `aa setup --non-interactive` with networking blocked, and uninstalls leaving settings and engagements in place.
+
+## Amendment A4 (21 December 2026): the desktop app
+
+Decided by the product owner on 21 December 2026 (epic #229); the details are in [decision 0010](decisions/0010-desktop-app.md). Where this amendment and an earlier section disagree, this amendment wins.
+
+- **P6 is relaxed for the desktop app only.** The desktop app (`apps/desktop`, Tauri 2) may depend on WebKitGTK on Linux and the WebView2 runtime on Windows as system dependencies. The CLI keeps P6 as written: one executable per platform with no extra runtime, and a CLI-only install adds nothing.
+- The desktop app runs the `aa` binary as a sidecar (`aa __gui`, JSON lines over stdio). It holds no product logic: Rust starts, watches and stops the sidecar and opens native dialogs; the webview, built with React, only draws. No port is opened.
+- The approved dependency list gains `react-dom` 19.3.1, `@tauri-apps/api` 2.13.0 and, for types, `@types/react-dom` 19.3.0; the Rust side pins the Tauri 2 crates and plugins listed in decision 0010, and CI pins the Rust toolchain (1.97.0) and `tauri-driver` (2.2.0). Nothing else is added without a new approval.
+- The webview loads only bundled assets under a strict CSP, has no updater, telemetry or update check, keeps no engagement data in webview storage, and its capabilities allow exactly: the sidecar, file and folder dialogs, and reveal in folder.
+- Hosted providers keep Amendment A1's rules in the app: NC only, behind an audited consent, refused with exit code 2 for OS, P, S and TS in the UI and again by the sidecar.

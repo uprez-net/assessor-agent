@@ -48,7 +48,7 @@ const exportAction: TuiAction = {
       partial: flagOf(values, "partial"),
       out: optionalText(values, "out"),
     });
-    report(context.store, "Export", result, renderExportText);
+    report(context, "Export", result, renderExportText);
   },
 };
 
@@ -63,7 +63,7 @@ const sealCreate: TuiAction = {
   async run(context, values) {
     context.work.stage("Checking every evidence copy, then writing the signed pack");
     const result = await sealPack(opened(context), context.deps.clock, textOf(values, "out"));
-    report(context.store, "Seal", result, renderSealText);
+    report(context, "Seal", result, renderSealText);
   },
 };
 
@@ -78,9 +78,9 @@ const sealVerify: TuiAction = {
   fields: [{ kind: "text", name: "folder", label: "The pack's folder", required: true }, keyField],
   async run(context, values) {
     const key = parsePublicKey(optionalText(values, "publicKey"));
-    if (!key.ok) return showError(context.store, "Pack check", key.error);
+    if (!key.ok) return showError(context, "Pack check", key.error);
     const result = await verifyPack(textOf(values, "folder"), key.value, context.deps.keyStore);
-    report(context.store, "Pack check", result, renderSealVerifyText);
+    report(context, "Pack check", result, renderSealVerifyText);
   },
 };
 
@@ -93,11 +93,11 @@ const auditVerify: TuiAction = {
   fields: [keyField],
   async run(context, values) {
     const key = parsePublicKey(optionalText(values, "publicKey"));
-    if (!key.ok) return showError(context.store, "Audit log", key.error);
+    if (!key.ok) return showError(context, "Audit log", key.error);
     context.work.stage("Checking the hash chain and the signed head");
     const id = opened(context).manifest.id;
     const result = await verifyTrail(context.dataRoot, id, key.value, context.deps.keyStore);
-    report(context.store, "Audit log", result, renderAuditVerifyText);
+    report(context, "Audit log", result, renderAuditVerifyText);
   },
 };
 
@@ -111,7 +111,7 @@ const auditExport: TuiAction = {
   fields: [outField("New file for the trail", "its folder must exist", true)],
   async run(context, values) {
     const result = await exportTrail(opened(context), textOf(values, "out"));
-    report(context.store, "Audit trail", result, renderAuditExportText);
+    report(context, "Audit trail", result, renderAuditExportText);
   },
 };
 

@@ -33,6 +33,22 @@ describe("check:file-size", () => {
     expect(new Set(rulesOf(report))).toEqual(new Set(["file-size/too-long"]));
   });
 
+  test("skips the desktop crate's build output by path, but not folders of the same name elsewhere", () => {
+    const long = lines(MAX_LINES + 1);
+    const report = checkFileSize(
+      memoryRepo({
+        "apps/desktop/src-tauri/gen/schemas/desktop-schema.json": long,
+        "apps/desktop/src-tauri/target/debug/build/out.json": long,
+        "apps/desktop/src/gen/table.ts": long,
+        "packages/core/src/target/big.ts": long,
+      }),
+    );
+    expect(report.violations.map((v) => v.file)).toEqual([
+      "packages/core/src/target/big.ts",
+      "apps/desktop/src/gen/table.ts",
+    ]);
+  });
+
   test("includes fixtures and tests (Amendment A1)", () => {
     const long = lines(MAX_LINES + 1);
     const report = checkFileSize(

@@ -46,7 +46,7 @@ async function thenLog(
   const engagement = opened(context);
   const raised = await change(engagement);
   const result = raised.ok ? await rfiReport(engagement, asOf, raised.value, out) : raised;
-  report(context.store, title, result, renderRfiText);
+  report(context, title, result, renderRfiText);
 }
 
 const list: TuiAction = {
@@ -61,9 +61,9 @@ const list: TuiAction = {
   ],
   async run(context, values) {
     const asOf = parsedField(values, "asOf", "Day of the chase list", parseDate);
-    if (!asOf.ok) return showError(context.store, "Requests", asOf.error);
+    if (!asOf.ok) return showError(context, "Requests", asOf.error);
     const out = parsedField(values, "out", "Also write to", parseOut);
-    if (!out.ok) return showError(context.store, "Requests", out.error);
+    if (!out.ok) return showError(context, "Requests", out.error);
     const day = asOf.value ?? today(context.deps.clock);
     await thenLog(context, "Requests", day, async () => ok(0), out.value);
   },
@@ -94,17 +94,17 @@ const add: TuiAction = {
   ],
   async run(context, values) {
     const controls = parsedField(values, "controls", "Controls", parseControls);
-    if (!controls.ok) return showError(context.store, "Raise", controls.error);
+    if (!controls.ok) return showError(context, "Raise", controls.error);
     const due = parsedField(values, "due", "Due", parseDate);
-    if (!due.ok) return showError(context.store, "Raise", due.error);
+    if (!due.ok) return showError(context, "Raise", due.error);
     const raised = parsedField(values, "raised", "Raised on", parseDate);
-    if (!raised.ok) return showError(context.store, "Raise", raised.error);
+    if (!raised.ok) return showError(context, "Raise", raised.error);
     const request = requestOf(
       optionalText(values, "question"),
       flagOf(values, "fromGaps"),
       controls.value ?? [],
     );
-    if (!request.ok) return showError(context.store, "Raise", request.error);
+    if (!request.ok) return showError(context, "Raise", request.error);
     const raisedAt = raised.value ?? today(context.deps.clock);
     context.work.stage("Raising the requests");
     await thenLog(context, "Raised", raisedAt, (engagement) =>
@@ -123,7 +123,7 @@ const answer: TuiAction = {
   fields: [numberField, { kind: "text", name: "answer", label: "Answer", required: true }],
   async run(context, values) {
     const text = requiredField(values, "answer", "Answer", (value) => value);
-    if (!text.ok) return showError(context.store, "Answer", text.error);
+    if (!text.ok) return showError(context, "Answer", text.error);
     const change = { status: "answered", answer: text.value } as const;
     await thenLog(context, "Answered", today(context.deps.clock), async (engagement) =>
       map(await changeRequest(engagement, textOf(values, "number"), change), () => 0),
@@ -145,7 +145,7 @@ const close: TuiAction = {
   ],
   async run(context, values) {
     const on = parsedField(values, "on", "Closed on", parseDate);
-    if (!on.ok) return showError(context.store, "Close", on.error);
+    if (!on.ok) return showError(context, "Close", on.error);
     const closedAt = on.value ?? today(context.deps.clock);
     const change = { status: "closed", answer: optionalText(values, "answer"), closedAt } as const;
     await thenLog(context, "Closed", closedAt, async (engagement) =>

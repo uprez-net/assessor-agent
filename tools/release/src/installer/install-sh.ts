@@ -1,4 +1,5 @@
 import type { Target } from "@aa/tools-build/targets";
+import { DESKTOP_DIR, DESKTOP_NAME, desktopEntry, LINUX_ICON } from "#src/installer/desktop.ts";
 import {
   binaryInRoot,
   DISPLAY_NAME,
@@ -14,6 +15,41 @@ export interface InstallShInput {
   readonly target: Target;
   /** SHA-256 of the `.tar.gz` payload appended after the script, as lower-case hex. */
   readonly payloadSha256: string;
+  /** True when the payload carries the desktop app in `desktop/` (P14-T16). */
+  readonly desktop?: boolean;
+}
+
+/** The desktop app's lines: asked (default no) or `--desktop`, its menu entry, its WebKitGTK check. */
+function desktopLines(): string[] {
+  const program = `$root/${DESKTOP_DIR}/${DESKTOP_NAME}`;
+  const entry = desktopEntry(program, `$root/${DESKTOP_DIR}/${LINUX_ICON}`);
+  return [
+    'if [ "$desktop" = 0 ] && [ "$interactive" = 1 ] && [ -t 0 ] && [ -t 1 ]; then',
+    '  printf "Install the desktop app too? [y/N] "',
+    "  read -r answer || answer=",
+    '  case "$answer" in [yY]*) desktop=1 ;; esac',
+    "fi",
+    'if [ "$desktop" = 1 ]; then',
+    '  mkdir -p "$apps"',
+    '  cat > "$apps/assessor-agent.desktop" <<DESKTOP_ENTRY',
+    ...entry.trimEnd().split("\n"),
+    "DESKTOP_ENTRY",
+    `  echo "Installed the desktop app; it is in your applications menu as ${DISPLAY_NAME}."`,
+    "  if ! (ldconfig -p 2> /dev/null | grep -q libwebkit2gtk-4.1); then",
+    '    echo "note: the desktop app needs WebKitGTK 4.1: sudo apt install libwebkit2gtk-4.1-0, or sudo dnf install webkit2gtk4.1" >&2',
+    "  fi",
+    "else",
+    `  rm -rf "$root/${DESKTOP_DIR}" "$apps/assessor-agent.desktop"`,
+    "fi",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion, not a template
+    'if [ "$desktop" = 1 ] && [ "$interactive" = 1 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then',
+    "  trap - EXIT INT TERM",
+    '  rm -rf "$work"',
+    `  nohup "${program}" > /dev/null 2>&1 &`,
+    '  echo "The desktop app opens on its first-run setup."',
+    "  exit 0",
+    "fi",
+  ];
 }
 
 /** `$HOME/...` written for the shell, which expands it at run time. */
@@ -38,23 +74,24 @@ function scriptLines(input: InstallShInput, payloadLine: number): string[] {
     `PAYLOAD_SHA256='${input.payloadSha256}'`,
     `PAYLOAD_LINE=${payloadLine}`,
     "usage() {",
-    `  echo "usage: sh $0 [--system] [--non-interactive] [--uninstall]"`,
+    `  echo "usage: sh $0 [--system] [--non-interactive] [--uninstall]${input.desktop === true ? " [--desktop]" : ""}"`,
     `  echo "  installs ${DISPLAY_NAME} $VERSION to ~/.local (no root), or /usr/local with --system"`,
     "}",
-    "system=0 interactive=1 action=install",
+    "system=0 interactive=1 action=install desktop=0",
     'for arg in "$@"; do',
     '  case "$arg" in',
     "    --system) system=1 ;;",
     "    --non-interactive) interactive=0 ;;",
     "    --uninstall) action=uninstall ;;",
+    ...(input.desktop === true ? ["    --desktop) desktop=1 ;;"] : []),
     "    -h | --help) usage; exit 0 ;;",
     '    *) usage >&2; echo "unknown option: $arg" >&2; exit 2 ;;',
     "  esac",
     "done",
     'if [ "$system" = 1 ]; then',
-    `  root=${LINUX_SYSTEM.root} link=${LINUX_SYSTEM.link}`,
+    `  root=${LINUX_SYSTEM.root} link=${LINUX_SYSTEM.link} apps=/usr/local/share/applications`,
     "else",
-    `  root=${shellPath(LINUX_USER.root)} link=${shellPath(LINUX_USER.link)}`,
+    `  root=${shellPath(LINUX_USER.root)} link=${shellPath(LINUX_USER.link)} apps=${shellPath("$HOME/.local/share/applications")}`,
     "fi",
     'bindir=$(dirname "$link")',
     "remove_link() {",
@@ -65,6 +102,7 @@ function scriptLines(input: InstallShInput, payloadLine: number): string[] {
     'if [ "$action" = uninstall ]; then',
     "  remove_link",
     '  rm -rf "$root"',
+    '  rm -f "$apps/assessor-agent.desktop"',
     `  echo "Removed ${DISPLAY_NAME} from $root. Your settings and engagements are kept."`,
     "  exit 0",
     "fi",
@@ -98,6 +136,7 @@ function scriptLines(input: InstallShInput, payloadLine: number): string[] {
     '  *":$bindir:"*) ;;',
     '  *) echo "warning: $bindir is not on PATH; add it, for example: export PATH=\\"$bindir:\\$PATH\\"" >&2 ;;',
     "esac",
+    ...(input.desktop === true ? desktopLines() : []),
     'if [ "$interactive" = 1 ] && [ -t 0 ] && [ -t 1 ]; then',
     "  trap - EXIT INT TERM",
     '  rm -rf "$work"',

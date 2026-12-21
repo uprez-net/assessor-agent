@@ -83,6 +83,35 @@ describe("parseCommand", () => {
     expect(outside.ok ? "" : outside.message).toStartWith("not a folder under dist/: /tmp/draft");
   });
 
+  test("installer --desktop names the staged desktop apps; desktop stages one target's app", () => {
+    expect(
+      parseCommand(["installer", "--desktop", "dist/desktop", "--target", "bun-linux-x64"]),
+    ).toEqual({
+      ok: true,
+      command: {
+        name: "installer",
+        fromDir: DRAFT_DIR,
+        outDir: INSTALLERS_DIR,
+        targets: ["bun-linux-x64"],
+        desktopDir: "dist/desktop",
+      },
+    });
+    expect(
+      parseCommand(["desktop", "--target", "bun-darwin-arm64", "--program", "target/release/app"]),
+    ).toEqual({
+      ok: true,
+      command: {
+        name: "desktop",
+        target: "bun-darwin-arm64",
+        program: "target/release/app",
+        outDir: "dist/desktop",
+      },
+    });
+    expect(parseCommand(["desktop", "--program", "x"]).ok).toBe(false);
+    expect(parseCommand(["desktop", "--target", "bun-linux-x64"]).ok).toBe(false);
+    expect(parseCommand(["installer", "--desktop", "/tmp/d"]).ok).toBe(false);
+  });
+
   test.each([
     [[]],
     [["publish"]],

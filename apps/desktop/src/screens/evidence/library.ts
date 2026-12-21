@@ -1,0 +1,54 @@
+import type { EvidenceLibraryItem, InjectionFlag } from "@aa/core";
+
+/**
+ * The Evidence library's pure parts (P14-T8): which items an ingest added, how a size reads, and
+ * a chunk cut at its flags so each possible prompt injection is marked in place (FR-15).
+ */
+
+/** The ids in `after` that `before` did not have: the items the last ingest stored. */
+export function addedIds(
+  before: readonly EvidenceLibraryItem[],
+  after: readonly EvidenceLibraryItem[],
+): Set<string> {
+  const known = new Set(before.map((item) => item.id));
+  return new Set(after.filter((item) => !known.has(item.id)).map((item) => item.id));
+}
+
+/** Why a file needs a look, in words, or undefined when it parsed. */
+export function lookReason(item: EvidenceLibraryItem): string | undefined {
+  switch (item.parseStatus) {
+    case "failed":
+      return `Parse failed${item.parseFailure === undefined ? "" : `: ${item.parseFailure}`}`;
+    case "needs_ocr":
+      return "No text: it needs OCR";
+    case "pending":
+      return "Not parsed yet";
+    default:
+      return item.chunks === 0 ? "No text found" : undefined;
+  }
+}
+
+export interface Piece {
+  readonly text: string;
+  readonly flag?: InjectionFlag["cue"] | undefined;
+}
+
+/** A chunk's text in pieces, each flagged span its own piece; overlapping flags merge. */
+export function flaggedPieces(text: string, flags: readonly InjectionFlag[]): Piece[] {
+  const spans = flags
+    .map((flag) => ({ ...flag.span, cue: flag.cue }))
+    .filter((span) => span.start < text.length)
+    .toSorted((a, b) => a.start - b.start);
+  const pieces: Piece[] = [];
+  let at = 0;
+  for (const span of spans) {
+    const start = Math.max(span.start, at);
+    const end = Math.min(span.end, text.length);
+    if (end <= start) continue;
+    if (start > at) pieces.push({ text: text.slice(at, start) });
+    pieces.push({ text: text.slice(start, end), flag: span.cue });
+    at = end;
+  }
+  if (at < text.length) pieces.push({ text: text.slice(at) });
+  return pieces;
+}

@@ -90,13 +90,21 @@ describe("the install.sh payload (reproducible tar.gz)", () => {
 });
 
 /** Writes an install.sh for a fake `aa` and returns its path and the folder it lives in. */
-async function makeInstaller(tamper: boolean): Promise<{ dir: string; script: string }> {
+async function makeInstaller(
+  tamper: boolean,
+  desktop = false,
+): Promise<{ dir: string; script: string }> {
   const dir = mkdtempSync(join(tmpdir(), "aa-install-sh-"));
+  const app = [
+    { path: "desktop/assessor-agent-desktop", mode: 0o755, data: text("#!/bin/sh\n") },
+    { path: "desktop/assessor-agent.png", mode: 0o644, data: text("png") },
+  ];
   const payload = gzipStable(
     tarOf(
       [
         { path: "bun-linux-x64/aa", mode: 0o755, data: text("#!/bin/sh\necho 'aa 0.2.1'\n") },
         { path: "SHA256SUMS", mode: 0o644, data: text("sums\n") },
+        ...(desktop ? app : []),
       ],
       1_766_102_400,
     ),
@@ -106,6 +114,7 @@ async function makeInstaller(tamper: boolean): Promise<{ dir: string; script: st
     version: "0.2.1",
     target: "bun-linux-x64",
     payloadSha256: sha,
+    desktop,
   });
   if (tamper) payload[payload.length - 12] = (payload[payload.length - 12] ?? 0) ^ 0xff;
   const script = join(dir, "install.sh");
@@ -151,6 +160,28 @@ describe.skipIf(!POSIX)("install.sh on a POSIX shell", () => {
       expect(new TextDecoder().decode(result.stderr)).toContain("does not match its SHA-256");
       expect(existsSync(join(home, ".local", "lib", "assessor-agent"))).toBe(false);
       expect(existsSync(join(home, ".local", "bin", "aa"))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the desktop app is installed only when chosen, with its menu entry, and uninstalled", async () => {
+    const { dir, script } = await makeInstaller(false, true);
+    try {
+      const home = join(dir, "home");
+      const root = join(home, ".local", "lib", "assessor-agent");
+      const entry = join(home, ".local", "share", "applications", "assessor-agent.desktop");
+      expect(runScript(script, home, "--non-interactive").exitCode).toBe(0);
+      expect(existsSync(join(root, "desktop"))).toBe(false);
+      expect(existsSync(entry)).toBe(false);
+      expect(runScript(script, home, "--non-interactive", "--desktop").exitCode).toBe(0);
+      expect(existsSync(join(root, "desktop", "assessor-agent-desktop"))).toBe(true);
+      expect(await Bun.file(entry).text()).toContain(
+        `Exec="${join(root, "desktop", "assessor-agent-desktop")}"`,
+      );
+      expect(runScript(script, home, "--uninstall").exitCode).toBe(0);
+      expect(existsSync(entry)).toBe(false);
+      expect(existsSync(root)).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
