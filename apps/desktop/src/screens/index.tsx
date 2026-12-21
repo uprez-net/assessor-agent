@@ -4,6 +4,7 @@ import { AskScreen } from "#src/screens/ask/AskScreen.tsx";
 import { EvidenceScreen } from "#src/screens/evidence/EvidenceScreen.tsx";
 import { HomeScreen } from "#src/screens/home/HomeScreen.tsx";
 import { ModelsScreen } from "#src/screens/ModelsScreen.tsx";
+import { OutputsScreen } from "#src/screens/OutputsScreen.tsx";
 import { MemoryScreen, RfiScreen } from "#src/screens/RfiScreen.tsx";
 import { ReviewScreen } from "#src/screens/review/ReviewScreen.tsx";
 import { SettingsScreen } from "#src/screens/SettingsScreen.tsx";
@@ -20,6 +21,7 @@ export const SCREEN_VIEWS: Partial<Record<Screen, ComponentType>> = {
   rfis: RfiScreen,
   memory: MemoryScreen,
   review: ReviewScreen,
+  outputs: OutputsScreen,
   settings: SettingsScreen,
   models: ModelsScreen,
 };

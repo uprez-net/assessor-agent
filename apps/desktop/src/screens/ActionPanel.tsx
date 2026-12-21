@@ -1,6 +1,7 @@
 import type { FieldValues } from "@aa/core";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
+import { revealInFolder } from "#src/engine/transport.ts";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
@@ -8,6 +9,15 @@ import { RunResult } from "#src/kit/RunResult.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
+
+/** Where an action wrote, from the folder or file the assessor chose: what Reveal in folder shows. */
+export function writtenTo(values: FieldValues): string | null {
+  for (const name of ["out", "folder"]) {
+    const value = values[name];
+    if (typeof value === "string" && value.trim() !== "") return value.trim();
+  }
+  return null;
+}
 
 export interface ActionPanelProps {
   readonly actionId: string;
@@ -44,6 +54,7 @@ export function ActionPanel({
   const busy = useAppState((state) => state.work !== null);
   const [ran, setRan] = useState<Ran | null>(null);
   const [asking, setAsking] = useState(false);
+  const [written, setWritten] = useState<string | null>(null);
   const open = useAppState((state) => state.engagement !== null);
   const titleId = useId();
   const blocked = spec?.engagement === true && !open;
@@ -51,6 +62,7 @@ export function ActionPanel({
     if (spec === undefined) return;
     const result = await app.run(spec.id, values, spec.title);
     setRan(result);
+    setWritten(result.reply.errors.length === 0 ? writtenTo(values) : null);
     onDone?.(result);
   };
   const shouldAutoRun = autoRun && spec !== undefined && !blocked && spec.fields.length === 0;
@@ -126,6 +138,30 @@ export function ActionPanel({
               renderData(data)
             ))}
           <RunResult ran={ran} textFolded={data !== undefined} onReport={() => app.go("system")} />
+          <div className="form-actions">
+            {written !== null && (
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={() => void revealInFolder(written)}
+              >
+                Reveal in folder
+              </button>
+            )}
+            {ran.output.length > 0 && (
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={() =>
+                  void navigator.clipboard?.writeText(
+                    ran.output.map((entry) => entry.text).join("\n"),
+                  )
+                }
+              >
+                Copy the text
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>
