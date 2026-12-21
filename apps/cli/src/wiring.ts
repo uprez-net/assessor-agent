@@ -69,4 +69,8 @@ export const productionDeps = (): ProgramDeps => ({
     interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
     show: async (props) => (await import("@aa/ui")).showShell(props),
   },
+  guiChannel: {
+    input: () => Bun.stdin.stream(),
+    write: (line) => void process.stdout.write(line),
+  },
 });

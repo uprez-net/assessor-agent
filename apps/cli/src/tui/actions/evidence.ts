@@ -56,7 +56,7 @@ const ingest: TuiAction = {
     };
     const checked = checkIngestOptions(options, engagement.manifest.classification);
     const found = checked.ok ? await checkEvidencePath(path) : checked;
-    if (!found.ok) return showError(context.store, "Ingest", found.error);
+    if (!found.ok) return showError(context, "Ingest", found.error);
     context.work.stage("Copying, hashing and parsing each file in the sandbox");
     const result = await ingestInto(engagement, context.deps, {
       path,
@@ -65,7 +65,7 @@ const ingest: TuiAction = {
       signal: context.work.signal,
       onProgress: (done, total) => context.work.progress(done, total),
     });
-    report(context.store, "Ingest", result, renderIngestText);
+    report(context, "Ingest", result, renderIngestText);
   },
 };
 
@@ -99,8 +99,8 @@ const search: TuiAction = {
     const text = textOf(values, "query");
     const query = parseQuery(text);
     const limit = parsedField(values, "limit", "Hits to show", parseLimit);
-    if (!query.ok) return showError(context.store, "Search", query.error);
-    if (!limit.ok) return showError(context.store, "Search", limit.error);
+    if (!query.ok) return showError(context, "Search", query.error);
+    if (!limit.ok) return showError(context, "Search", limit.error);
     context.work.stage("Indexing new chunks, then searching");
     const request = {
       query: query.value,
@@ -110,7 +110,7 @@ const search: TuiAction = {
       keywordOnly: flagOf(values, "keywordOnly"),
     };
     report(
-      context.store,
+      context,
       `Search: ${text}`,
       await runSearch(engagement, request, context.deps),
       renderSearchText,
@@ -128,7 +128,7 @@ const indexRebuild: TuiAction = {
   async run(context) {
     const engagement = opened(context);
     context.work.stage("Rebuilding the keyword and vector indexes");
-    report(context.store, "Index", await rebuildIndex(engagement, context.deps), renderRebuildText);
+    report(context, "Index", await rebuildIndex(engagement, context.deps), renderRebuildText);
   },
 };
 

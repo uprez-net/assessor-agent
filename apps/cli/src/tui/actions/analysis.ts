@@ -32,10 +32,10 @@ const map: TuiAction = {
   async run(context, values) {
     const engagement = opened(context);
     const wanted = parsedField(values, "controls", "Controls", parseControls);
-    if (!wanted.ok) return showError(context.store, "Map", wanted.error);
+    if (!wanted.ok) return showError(context, "Map", wanted.error);
     context.work.stage("Running the deterministic rules");
     report(
-      context.store,
+      context,
       "Map",
       await mapControls(engagement, context.deps, wanted.value),
       renderMapText,
@@ -70,18 +70,18 @@ const gaps: TuiAction = {
   async run(context, values) {
     const engagement = opened(context);
     const limit = parsedField(values, "limit", "Most controls", parseLimit);
-    if (!limit.ok) return showError(context.store, "Gaps", limit.error);
+    if (!limit.ok) return showError(context, "Gaps", limit.error);
     const asOf = parsedField(values, "asOf", "Day of the chase list", parseDate);
-    if (!asOf.ok) return showError(context.store, "Gaps", asOf.error);
+    if (!asOf.ok) return showError(context, "Gaps", asOf.error);
     const out = parsedField(values, "out", "Also write to", parseOut);
-    if (!out.ok) return showError(context.store, "Gaps", out.error);
+    if (!out.ok) return showError(context, "Gaps", out.error);
     context.work.stage("Running the deterministic rules");
     const result = await findGaps(engagement, context.deps, {
       asOf: asOf.value ?? today(context.deps.clock),
       out: out.value,
       limit: flagOf(values, "rulesOnly") ? undefined : (limit.value ?? GAP_CONTROLS),
     });
-    report(context.store, "Gaps", result, renderGapsText);
+    report(context, "Gaps", result, renderGapsText);
   },
 };
 
@@ -114,7 +114,7 @@ const review: TuiAction = {
   async run(context) {
     const engagement = opened(context);
     const minutes = idleMinutes(context.deps.env);
-    if (!minutes.ok) return showError(context.store, "Review", minutes.error);
+    if (!minutes.ok) return showError(context, "Review", minutes.error);
     const assessor = await nameFor(context);
     if (assessor === null) return;
     context.work.stage("Reviewing: q goes back to the conversation");
@@ -122,7 +122,7 @@ const review: TuiAction = {
       assessor,
       idleMinutes: minutes.value,
     });
-    report(context.store, "Review", result, renderReviewText);
+    report(context, "Review", result, renderReviewText);
     if (result.ok && result.value.idleLockedAfter !== null) context.app.lock("idle");
   },
 };
@@ -144,6 +144,7 @@ const ask: TuiAction = {
       opened(context),
       context.deps,
       typeof question === "string" ? question : "",
+      context.results,
     );
   },
 };

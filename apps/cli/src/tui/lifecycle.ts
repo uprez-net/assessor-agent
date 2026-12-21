@@ -2,12 +2,12 @@ import { aaError, err, ok, type Result } from "@aa/core";
 import type { ShellStore } from "@aa/ui";
 import { confirmDestroy } from "#src/commands/destroy.ts";
 import { createEngagement } from "#src/engagement/create.ts";
-import { destroyEngagement } from "#src/engagement/destroy.ts";
+import { type DestroyOptions, destroyEngagement } from "#src/engagement/destroy.ts";
 import { renderDestroyText, renderInitText } from "#src/engagement/render.ts";
 import { type OpenEngagement, openEngagement, type UnlockWith } from "#src/engagement/session.ts";
-import { askInitAnswers } from "#src/engagement/wizard.ts";
+import { askInitAnswers, type InitOptions } from "#src/engagement/wizard.ts";
 import type { CommandDeps } from "#src/program.ts";
-import { errorText, report } from "#src/tui/action.ts";
+import { errorText, type ReportTarget, report } from "#src/tui/action.ts";
 import { engagementName } from "#src/tui/header.ts";
 import type { Next } from "#src/tui/picker.ts";
 import type { WorkRunner } from "#src/tui/work.ts";
@@ -46,6 +46,34 @@ export async function unlockInto(
   return result ?? err(UNLOCK_STOPPED);
 }
 
+/**
+ * `aa init` with `options` (the wizard asks the rest through the prompter), then the engagement
+ * made and reported, with the recovery code shown only now. Its id, or null.
+ */
+export async function createWith(
+  target: ReportTarget,
+  runner: WorkRunner,
+  dataRoot: string,
+  options: InitOptions,
+  deps: CommandDeps,
+): Promise<string | null> {
+  const answers = await askInitAnswers(options, deps);
+  if (!answers.ok) {
+    target.failures?.("New engagement", answers.error);
+    target.store.append({ kind: "notice", text: errorText(answers.error), tone: "warning" });
+    return null;
+  }
+  let created: string | null = null;
+  await runner.run("Creating the engagement", false, async (work) => {
+    work.stage("Making the keys, the audit log and its first seal");
+    const result = await createEngagement(dataRoot, answers.value, deps);
+    if (report(target, "New engagement", result, renderInitText) && result.ok) {
+      created = result.value.engagementId;
+    }
+  });
+  return created;
+}
+
 const OPEN_NOW = "open";
 const BACK = "back";
 
@@ -59,19 +87,7 @@ export async function createInto(
   dataRoot: string,
   deps: CommandDeps,
 ): Promise<Next> {
-  const answers = await askInitAnswers({ recovery: true }, deps);
-  if (!answers.ok) {
-    store.append({ kind: "notice", text: errorText(answers.error), tone: "warning" });
-    return { kind: "pick" };
-  }
-  let created: string | null = null;
-  await runner.run("Creating the engagement", false, async (work) => {
-    work.stage("Making the keys, the audit log and its first seal");
-    const result = await createEngagement(dataRoot, answers.value, deps);
-    if (report(store, "New engagement", result, renderInitText) && result.ok) {
-      created = result.value.engagementId;
-    }
-  });
+  const created = await createWith({ store }, runner, dataRoot, { recovery: true }, deps);
   if (created === null) return { kind: "pick" };
   const moveOn = await store.ask({
     kind: "select",
@@ -105,16 +121,28 @@ export async function destroyFlow(
     store.append({ kind: "notice", text: errorText(confirmed.error), tone: "warning" });
     return false;
   }
+  const how = { recovery: false, publicKey: undefined };
+  return destroyWith({ store }, runner, dataRoot, id, how, deps);
+}
+
+/**
+ * `aa destroy` once confirmed: the passphrase or recovery code (asked through the prompter; the
+ * keychain alone is not enough), the signed record kept, the keys and files erased. Returns
+ * whether it was destroyed.
+ */
+export async function destroyWith(
+  target: ReportTarget,
+  runner: WorkRunner,
+  dataRoot: string,
+  id: string,
+  how: DestroyOptions,
+  deps: CommandDeps,
+): Promise<boolean> {
   let destroyed = false;
   await runner.run(`Destroying ${id}`, false, async (work) => {
     work.stage("Signing the destruction record, then erasing the keys and files");
-    const result = await destroyEngagement(
-      dataRoot,
-      id,
-      { recovery: false, publicKey: undefined },
-      deps,
-    );
-    destroyed = report(store, "Destroyed", result, renderDestroyText);
+    const result = await destroyEngagement(dataRoot, id, how, deps);
+    destroyed = report(target, "Destroyed", result, renderDestroyText);
   });
   return destroyed;
 }

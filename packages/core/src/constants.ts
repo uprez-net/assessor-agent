@@ -22,6 +22,7 @@ export const CliCommand = z.enum([
   "model",
   "support",
   "__parse",
+  "__gui",
 ]);
 export type CliCommand = z.infer<typeof CliCommand>;
 

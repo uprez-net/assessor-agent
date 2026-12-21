@@ -32,7 +32,7 @@ const listModels: TuiAction = {
   keywords: "aa model list config provider",
   fields: [],
   async run(context) {
-    report(context.store, "Models", ok(configReport(opened(context))), renderModelConfigText);
+    report(context, "Models", ok(configReport(opened(context))), renderModelConfigText);
   },
 };
 
@@ -47,7 +47,7 @@ const testModel: TuiAction = {
     const engagement = opened(context);
     context.work.stage("Sending one synthetic prompt (no evidence) to the chat model");
     const result = await runModelTest(engagement, "chat", context.deps);
-    report(context.store, "Model test", result, renderModelTestText);
+    report(context, "Model test", result, renderModelTestText);
   },
 };
 
@@ -60,7 +60,7 @@ const tierDefaults: TuiAction = {
   engagement: false,
   fields: [],
   async run(context) {
-    report(context.store, "Model defaults", ok(TIER_DEFAULTS), renderTierDefaultsText);
+    report(context, "Model defaults", ok(TIER_DEFAULTS), renderTierDefaultsText);
   },
 };
 

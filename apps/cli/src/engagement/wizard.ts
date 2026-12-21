@@ -24,6 +24,9 @@ import {
 } from "#src/engagement/wizard-help.ts";
 import { askInitModel, type InitModelOptions } from "#src/model/init-choice.ts";
 
+/** The wizard's question about a recovery key, so a front end that already asked can answer it. */
+export const RECOVERY_PROMPT = "Make a recovery key (recommended)?";
+
 /** The local model server the wizard offers first: llama.cpp's `llama-server` on its own port. */
 export const DEFAULT_ENDPOINT = "http://127.0.0.1:8080/v1";
 
@@ -228,8 +231,7 @@ export async function askInitAnswers(
   const recovery = await answer(
     options.recovery ? undefined : false,
     deps,
-    () =>
-      deps.prompter.confirm({ message: "Make a recovery key (recommended)?", help: RECOVERY_HELP }),
+    () => deps.prompter.confirm({ message: RECOVERY_PROMPT, help: RECOVERY_HELP }),
     ok(true),
   );
   if (!recovery.ok) return recovery;

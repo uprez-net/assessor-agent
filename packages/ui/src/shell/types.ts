@@ -1,3 +1,4 @@
+import type { ActionSpec, FieldChoice, FieldSpec, FieldValue, FieldValues } from "@aa/core";
 import type { ReviewScreenProps } from "#src/review/ReviewScreen.tsx";
 
 /**
@@ -73,43 +74,13 @@ export interface Busy {
   readonly progress?: { readonly done: number; readonly total: number } | undefined;
 }
 
+/**
+ * The choices, fields and filled forms of the app's forms and dialogs: defined once in
+ * `packages/core`, which the desktop app (P14) shares.
+ */
+export type { FieldSpec, FieldValue, FieldValues } from "@aa/core";
 /** One choice of a select dialog or field. */
-export interface Choice {
-  readonly value: string;
-  readonly label: string;
-  /** A second, dimmer line of detail, such as "hosted" or "the current choice". */
-  readonly hint?: string | undefined;
-}
-
-/** One field of a form. */
-export type FieldSpec =
-  | {
-      readonly kind: "text";
-      readonly name: string;
-      readonly label: string;
-      readonly required?: boolean | undefined;
-      readonly placeholder?: string | undefined;
-      readonly hint?: string | undefined;
-      readonly initial?: string | undefined;
-    }
-  | {
-      readonly kind: "select";
-      readonly name: string;
-      readonly label: string;
-      readonly choices: readonly Choice[];
-      readonly hint?: string | undefined;
-      readonly initial?: string | undefined;
-    }
-  | {
-      readonly kind: "toggle";
-      readonly name: string;
-      readonly label: string;
-      readonly hint?: string | undefined;
-      readonly initial?: boolean | undefined;
-    };
-
-export type FieldValue = string | boolean;
-export type FieldValues = Readonly<Record<string, FieldValue>>;
+export type Choice = FieldChoice;
 
 /** A question the work in hand asks the assessor, shown in place of the input box. */
 export type Dialog =
@@ -161,21 +132,7 @@ export type DialogAnswer =
   { readonly ok: true; readonly value: FieldValue | FieldValues } | { readonly ok: false };
 
 /** One thing the assessor can do: a palette entry, a slash command and, with fields, a form. */
-export interface ActionSpec {
-  readonly id: string;
-  readonly title: string;
-  /** The palette's section, such as "Evidence" or "Outputs". */
-  readonly group: string;
-  /** `/name` in the input box; left out for an action reached only from the palette. */
-  readonly slash?: string | undefined;
-  /** Extra words the palette's fuzzy match reads, such as the CLI command (`aa rfi add`). */
-  readonly keywords?: string | undefined;
-  readonly fields: readonly FieldSpec[];
-  /** The field that the words after `/name` fill, such as the query of `/search`. */
-  readonly restField?: string | undefined;
-  /** The shortcut shown beside it, such as "Ctrl-O". */
-  readonly shortcut?: string | undefined;
-}
+export type { ActionSpec } from "@aa/core";
 
 /** What fills the screen: the conversation, or the review screen shown inside the app. */
 export type ShellView =

@@ -5,7 +5,7 @@ import { askQuestion, BAD_QUESTION, MAX_QUESTION_CHARS } from "#src/commands/ask
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import { shown } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
-import { errorText } from "#src/tui/action.ts";
+import { errorText, type ResultSink } from "#src/tui/action.ts";
 
 /** Who answered and from what, under the answer. */
 const byLine = (report: AskReport): string =>
@@ -41,12 +41,16 @@ export function showAnswer(store: ShellStore, report: AskReport): void {
   store.append({ kind: "output", title: "No answer", text: renderAskText(report).trimEnd(), tone });
 }
 
-/** A question typed in the input box: the user's turn, then the model's answer from the evidence. */
+/**
+ * A question typed in the input box: the user's turn, then the model's answer from the evidence.
+ * The report itself, as `aa ask --json` prints it, also goes to `results` when given (P14-T2).
+ */
 export async function chat(
   store: ShellStore,
   opened: OpenEngagement,
   deps: CommandDeps,
   question: string,
+  results?: ResultSink,
 ): Promise<void> {
   const typed = question.trim();
   store.append({ kind: "user", text: shown(typed) });
@@ -55,6 +59,7 @@ export async function chat(
     return;
   }
   const result = await askQuestion(opened, deps, typed);
+  if (result.ok) results?.("Ask", result.value);
   if (result.ok) showAnswer(store, result.value);
   else
     store.append({
