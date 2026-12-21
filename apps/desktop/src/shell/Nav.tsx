@@ -1,3 +1,4 @@
+import appIcon from "#src/assets/app-icon-64.png";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
 import { NEEDS_ENGAGEMENT, SCREEN_LABELS } from "#src/shell/labels.ts";
 import { SCREENS } from "#src/state/controller.ts";
@@ -9,7 +10,9 @@ export function Nav() {
   const open = useAppState((state) => state.engagement !== null);
   return (
     <nav className="nav" aria-label="Screens">
-      <p className="nav-brand">Assessor Agent</p>
+      <p className="nav-brand">
+        <img src={appIcon} alt="" width={24} height={24} /> Assessor Agent
+      </p>
       <ul>
         {SCREENS.map((id) => {
           const locked = !open && NEEDS_ENGAGEMENT.has(id);

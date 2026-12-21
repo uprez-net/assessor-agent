@@ -125,8 +125,14 @@ h2 {
   padding: 1rem 0.75rem;
 }
 .nav-brand {
-  margin: 0 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0.75rem 1.25rem;
   font-weight: 600;
+}
+.nav-brand img {
+  border-radius: 0.3rem;
 }
 .nav ul {
   list-style: none;
