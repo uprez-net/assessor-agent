@@ -146,7 +146,9 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
         <ControlList state={state} onSelect={(cursor) => setState(moveTo(state, cursor))} />
         <div>
           {item === undefined ? (
-            <EmptyState title="No control matches the filters" />
+            <EmptyState title="No control matches the filters" icon="search">
+              Clear a filter or widen the search to see more controls.
+            </EmptyState>
           ) : (
             <>
               <div className="form-actions">

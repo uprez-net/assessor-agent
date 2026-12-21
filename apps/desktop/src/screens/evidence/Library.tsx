@@ -25,7 +25,10 @@ export function Library({
       onOpen={onOpen}
       highlighted={(item) => added.has(item.id)}
       empty={
-        <EmptyState title="No evidence yet">Drop files or folders above to add some.</EmptyState>
+        <EmptyState title="No evidence yet" icon="evidence">
+          Drop files, folders or ZIP archives above, or type their paths, then choose Add the
+          evidence.
+        </EmptyState>
       }
       columns={[
         { key: "name", label: "Name", value: (item) => item.name },

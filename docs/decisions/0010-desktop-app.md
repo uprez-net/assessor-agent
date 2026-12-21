@@ -77,7 +77,7 @@ P6 is relaxed for the desktop app only: it may depend on WebKitGTK (Linux) and t
 
 ### Evidence library
 
-A read-only `evidence.list` request (and `evidence.detail` for one file's chunks and its possible prompt injection flags, FR-15) lists the stored evidence for the Evidence library screen: display name, media type, size, label, supplier, ingest date and chunk count, decrypted only in the sidecar.
+A read-only `evidence.list` request (and `evidence.detail` for one file's chunks and its possible prompt injection flags, FR-15) lists the stored evidence for the Evidence library screen: display name, media type, size, label, supplier, ingest date and chunk count, decrypted only in the sidecar. A read-only `evidence.check` request (#257) says whether each path queued for ingest is a folder, a ZIP archive, a file, missing or unreadable, with the same check `aa ingest` makes; it reads no file's contents and needs no engagement open, and the webview never reads files itself.
 
 ### Signing
 

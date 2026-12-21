@@ -50,9 +50,13 @@ export function HeaderBar() {
         </span>
       </Tooltip>
       {hosted && (
-        <Badge tone="warning" icon="hosted">
-          Hosted model
-        </Badge>
+        <Tooltip text="A hosted model is in use: questions and evidence excerpts go to that service over the internet">
+          <span className="header-badge">
+            <Badge tone="warning" icon="hosted">
+              Hosted model
+            </Badge>
+          </span>
+        </Tooltip>
       )}
       <span className="header-spacer" />
       <span className="header-details">
@@ -101,13 +105,15 @@ export function HeaderBar() {
           </button>
         </div>
       </span>
-      <button
-        type="button"
-        className="button button-quiet"
-        onClick={() => void app.request({ request: "lock" })}
-      >
-        <Icon name="lock" /> Lock
-      </button>
+      <Tooltip text="Lock the engagement now (Ctrl-Shift-L, or Cmd-Shift-L on a Mac)">
+        <button
+          type="button"
+          className="button button-quiet"
+          onClick={() => void app.request({ request: "lock" })}
+        >
+          <Icon name="lock" /> Lock
+        </button>
+      </Tooltip>
     </header>
   );
 }
