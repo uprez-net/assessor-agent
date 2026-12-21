@@ -32,7 +32,8 @@ There is no default: a file without a `bump` fails the check.
 
 1. On a branch from `staging`, write `changelog/next.md` like the example above.
 2. Run `bun run release prepare`. It reads the bump, sets the new version in
-   `apps/cli/package.json` and `bun.lock`, and renames the file `changelog/v<version>.md`.
+   `apps/cli/package.json`, the desktop app's `package.json`, `tauri.conf.json` and `Cargo.toml`,
+   `bun.lock` and `Cargo.lock`, and renames the file `changelog/v<version>.md`.
 3. Merge that into `staging`, then open the pull request from `staging` into `main`.
 
 CI's static checks job (part of the required verify check) fails a pull request into `main`

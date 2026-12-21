@@ -1,6 +1,6 @@
 {
   "name": "@aa/desktop",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Tauri desktop app: the webview over the aa sidecar (decision 0010)",
