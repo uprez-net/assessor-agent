@@ -78,7 +78,7 @@ const askedServers = (driver: GuiDriver): string[] =>
   driver.events
     .filter((event): event is GuiEventOf<"stage"> => event.event === "stage")
     .map((event) => event.label)
-    .filter((label) => label.startsWith("Asking "));
+    .filter((label) => label.startsWith("Asking ") && label.endsWith(" which models it offers"));
 
 const moveOn = (prompt: Prompt): string | undefined =>
   prompt.choices?.some((choice) => choice.value === SETUP_MOVES.continue)

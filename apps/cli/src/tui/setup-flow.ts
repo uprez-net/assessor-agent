@@ -157,7 +157,9 @@ async function server(context: ActionContext, found: Found, allowHosted: boolean
     return null;
   }
   found.answers = answers;
-  context.work.stage(`Asking ${new URL(choice.value.endpoint).host} which models it offers`);
+  // A hosted provider is not contacted by setup, so it is not said to be asked.
+  if (!choice.value.hosted)
+    context.work.stage(`Asking ${new URL(choice.value.endpoint).host} which models it offers`);
   found.server = await checkServer(choice.value, context.deps.env);
   const { status, detail } = found.server;
   show(
