@@ -11,6 +11,7 @@ export const SCREEN_LABELS: Readonly<Record<Screen, string>> = {
   rfis: "RFIs",
   memory: "Memory",
   outputs: "Outputs",
+  models: "Models",
   settings: "Settings",
   system: "System",
 };

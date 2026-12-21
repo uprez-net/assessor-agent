@@ -1,6 +1,8 @@
-import { ok, TIER_DEFAULTS } from "@aa/core";
+import { ModelRole, ok, TIER_DEFAULTS } from "@aa/core";
 import { configReport } from "#src/model/config.ts";
+import { forgetModelKey } from "#src/model/forget-key.ts";
 import {
+  renderForgetKeyText,
   renderModelConfigText,
   renderModelTestText,
   renderTierDefaultsText,
@@ -64,9 +66,42 @@ const tierDefaults: TuiAction = {
   },
 };
 
+/** `aa model forget-key`: the keychain's API key for a role's provider removed, audited first. */
+const forgetKey: TuiAction = {
+  id: "model-forget-key",
+  title: "Forget the API key the OS keychain holds for a role",
+  group: GROUP,
+  slash: "model-forget-key",
+  keywords: "aa model forget-key remove delete api key keychain",
+  fields: [
+    {
+      kind: "select",
+      name: "role",
+      label: "Whose key",
+      choices: ModelRole.options.map((role) => ({ value: role, label: `The ${role} model's` })),
+    },
+  ],
+  async run(context, values) {
+    const role = ModelRole.safeParse(values.role);
+    const confirmed = await context.store.ask({
+      kind: "confirm",
+      title: "Remove the API key from the OS keychain?",
+      message:
+        "The removal is recorded in the audit log first. The role keeps its provider; set a key again with Choose model before its next call. Every engagement that uses this provider and server shares the key.",
+      danger: true,
+      initial: false,
+    });
+    if (!confirmed.ok || confirmed.value !== true || !role.success) return;
+    const result = await forgetModelKey(opened(context), role.data, context.deps);
+    report(context, "Forget API key", result, renderForgetKeyText);
+    context.app.refreshHeader();
+  },
+};
+
 export const MODEL_ACTIONS: readonly TuiAction[] = [
   chooseModel,
   listModels,
   testModel,
   tierDefaults,
+  forgetKey,
 ];

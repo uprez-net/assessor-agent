@@ -26,6 +26,7 @@ export const SCREENS = [
   "rfis",
   "memory",
   "outputs",
+  "models",
   "settings",
   "system",
 ] as const;

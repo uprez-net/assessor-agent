@@ -1,6 +1,7 @@
 import type { FieldValues } from "@aa/core";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
+import { EmptyState } from "#src/kit/Feedback.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
 import { RunResult } from "#src/kit/RunResult.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
@@ -14,6 +15,8 @@ export interface ActionPanelProps {
   readonly submitLabel?: string;
   readonly initial?: FieldValues;
   readonly onDone?: (ran: Ran) => void;
+  /** Runs once when shown, for an action with no fields that only reads, such as a list. */
+  readonly autoRun?: boolean;
 }
 
 /**
@@ -27,18 +30,40 @@ export function ActionPanel({
   submitLabel = "Run",
   initial,
   onDone,
+  autoRun = false,
 }: ActionPanelProps) {
   const app = useApp();
   const spec = useAppState((state) => state.actions.find((action) => action.id === actionId));
   const busy = useAppState((state) => state.work !== null);
   const [ran, setRan] = useState<Ran | null>(null);
+  const open = useAppState((state) => state.engagement !== null);
   const titleId = useId();
-  if (spec === undefined) return <p className="empty">Loading the actions…</p>;
+  const blocked = spec?.engagement === true && !open;
   const run = async (values: FieldValues) => {
+    if (spec === undefined) return;
     const result = await app.run(spec.id, values, spec.title);
     setRan(result);
     onDone?.(result);
   };
+  const shouldAutoRun = autoRun && spec !== undefined && !blocked && spec.fields.length === 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once when the action can run
+  useEffect(() => {
+    if (shouldAutoRun) void run({});
+  }, [shouldAutoRun]);
+  if (spec === undefined) return <p className="empty">Loading the actions…</p>;
+  if (blocked)
+    return (
+      <EmptyState
+        title={spec.title}
+        action={
+          <button type="button" className="button" onClick={() => app.go("home")}>
+            Open an engagement
+          </button>
+        }
+      >
+        This needs an engagement open.
+      </EmptyState>
+    );
   const data = ran === null ? undefined : resultData(ran.reply, spec.id);
   return (
     <section className="panel" aria-labelledby={titleId}>

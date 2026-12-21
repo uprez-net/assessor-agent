@@ -7,6 +7,9 @@ export interface ActionChoice {
   /** A short name for the switcher; the action's own title heads its panel. */
   readonly label: string;
   readonly intro?: ReactNode;
+  /** Runs at once when chosen: a list or a report that only reads. */
+  readonly autoRun?: boolean;
+  readonly submitLabel?: string;
 }
 
 /**
@@ -42,7 +45,13 @@ export function ActionScreen({
         ))}
       </fieldset>
       {choice !== undefined && (
-        <ActionPanel key={choice.id} actionId={choice.id} intro={choice.intro} />
+        <ActionPanel
+          key={choice.id}
+          actionId={choice.id}
+          intro={choice.intro}
+          autoRun={choice.autoRun === true}
+          {...(choice.submitLabel !== undefined && { submitLabel: choice.submitLabel })}
+        />
       )}
     </>
   );
