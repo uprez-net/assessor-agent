@@ -7,11 +7,11 @@ import type { ChunkDraft } from "#src/chunk.ts";
  * email text, its `chunk_contexts` row (#271, #272), which names the chunk and so follows it.
  */
 export function chunkRows(fileId: EvidenceFileId, drafts: readonly ChunkDraft[]): TableRecord[] {
-  return drafts.flatMap(({ quoted, ...draft }) => {
+  return drafts.flatMap(({ quoted, context, ...draft }) => {
     const chunk = { id: ChunkId.generate(), fileId, ...draft };
     const beside =
-      quoted === true
-        ? [tableRecord(CHUNK_CONTEXTS_TABLE, { id: chunk.id, context: "", quoted: true })]
+      quoted === true || context !== ""
+        ? [tableRecord(CHUNK_CONTEXTS_TABLE, { id: chunk.id, context, quoted: quoted === true })]
         : [];
     return [tableRecord(CHUNKS_TABLE, chunk), ...beside];
   });

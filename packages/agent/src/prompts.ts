@@ -2,6 +2,7 @@ import { PromptVersion } from "@aa/core";
 import askFile from "../prompts/ask.md" with { type: "text" };
 import askV1File from "../prompts/ask-v1.md" with { type: "text" };
 import proposeFile from "../prompts/propose.md" with { type: "text" };
+import proposeV1File from "../prompts/propose-v1.md" with { type: "text" };
 
 /**
  * The agent's prompts (BUILD-SPEC, Agent loop, Prompts): Markdown files in `prompts/`, each with
@@ -45,4 +46,7 @@ export const ASK_PROMPTS: readonly VersionedPrompt[] = [parsePrompt(askV1File), 
  * Every proposal prompt version the tuning loop compares (P5-T6), newest last. A changed prompt
  * is a new version file added here, so the evaluation runs it beside the one in use.
  */
-export const PROPOSE_PROMPTS: readonly VersionedPrompt[] = [PROPOSE_PROMPT];
+export const PROPOSE_PROMPTS: readonly VersionedPrompt[] = [
+  parsePrompt(proposeV1File),
+  PROPOSE_PROMPT,
+];

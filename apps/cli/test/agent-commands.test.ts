@@ -47,13 +47,13 @@ describe("aa map", () => {
     ]);
     expect(report.proposals.some((p) => p.citations.length > 0)).toBe(true);
     for (const proposal of report.proposals) {
-      expect(proposal.promptVersion as string).toBe("propose@1");
+      expect(proposal.promptVersion as string).toBe("propose@2");
       // Every citation kept is a span the guards found, quoted from the chunk's own text.
       for (const span of proposal.citations) expect(span.quote).not.toBe(MADE_UP_QUOTE);
     }
     expect(report.engineRecord.at(-1)).toMatchObject({
       step: "Control proposals",
-      engine: { kind: "model", model: "default", promptVersion: "propose@1" },
+      engine: { kind: "model", model: "default", promptVersion: "propose@2" },
       status: "done",
     });
     const trail = await actions(setup);

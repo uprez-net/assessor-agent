@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { EvidenceFileId } from "@aa/core";
-import { CHUNK_CONTEXTS_TABLE, CHUNKS_TABLE } from "@aa/store";
+import { CHUNKS_TABLE } from "@aa/store";
 import { chunkSegments } from "#src/chunk.ts";
 import { chunkRows } from "#src/chunk-rows.ts";
 
@@ -18,13 +18,12 @@ describe("chunkRows", () => {
     ]);
     const fileId = EvidenceFileId.generate();
     const rows = chunkRows(fileId, drafts);
-    expect(rows.map((row) => row.table)).toEqual([
-      CHUNKS_TABLE,
-      CHUNKS_TABLE,
-      CHUNK_CONTEXTS_TABLE,
-    ]);
-    const [, quotedChunk, context] = rows;
-    expect(context?.record).toEqual({ id: quotedChunk?.record.id, context: "", quoted: true });
+    // Every chunk here has a context (the label is sticky), so each is followed by its row.
+    const tables = rows.map((row) => (row.table === CHUNKS_TABLE ? "chunk" : row.table.table));
+    expect(tables).toEqual(["chunk", "chunk_contexts", "chunk", "chunk_contexts"]);
+    const [own, ownContext, quotedChunk, context] = rows;
+    expect(ownContext?.record).toEqual({ id: own?.record.id, context: "Email", quoted: false });
+    expect(context?.record).toEqual({ id: quotedChunk?.record.id, context: "Email", quoted: true });
     expect(quotedChunk?.record).not.toHaveProperty("quoted");
     expect(quotedChunk?.record).not.toHaveProperty("label");
   });

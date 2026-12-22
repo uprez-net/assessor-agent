@@ -199,9 +199,10 @@ function parsedParts(taken: Taken & { parsed: Result<ParseOutput> }) {
     return { status: "failed" as const, failure, mediaType, entries: undefined, drafts: [] };
   }
   const output = taken.parsed.value;
-  const drafts: ChunkDraft[] = chunkSegments(output.segments);
+  const source = taken.originalPath;
+  const drafts: ChunkDraft[] = chunkSegments(output.segments, undefined, source);
   for (const entry of output.entries ?? [])
-    drafts.push(...chunkSegments(entry.segments, entry.path));
+    drafts.push(...chunkSegments(entry.segments, entry.path, source));
   return {
     status: output.status === "needs_ocr" ? ("needs_ocr" as const) : ("parsed" as const),
     failure: undefined,

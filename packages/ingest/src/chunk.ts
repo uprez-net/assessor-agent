@@ -1,5 +1,6 @@
 import type { Chunk, EntryPath, ParsedSegment } from "@aa/core";
 import { boundingRange } from "#src/cells.ts";
+import { contextHeader, type Place, placed } from "#src/chunk-context.ts";
 
 /**
  * Chunking (BUILD-SPEC, Local index: about 400 tokens, split on headings, paragraphs and table
@@ -16,10 +17,13 @@ export const OVERLAP_TOKENS = 60;
 const HEADING_BREAK_TOKENS = 100;
 
 /**
- * A chunk before it has ids: what `Chunk` holds besides `id` and `fileId`, and whether it is text
- * an email quotes, which is stored beside it (`ChunkContext`).
+ * A chunk before it has ids: what `Chunk` holds besides `id` and `fileId`, and what is stored
+ * beside it (`ChunkContext`): its context header and whether it is text an email quotes.
  */
-export type ChunkDraft = Omit<Chunk, "id" | "fileId"> & { readonly quoted?: true };
+export type ChunkDraft = Omit<Chunk, "id" | "fileId"> & {
+  readonly context: string;
+  readonly quoted?: true;
+};
 
 /**
  * A token as the chunker counts it: a run of letters, digits and underscores, or any other
@@ -35,7 +39,8 @@ export const countTokens = (text: string): number => {
   return count;
 };
 
-type Piece = ParsedSegment & { readonly tokens: number };
+type Placed = ParsedSegment & { readonly place: Place };
+type Piece = Placed & { readonly tokens: number };
 
 /** Counts line breaks up to offsets that only move forward, so a long text is read once. */
 function lineCounter(text: string) {
@@ -60,7 +65,7 @@ function lineCounter(text: string) {
  * once, in order, keeping only the windows still open (at most two), so a long segment costs
  * no more than its pieces.
  */
-function piecesOf(segment: ParsedSegment): Piece[] {
+function piecesOf(segment: Placed): Piece[] {
   const { confidence: _confidence, label: _label, ...fields } = segment;
   const { text, lineStart } = segment;
   const total = countTokens(text);
@@ -103,8 +108,15 @@ function piecesOf(segment: ParsedSegment): Piece[] {
 const isHeading = (piece: Piece) => /^#{1,6}\s/.test(piece.text);
 const isRow = (piece: Piece) => piece.cellRange !== undefined;
 
-/** One chunk from a run of pieces of one page: their text, and positions spanning them all. */
-function draftOf(pieces: readonly Piece[], entryPath: EntryPath | undefined): ChunkDraft {
+/**
+ * One chunk from a run of pieces of one page: their text, positions spanning them all, and the
+ * context header of the first piece's place.
+ */
+function draftOf(
+  pieces: readonly Piece[],
+  entryPath: EntryPath | undefined,
+  source: string | undefined,
+): ChunkDraft {
   const text = pieces
     .map((piece, i) => {
       const before = pieces[i - 1];
@@ -127,6 +139,7 @@ function draftOf(pieces: readonly Piece[], entryPath: EntryPath | undefined): Ch
     ...(ends.length === 0 ? {} : { lineEnd: Math.max(...ends) }),
     ...(cellRange === undefined ? {} : { cellRange }),
     ...(quoted === undefined ? {} : { quoted }),
+    context: contextHeader(source, entryPath, pieces[0]?.place ?? {}),
     tokens: pieces.reduce((sum, piece) => sum + piece.tokens, 0),
   };
 }
@@ -146,20 +159,22 @@ function overlapOf(pieces: readonly Piece[]): Piece[] {
 
 /**
  * The chunks of one file's segments, in order. `entryPath` names the file inside an archive or
- * email they came from, for the chunks of an inner file. No chunk is longer than `CHUNK_TOKENS`
- * or crosses a page, and segments with no tokens give no chunk.
+ * email they came from, for the chunks of an inner file; `source`, the evidence file's stored
+ * path, for the context header. No chunk is longer than `CHUNK_TOKENS` or crosses a page, and
+ * segments with no tokens give no chunk.
  */
 export function chunkSegments(
   segments: readonly ParsedSegment[],
   entryPath?: EntryPath,
+  source?: string,
 ): ChunkDraft[] {
   const drafts: ChunkDraft[] = [];
   let current: Piece[] = [];
   let tokens = 0;
   const flush = () => {
-    if (current.length > 0) drafts.push(draftOf(current, entryPath));
+    if (current.length > 0) drafts.push(draftOf(current, entryPath, source));
   };
-  for (const piece of segments.flatMap(piecesOf)) {
+  for (const piece of placed(segments).flatMap(piecesOf)) {
     const first = current[0];
     // A page, or a switch between an email's own text and what it quotes, starts a new chunk.
     const newPage =

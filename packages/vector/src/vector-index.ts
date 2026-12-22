@@ -1,6 +1,7 @@
 import {
   aaError,
   type ChunkId,
+  contextualText,
   type Embedder,
   err,
   MAX_EMBED_TEXTS,
@@ -20,7 +21,7 @@ import {
   openSignCodes,
   signCodesOf,
 } from "@aa/crypto";
-import { CHUNKS_TABLE, type EngagementStore } from "@aa/store";
+import { CHUNK_CONTEXTS_TABLE, CHUNKS_TABLE, type EngagementStore } from "@aa/store";
 import {
   appendToShard,
   type NewVector,
@@ -116,11 +117,22 @@ async function loadSigns(
   return ok(table);
 }
 
-/** The text of each chunk that still exists, with its id, read in one query. */
+/**
+ * What is embedded for each chunk that still exists, with its id: its context header and its
+ * text (`contextualText`, #272). Two queries for the whole batch.
+ */
 async function texts(store: EngagementStore, ids: readonly ChunkId[]) {
   const chunks = await store.getMany(CHUNKS_TABLE, ids);
   if (!chunks.ok) return chunks;
-  return ok(chunks.value.map((chunk) => ({ chunkId: chunk.id, text: chunk.text })));
+  const contexts = await store.getMany(CHUNK_CONTEXTS_TABLE, ids);
+  if (!contexts.ok) return contexts;
+  const byId = new Map(contexts.value.map((row) => [row.id, row.context]));
+  return ok(
+    chunks.value.map((chunk) => ({
+      chunkId: chunk.id,
+      text: contextualText(chunk.text, byId.get(chunk.id)),
+    })),
+  );
 }
 
 /** The vector index of `store`, whose engagement `session` has unlocked. */

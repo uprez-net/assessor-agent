@@ -23,7 +23,7 @@ import {
 import { PROPOSE_PROMPT } from "#src/prompts.ts";
 import { type Proposed, proposeAndVerify } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
-import { type AgentSources, findingsFor, spanData } from "#src/sources.ts";
+import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts";
 import { memoryData, toolBox } from "#src/tools.ts";
 
 /**
@@ -160,7 +160,7 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
         detail,
       })),
       memory: memoryData(memory.value),
-      evidence: chunks.map((chunk) => spanData(chunk, paths)),
+      evidence: hits.value.map((hit) => placedSpanData(hit, paths)),
     }),
   );
   if (!proposed.ok) return proposed;

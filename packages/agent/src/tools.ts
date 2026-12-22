@@ -17,7 +17,7 @@ import {
 } from "@aa/core";
 import { z } from "zod";
 import type { Sent } from "#src/sent.ts";
-import { type AgentSources, findingsFor, spanData } from "#src/sources.ts";
+import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts";
 
 /**
  * The read-only tool registry (BUILD-SPEC, Agent loop and Tool rules): six tools the model may
@@ -59,10 +59,13 @@ const OptionalControl = z.strictObject({ ismId: IsmId.optional() });
 const controlOf = (input: { ismId?: string | undefined }, scope: ToolScope) =>
   input.ismId === undefined ? scope.control : scope.sources.control(input.ismId);
 
-const spans = (chunks: readonly Chunk[], scope: ToolScope): ToolOutput => ({
-  data: { spans: chunks.map((chunk) => spanData(chunk, scope.paths)) },
-  results: chunks.length,
-  chunks,
+const spans = (
+  hits: readonly { readonly chunk: Chunk; readonly context?: string | undefined }[],
+  scope: ToolScope,
+): ToolOutput => ({
+  data: { spans: hits.map((hit) => placedSpanData(hit, scope.paths)) },
+  results: hits.length,
+  chunks: hits.map((hit) => hit.chunk),
 });
 
 const notFound = (what: string): ToolOutput => ({ data: { error: `No ${what}.` }, results: 0 });
@@ -76,14 +79,7 @@ const REGISTRY: Readonly<Record<AgentToolName, ToolSpec<unknown>>> = {
     }),
     run: async ({ query, limit }, scope) => {
       const hits = await scope.sources.search(query, limit ?? 5);
-      return hits.ok
-        ? ok(
-            spans(
-              hits.value.map((hit) => hit.chunk),
-              scope,
-            ),
-          )
-        : hits;
+      return hits.ok ? ok(spans(hits.value, scope)) : hits;
     },
   }),
   read_span: tool({
@@ -95,7 +91,9 @@ const REGISTRY: Readonly<Record<AgentToolName, ToolSpec<unknown>>> = {
       const chunk = await scope.sources.evidence.chunk(id.data);
       if (!chunk.ok) return chunk;
       return ok(
-        chunk.value === null ? notFound("span with that spanId") : spans([chunk.value], scope),
+        chunk.value === null
+          ? notFound("span with that spanId")
+          : spans([{ chunk: chunk.value }], scope),
       );
     },
   }),
