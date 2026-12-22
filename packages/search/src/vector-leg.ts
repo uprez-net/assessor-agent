@@ -3,6 +3,7 @@ import {
   type AaErrorCode,
   aaError,
   type Embedder,
+  embeddingProfileFor,
   err,
   type KeywordOnlyReason,
   type ModelName,
@@ -13,13 +14,6 @@ import {
 import type { EngagementSession } from "@aa/crypto";
 import type { EngagementStore } from "@aa/store";
 import { headerFor, INDEX_MISMATCH, openVectorIndex, type VectorIndex } from "@aa/vector";
-
-/**
- * The instruction Qwen3-Embedding (the spec's embedding model) expects before a query; documents
- * are embedded as they are (BUILD-SPEC search pipeline step 3).
- */
-export const QUERY_INSTRUCTION =
-  "Instruct: Given a question about an IRAP assessment, retrieve the evidence passages that answer it\nQuery: ";
 
 /** The vector leg, ready: the synced index and the query's embedding. */
 export interface ReadyVectorLeg {
@@ -55,16 +49,22 @@ export const modelUnavailable = (error: AaError): boolean => UNAVAILABLE.has(err
 const keywordOnly = (reason: KeywordOnlyReason, embedded = 0): Result<VectorLeg> =>
   ok({ ready: false, reason, embedded });
 
-/** `text` embedded as a query, and the index header that this model's reply gives. */
+/**
+ * `text` embedded as a query, with the query prefix of the model's embedding profile (Qwen3's
+ * instruction, bge's, nomic's `search_query: `, e5's `query: `, or none; decision 0011), and the
+ * index header that this model's reply gives.
+ */
 export async function embedQuery(
   embedder: Embedder,
   model: ModelName,
   text: string,
 ): Promise<Result<{ embedding: Float32Array; expected: VectorIndexHeader }>> {
-  const reply = await embedder.embed({ texts: [`${QUERY_INSTRUCTION}${text}`] });
+  const { queryPrefix } = embeddingProfileFor(model);
+  const reply = await embedder.embed({ texts: [`${queryPrefix}${text}`] });
   if (!reply.ok) return reply;
   const embedding = reply.value.vectors[0] ?? new Float32Array(0);
-  return ok({ embedding, expected: headerFor(model, reply.value.serverModel, embedding.length) });
+  const expected = headerFor(model, reply.value.serverModel, embedding.length);
+  return expected.ok ? ok({ embedding, expected: expected.value }) : expected;
 }
 
 /**

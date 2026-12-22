@@ -47,6 +47,11 @@ export interface ProviderProfile {
   readonly auth: AuthStyle;
   readonly embeddings: EmbeddingsSupport;
   /**
+   * True when the provider forwards the OpenAI `dimensions` field of an embeddings request, so a
+   * Matryoshka model whose profile takes it returns the stored length itself (decision 0011).
+   */
+  readonly embeddingDimensions: boolean;
+  /**
    * True when the provider honours `response_format: { type: "json_schema" }`. Otherwise it is
    * not sent: the schema goes in a JSON-only instruction instead (A1-T3, `#src/structured.ts`),
    * and the reply is still parsed with the zod schema and repaired once.
@@ -68,6 +73,7 @@ const localServer = (provider: ModelProvider): ProviderProfile => ({
   keyVariable: null,
   auth: "bearer",
   embeddings: "yes",
+  embeddingDimensions: false,
   jsonSchema: true,
   maxTokensField: "max_tokens",
   seed: true,
@@ -95,6 +101,10 @@ const localServer = (provider: ModelProvider): ProviderProfile => ({
  *   on most language models (each lists `structured_outputs` in `supported_parameters`, so a
  *   model's own entry decides when it is known); `max_tokens`; no model lists `seed`, so it is
  *   not sent; `temperature` on most, and a model marked otherwise has it left out.
+ * - `dimensions` on embeddings: documented by OpenAI, OpenRouter (its embeddings request schema)
+ *   and the Vercel AI Gateway ("auto-mapped to each provider's expected field"), checked on
+ *   22 December 2026; Gemini's OpenAI-compatible page shows none (its native API calls it
+ *   `output_dimensionality`), so it is not sent there and the vector is shortened when stored.
  * - `openai-compatible` (Groq, Mistral, Together, Azure OpenAI, ...): only the common core of the
  *   request is assumed, so neither `json_schema` nor `seed` is sent.
  * A server that refuses `json_schema` with HTTP 400 anyway is asked once more with the
@@ -109,6 +119,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "OPENAI_API_KEY",
     auth: "bearer",
     embeddings: "yes",
+    embeddingDimensions: true,
     jsonSchema: true,
     maxTokensField: "max_completion_tokens",
     seed: true,
@@ -119,6 +130,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "ANTHROPIC_API_KEY",
     auth: "bearer",
     embeddings: "no",
+    embeddingDimensions: false,
     jsonSchema: false,
     maxTokensField: "max_tokens",
     seed: false,
@@ -129,6 +141,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "GEMINI_API_KEY",
     auth: "bearer",
     embeddings: "yes",
+    embeddingDimensions: false,
     jsonSchema: true,
     maxTokensField: "max_tokens",
     seed: false,
@@ -139,6 +152,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "OPENROUTER_API_KEY",
     auth: "bearer",
     embeddings: "yes",
+    embeddingDimensions: true,
     jsonSchema: false,
     maxTokensField: "max_tokens",
     seed: false,
@@ -149,6 +163,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "AI_GATEWAY_API_KEY",
     auth: "bearer",
     embeddings: "yes",
+    embeddingDimensions: true,
     jsonSchema: true,
     maxTokensField: "max_tokens",
     seed: false,
@@ -159,6 +174,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: null,
     auth: "bearer",
     embeddings: "if_offered",
+    embeddingDimensions: false,
     jsonSchema: false,
     maxTokensField: "max_tokens",
     seed: false,

@@ -26,7 +26,7 @@ import {
   release,
   shardToFill,
 } from "#src/append.ts";
-import { embedDocuments, INDEX_MISMATCH, sameHeader } from "#src/embed.ts";
+import { embedDocuments, INDEX_MISMATCH, profileOf, sameHeader } from "#src/embed.ts";
 import { openHeader } from "#src/header.ts";
 import { nearestBySignCodes } from "#src/prefilter.ts";
 import { quantise, storedDimensions, unitVector } from "#src/quantise.ts";
@@ -209,7 +209,11 @@ export async function openVectorIndex(
     const valid = [candidates, limit].every((n) => Number.isSafeInteger(n) && n > 0);
     if (!valid || limit > candidates) return err(BAD_OPTIONS);
     if (header === null || table.count === 0) return ok([]);
-    if (storedDimensions(embedding.length) !== header.dimensions) return err(INDEX_MISMATCH);
+    const profile = profileOf(header);
+    if (profile === null) return err(INDEX_MISMATCH);
+    if (storedDimensions(embedding.length, profile.matryoshka) !== header.dimensions) {
+      return err(INDEX_MISMATCH);
+    }
     const { dimensions } = header;
     const unit = unitVector(embedding, dimensions);
     const query = signCodesOf({ dimensions, count: 1, vectors: quantise(embedding, dimensions) });

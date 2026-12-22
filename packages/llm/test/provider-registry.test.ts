@@ -56,19 +56,26 @@ describe("PROVIDER_REGISTRY", () => {
     const shape = Object.fromEntries(
       Object.entries(PROVIDER_REGISTRY).map(([id, row]) => [
         id,
-        [row.maxTokensField, row.seed, row.jsonSchema, row.embeddings, row.temperature],
+        [
+          row.maxTokensField,
+          row.seed,
+          row.jsonSchema,
+          row.embeddings,
+          row.temperature,
+          row.embeddingDimensions,
+        ],
       ]),
     );
     expect(shape).toEqual({
-      "llama-cpp": ["max_tokens", true, true, "yes", true],
-      ollama: ["max_tokens", true, true, "yes", true],
-      vllm: ["max_tokens", true, true, "yes", true],
-      openai: ["max_completion_tokens", true, true, "yes", true],
-      anthropic: ["max_tokens", false, false, "no", false],
-      gemini: ["max_tokens", false, true, "yes", true],
-      openrouter: ["max_tokens", false, false, "yes", true],
-      "vercel-gateway": ["max_tokens", false, true, "yes", true],
-      "openai-compatible": ["max_tokens", false, false, "if_offered", true],
+      "llama-cpp": ["max_tokens", true, true, "yes", true, false],
+      ollama: ["max_tokens", true, true, "yes", true, false],
+      vllm: ["max_tokens", true, true, "yes", true, false],
+      openai: ["max_completion_tokens", true, true, "yes", true, true],
+      anthropic: ["max_tokens", false, false, "no", false, false],
+      gemini: ["max_tokens", false, true, "yes", true, false],
+      openrouter: ["max_tokens", false, false, "yes", true, true],
+      "vercel-gateway": ["max_tokens", false, true, "yes", true, true],
+      "openai-compatible": ["max_tokens", false, false, "if_offered", true, false],
     });
   });
 

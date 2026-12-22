@@ -6,8 +6,20 @@
 /** Vectors per encrypted shard (BUILD-SPEC, Encryption formats, Vectors). */
 export const VECTOR_SHARD_CAPACITY = 4096;
 
-/** Dimensions an embedding is truncated to before it is stored (Qwen3-Embedding shortens). */
+/**
+ * Dimensions a Matryoshka-trained embedding is shortened to before it is stored (its embedding
+ * profile says whether it is; decision 0011). Any other embedding is stored whole.
+ */
 export const EMBEDDING_DIMENSIONS = 512;
+
+/** The widest vector the index stores: a longer one that cannot be shortened is refused. */
+export const MAX_STORED_DIMENSIONS = 4096;
+
+/**
+ * The version of the context put before each chunk's text when it is embedded (#272). Recorded in
+ * the vector index header: a change re-embeds rather than mixing vectors of both forms.
+ */
+export const CHUNK_CONTEXT_VERSION = 0;
 
 /**
  * The one normal form of a search token, used both when indexing and when querying, so the same

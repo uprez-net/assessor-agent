@@ -40,7 +40,6 @@ export {
   modelUnavailable,
   type NoVectorLeg,
   prepareVectorLeg,
-  QUERY_INSTRUCTION,
   type ReadyVectorLeg,
   rebuildVectorIndex,
   type VectorLeg,

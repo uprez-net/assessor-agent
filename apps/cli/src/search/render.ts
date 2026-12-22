@@ -9,7 +9,7 @@ export const KEYWORD_ONLY: Readonly<Record<KeywordOnlyReason, string>> = {
     "keyword search only, no embedding model configured (aa model set --role embeddings)",
   model_unavailable: "keyword search only, the embedding model could not be reached",
   index_mismatch:
-    "keyword search only, the vector index was built with another embedding model (aa index rebuild)",
+    "keyword search only, the vector index was built with another embedding model or profile, or before v0.5.0: run aa index rebuild (in the app, Rebuild the search index) to search by meaning again",
   model_setup_failed:
     "keyword search only, the embedding model could not be set up (its API key was not found; aa model test says more)",
 };

@@ -312,7 +312,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     const texts = Object.freeze([...request.texts]);
     const spec = { operation: "embed", repair: false, context: context.value } as const;
     const done = await runCall(settings, { ...spec, signal: request.signal }, (client, signal) =>
-      embedAttempt(client, settings.endpoint.model, texts, signal),
+      embedAttempt(client, settings.endpoint, texts, signal),
     );
     return done.ok ? ok(done.value.reply) : done;
   }

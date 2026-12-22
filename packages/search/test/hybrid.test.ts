@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { aaError, type Embedder, err, ModelName } from "@aa/core";
+import {
+  aaError,
+  EMBEDDING_PROFILES,
+  type Embedder,
+  embeddingProfileFor,
+  err,
+  ModelName,
+} from "@aa/core";
 import { CHUNKS_TABLE, EVIDENCE_FILES_TABLE, tableRecord } from "@aa/store";
 import { chunkRecord, errorCode, evidenceRecord, unwrap } from "@aa/store/testing";
 import { engagement, wordEmbedder } from "@aa/vector/testing";
@@ -7,12 +14,7 @@ import { evidenceSearch } from "#src/evidence.ts";
 import { hybridSearch } from "#src/hybrid.ts";
 import { openKeywordIndex } from "#src/keyword-index.ts";
 import { parseQuery } from "#src/query.ts";
-import {
-  prepareVectorLeg,
-  QUERY_INSTRUCTION,
-  type ReadyVectorLeg,
-  rebuildVectorIndex,
-} from "#src/vector-leg.ts";
+import { prepareVectorLeg, type ReadyVectorLeg, rebuildVectorIndex } from "#src/vector-leg.ts";
 
 /** Synthetic evidence only (guardrail 6). */
 const TEXTS = [
@@ -82,10 +84,36 @@ describe("the vector leg", () => {
     const e = await ready();
     const first = await leg(e, "backups offline");
     expect(first).toMatchObject({ ready: true, embedded: TEXTS.length });
-    expect(e.requests[0]?.texts).toEqual([`${QUERY_INSTRUCTION}backups offline`]);
+    // A model of no known family takes no prefix (decision 0011).
+    expect(e.requests[0]?.texts).toEqual(["backups offline"]);
     expect(e.requests[0]?.context).toBeUndefined();
     expect(await leg(e, "backups offline")).toMatchObject({ ready: true, embedded: 0 });
   });
+
+  test.each([
+    ["qwen3-embedding-0.6b", EMBEDDING_PROFILES["qwen3-embedding"].queryPrefix, ""],
+    ["nomic-embed-text", "search_query: ", "search_document: "],
+    ["openai/text-embedding-3-small", "", ""],
+  ])(
+    "%s: its profile's prefixes go on the query and on each chunk",
+    async (name, query, document) => {
+      const e = await ready();
+      const model = ModelName.parse(name);
+      const built = unwrap(
+        await prepareVectorLeg(e.store, e.session, e.embedder, model, "backups"),
+      );
+      expect(built).toMatchObject({ ready: true, embedded: TEXTS.length });
+      expect(e.requests[0]?.texts).toEqual([`${query}backups`]);
+      expect(e.requests[1]?.texts).toEqual(TEXTS.map((text) => `${document}${text}`));
+      const header = (built as ReadyVectorLeg).index.header;
+      expect(header).toMatchObject({ model: name, profile: embeddingProfileFor(name).id });
+      // The same index under another model's profile is refused until a rebuild.
+      const other = unwrap(
+        await prepareVectorLeg(e.store, e.session, e.embedder, MODEL, "backups"),
+      );
+      expect(other).toMatchObject({ ready: false, reason: "index_mismatch" });
+    },
+  );
 
   test("runs keyword-only when the model is unavailable, and fails on anything else", async () => {
     const e = await ready();
