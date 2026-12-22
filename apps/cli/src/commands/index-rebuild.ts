@@ -4,7 +4,7 @@ import type { Command } from "@commander-js/extra-typings";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
 import { type ModelClientDeps, modelClient } from "#src/model/client.ts";
-import { ENGAGEMENT_HELP, JSON_HELP } from "#src/options.ts";
+import { ENGAGEMENT_HELP, JSON_HELP, PARALLEL_HELP, parseParallel } from "#src/options.ts";
 import { writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
 
@@ -13,16 +13,27 @@ const NOT_CONFIGURED = aaError(
   "No embedding model is configured; choose one with aa model set --role embeddings",
 );
 
-/** Re-embeds every chunk with the configured embeddings model, and records `index.rebuilt`. */
+/**
+ * Re-embeds every chunk with the configured embeddings model, up to `deps.parallel` batches at
+ * once, and records `index.rebuilt`.
+ */
 export async function rebuildIndex(
   opened: OpenEngagement,
   deps: ModelClientDeps,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<Result<IndexRebuildReport>> {
   if (opened.log.modelConfig === null) return err(NOT_CONFIGURED);
   const client = await modelClient(opened, "embeddings", deps);
   if (!client.ok) return client;
   const { port, endpoint } = client.value;
-  const embedded = await rebuildVectorIndex(opened.store, opened.session, port, endpoint.model);
+  const options = { parallel: deps.parallel, onProgress };
+  const embedded = await rebuildVectorIndex(
+    opened.store,
+    opened.session,
+    port,
+    endpoint.model,
+    options,
+  );
   if (!embedded.ok) return embedded;
   const audited = await opened.log.append("assessor", {
     action: "index.rebuilt",
@@ -49,12 +60,14 @@ export function registerIndex(program: Command, deps: CommandDeps): void {
     .command("rebuild")
     .description("embed every chunk again with the configured embeddings model")
     .requiredOption("--engagement <id>", ENGAGEMENT_HELP)
+    .option("--parallel <n>", PARALLEL_HELP, parseParallel)
     .option("--data-dir <path>", DATA_DIR_HELP)
     .option("--json", JSON_HELP)
     .action(async (options) => {
       const dataRoot = dataRootFrom(options.dataDir, deps.env);
-      const result = await withEngagement(dataRoot, options.engagement, deps, (opened) =>
-        rebuildIndex(opened, deps),
+      const runDeps = { ...deps, parallel: options.parallel };
+      const result = await withEngagement(dataRoot, options.engagement, runDeps, (opened) =>
+        rebuildIndex(opened, runDeps),
       );
       writeResult(result, options, renderRebuildText);
     });

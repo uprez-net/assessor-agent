@@ -2,6 +2,7 @@ import {
   type AskReport,
   askAnswerNotice,
   askCitationLocationText,
+  KEYWORD_ONLY,
   type MapReport,
   type Proposal,
   type Span,
@@ -40,16 +41,21 @@ export function proposalsText(proposals: readonly Proposal[]): string {
 export const renderMapText = (report: MapReport): string =>
   `Mapped evidence to controls on engagement ${report.engagementId}.\n${proposalsText(report.proposals)}`;
 
+/** The one line under an answer when its evidence search ran the keyword leg alone (#269). */
+export const askSearchNote = (report: AskReport): string =>
+  report.keywordOnly === undefined ? "" : `  Note: ${KEYWORD_ONLY[report.keywordOnly]}.\n`;
+
 /** `aa ask`: the answer and the quotes it rests on, or why there is none. */
 export function renderAskText(report: AskReport): string {
   const by = `${report.model}, prompt ${report.promptVersion}, from ${report.spans} spans`;
+  const note = askSearchNote(report);
   if (report.status !== "answered" || report.answer === undefined) {
     const why =
       report.error === undefined ? "" : `\n  ${report.error.message} (${report.error.code})`;
-    return `${askAnswerNotice(report)} (${by})${why}\n`;
+    return `${askAnswerNotice(report)} (${by})${why}\n${note}`;
   }
   const cited = report.citations.map((citation) =>
     quoteLine(citation.span, askCitationLocationText(citation)),
   );
-  return [`${shown(report.answer)}\n`, `  Cited (${by}):\n`, ...cited].join("");
+  return [`${shown(report.answer)}\n`, `  Cited (${by}):\n`, ...cited, note].join("");
 }

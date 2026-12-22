@@ -82,6 +82,14 @@ export interface EngagementStore {
     id: string,
   ): Promise<Result<RecordOf<S> | null>>;
   /**
+   * The records with these ids, read in one query, decrypted and checked, in the ids' order; an
+   * id with no record is left out. For a batch to embed (#269): at most `MAX_GET_MANY` ids.
+   */
+  getMany<S extends RecordSchema>(
+    table: TableCodec<S>,
+    ids: readonly string[],
+  ): Promise<Result<RecordOf<S>[]>>;
+  /**
    * Every record of `table`, decrypted and checked, in id order (creation order). It holds them
    * all in memory: for small tables such as `evidence_files`, not for `chunks`.
    */
@@ -150,6 +158,12 @@ export interface EngagementStore {
 }
 
 const BAD_ID = aaError("USER_INVALID_ARGUMENT", "Row id is invalid");
+/** The most ids one `getMany` reads: a batch of chunks to embed, well inside SQLite's limits. */
+export const MAX_GET_MANY = 256;
+const TOO_MANY_IDS = aaError(
+  "USER_INVALID_ARGUMENT",
+  `At most ${MAX_GET_MANY} rows are read at once`,
+);
 const OTHER_ENGAGEMENT = aaError(
   "USER_INVALID_ARGUMENT",
   "The engagement row must be the open engagement's",
@@ -274,6 +288,32 @@ function engagementStore(
       const decoded = await decodeRow(table, key.value, row.value);
       if (decoded.ok && isEngagement(table) && rowId !== engagementId) return err(FOREIGN_ROW);
       return decoded;
+    },
+    async getMany(table, ids) {
+      if (!isOwnTable(table)) return err(NOT_OUR_TABLE);
+      if (ids.length > MAX_GET_MANY) return err(TOO_MANY_IDS);
+      const rowIds = ids.map((id) => rowIdOf(table, id));
+      if (rowIds.some((rowId) => rowId === null)) return err(BAD_ID);
+      if (rowIds.length === 0) return ok([]);
+      const key = await keys.rowKey(table.table);
+      if (!key.ok) return key;
+      const marks = rowIds.map(() => "?").join(", ");
+      const sql = `SELECT * FROM ${table.table} WHERE id IN (${marks})`;
+      const rows = run(
+        () => db.query(sql).all(...(rowIds as string[])) as Record<string, unknown>[],
+      );
+      if (!rows.ok) return rows;
+      const byId = new Map(rows.value.map((row) => [row.id, row]));
+      const records: RecordOf<typeof table.schema>[] = [];
+      for (const rowId of rowIds) {
+        const row = byId.get(rowId);
+        if (row === undefined) continue;
+        const decoded = await decodeRow(table, key.value, row);
+        if (!decoded.ok) return decoded;
+        if (isEngagement(table) && rowId !== engagementId) return err(FOREIGN_ROW);
+        records.push(decoded.value);
+      }
+      return ok(records);
     },
     list: (table) => listRows(table, undefined),
     listFields: (table, fields) => listRows(table, new Set(fields)),

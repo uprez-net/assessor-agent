@@ -1,10 +1,26 @@
-import { askAnswerNotice, askCitationLocationText } from "@aa/core";
+import {
+  askAnswerNotice,
+  askCitationLocationText,
+  KEYWORD_ONLY,
+  type KeywordOnlyReason,
+} from "@aa/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { CitationChip } from "#src/kit/Citation.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
+
+/** The one line saying the evidence search ran by keyword alone, and why (#269). */
+function SearchNote({ reason }: { reason: KeywordOnlyReason | undefined }) {
+  if (reason === undefined) return null;
+  return (
+    <p className="turn-meta">
+      <span className="tone-label">Note: </span>
+      {KEYWORD_ONLY[reason]}.
+    </p>
+  );
+}
 
 function Answer({ turn }: { turn: Turn }) {
   if (turn.pending) return <p className="turn-pending">Checking every quote against its source…</p>;
@@ -19,11 +35,14 @@ function Answer({ turn }: { turn: Turn }) {
     );
   if (report.status !== "answered" || report.answer === undefined)
     return (
-      <p className="turn-refused">
-        <span className="tone-label">Note: </span>
-        {askAnswerNotice(report)}
-        {report.error !== undefined && ` ${report.error.message}`}
-      </p>
+      <>
+        <p className="turn-refused">
+          <span className="tone-label">Note: </span>
+          {askAnswerNotice(report)}
+          {report.error !== undefined && ` ${report.error.message}`}
+        </p>
+        <SearchNote reason={report.keywordOnly} />
+      </>
     );
   return (
     <>
@@ -41,6 +60,7 @@ function Answer({ turn }: { turn: Turn }) {
         {report.citations.length} verified {report.citations.length === 1 ? "quote" : "quotes"} ·{" "}
         {report.model}
       </p>
+      <SearchNote reason={report.keywordOnly} />
     </>
   );
 }

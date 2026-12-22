@@ -49,6 +49,7 @@ export {
 } from "#src/search-index.ts";
 export {
   type EngagementStore,
+  MAX_GET_MANY,
   openStore,
   type StoreOptions,
   type TableRecord,

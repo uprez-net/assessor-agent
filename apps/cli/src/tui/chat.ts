@@ -1,6 +1,6 @@
 import { type AskReport, askCitationLocationText, type PlainDate } from "@aa/core";
 import type { ShellStore } from "@aa/ui";
-import { renderAskText } from "#src/agent/render.ts";
+import { askSearchNote, renderAskText } from "#src/agent/render.ts";
 import { askQuestion, BAD_QUESTION, MAX_QUESTION_CHARS } from "#src/commands/ask.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import { shown } from "#src/output.ts";
@@ -21,6 +21,13 @@ const NO_FILES =
  * terminal-safe here, as the CLI's renderer does.
  */
 export function showAnswer(store: ShellStore, report: AskReport): void {
+  showAnswerOnly(store, report);
+  if (report.keywordOnly !== undefined) {
+    store.append({ kind: "notice", text: askSearchNote(report).trim(), tone: "warning" });
+  }
+}
+
+function showAnswerOnly(store: ShellStore, report: AskReport): void {
   if (report.status === "answered" && report.answer !== undefined) {
     store.append({
       kind: "answer",

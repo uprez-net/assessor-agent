@@ -36,11 +36,13 @@ export { type Fused, fuseRanks, RRF_K } from "#src/rrf.ts";
 export { matchText, type TextMatch } from "#src/spans.ts";
 export { MAX_TOKEN_CHARS, type Token, tokenise } from "#src/tokenise.ts";
 export {
+  type EmbedOutcome,
   embedQuery,
   modelUnavailable,
   type NoVectorLeg,
   prepareVectorLeg,
   type ReadyVectorLeg,
   rebuildVectorIndex,
+  syncVectorIndex,
   type VectorLeg,
 } from "#src/vector-leg.ts";

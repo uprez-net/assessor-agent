@@ -7,9 +7,10 @@ import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { loadManifest } from "#src/engagement/manifest.ts";
 import { closeEngagement, type OpenEngagement, openEngagement } from "#src/engagement/session.ts";
 import { notStored, renderIngestText } from "#src/ingest/render.ts";
-import { ENGAGEMENT_HELP, JSON_HELP } from "#src/options.ts";
+import { ENGAGEMENT_HELP, JSON_HELP, PARALLEL_HELP, parseParallel } from "#src/options.ts";
 import { reportError, writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
+import { embedChunks } from "#src/search/embed-chunks.ts";
 
 /** The exit status of a process ended by SIGINT, as a shell reports it. */
 const INTERRUPTED = 130;
@@ -17,8 +18,8 @@ const INTERRUPTED = 130;
 /** Shows `done of total` on one line of an interactive stderr; nothing anywhere else. */
 function progressLine(enabled: boolean) {
   return {
-    show: (done: number, total: number) => {
-      if (enabled) process.stderr.write(`\r  ingesting ${done} of ${total} files`);
+    show: (done: number, total: number, what = "ingesting", unit = "files") => {
+      if (enabled) process.stderr.write(`\r\u001b[2K  ${what} ${done} of ${total} ${unit}`);
     },
     clear: () => {
       if (enabled) process.stderr.write("\r\u001b[2K");
@@ -51,12 +52,19 @@ export interface IngestRequest {
   readonly includeHidden: boolean;
   readonly signal: AbortSignal;
   readonly onProgress: (done: number, total: number) => void;
+  /** False for `--no-embed`: the new chunks are left for the first search to embed. */
+  readonly embed: boolean;
+  /** `--parallel N`: embedding calls at once. */
+  readonly parallel?: number | undefined;
+  /** Chunks embedded so far, of how many. */
+  readonly onEmbedProgress?: ((done: number, total: number) => void) | undefined;
 }
 
 /**
  * Takes the evidence at `request.path` into the open engagement and, unless stopped, adds the new
- * chunks to the keyword index. A failed index step leaves the stored evidence as it is: the report
- * carries its code as a warning, and the next search indexes the chunks (#127).
+ * chunks to the keyword index and embeds them with the configured embeddings model (#269), so the
+ * first question does not embed the corpus. A failed index or embedding step leaves the stored
+ * evidence as it is: the report says why, and the next search picks up what is missing (#127).
  */
 export async function ingestInto(
   opened: OpenEngagement,
@@ -78,7 +86,14 @@ export async function ingestInto(
   });
   if (!ingested.ok || request.signal.aborted) return ingested;
   const indexed = await indexChunks(opened);
-  return ok(afterIndexing(ingested.value, indexed));
+  const report = afterIndexing(ingested.value, indexed);
+  if (request.signal.aborted) return ok(report);
+  const { parallel } = request;
+  const embedded = await embedChunks(opened, { ...deps, parallel }, !request.embed, {
+    parallel,
+    onProgress: request.onEmbedProgress,
+  });
+  return ok({ ...report, ...embedded });
 }
 
 /**
@@ -113,6 +128,11 @@ export function registerIngest(program: Command, deps: CommandDeps): void {
     )
     .option("--from <supplier>", "who supplied the evidence, such as the client's ISSO")
     .option("--include-hidden", "also take files and folders whose names start with a dot")
+    .option(
+      "--no-embed",
+      "leave the new chunks for the first search to embed (default: embed them now, if an embeddings model is set)",
+    )
+    .option("--parallel <n>", PARALLEL_HELP, parseParallel)
     .option("--recovery", "unlock with the recovery code instead of the keychain or passphrase")
     .option("--data-dir <path>", DATA_DIR_HELP)
     .option("--json", JSON_HELP)
@@ -155,6 +175,9 @@ export function registerIngest(program: Command, deps: CommandDeps): void {
         includeHidden: options.includeHidden === true,
         signal: stop.signal,
         onProgress: (done, total) => progress.show(done, total),
+        embed: options.embed,
+        parallel: options.parallel,
+        onEmbedProgress: (done, total) => progress.show(done, total, "embedding", "chunks"),
       });
       progress.clear();
       process.off("SIGINT", onInterrupt);

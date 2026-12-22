@@ -4,7 +4,9 @@ import {
   type Embedder,
   err,
   MAX_EMBED_TEXTS,
+  mapInOrder,
   ok,
+  parallelOf,
   type Result,
   VECTOR_SHARD_CAPACITY,
   VectorIndexHeader,
@@ -39,6 +41,13 @@ export interface VectorHit {
   readonly score: number;
 }
 
+export interface SyncOptions {
+  /** Embedding calls at once (`--parallel N`, BUILD-SPEC Concurrency); 1 by default. */
+  readonly parallel?: number | undefined;
+  /** After each batch is stored: chunks embedded so far, and how many there were to embed. */
+  readonly onProgress?: ((embedded: number, total: number) => void) | undefined;
+}
+
 export interface VectorSearchOptions {
   /** Hits returned: 1 to `candidates`; 100 by default (the spec's top 100). */
   readonly limit?: number | undefined;
@@ -58,12 +67,17 @@ export interface VectorIndex {
   /** Vectors stored (a deleted chunk's vector stays until the index is rebuilt). */
   readonly size: number;
   /**
-   * Embeds every chunk with no vector yet, a batch of up to 64 at a time (each batch's texts are
-   * the only plaintext held), and stores them under `expected`, the header the caller's model
-   * gives. Refuses with INDEX_MISMATCH when the index, or a reply, has another header. Returns
-   * how many chunks it embedded.
+   * Embeds every chunk with no vector yet, in batches of up to 64, up to `parallel` batches at
+   * once (their texts are the only plaintext held), and stores them under `expected`, the header
+   * the caller's model gives, in chunk order. Refuses with INDEX_MISMATCH when the index, or a
+   * reply, has another header. A failure part-way keeps the batches stored before it; the next
+   * sync embeds the rest. Returns how many chunks it embedded.
    */
-  sync(embedder: Embedder, expected: VectorIndexHeader): Promise<Result<number>>;
+  sync(
+    embedder: Embedder,
+    expected: VectorIndexHeader,
+    options?: SyncOptions,
+  ): Promise<Result<number>>;
   /** The chunks nearest `embedding` (the query's raw embedding, of the header's model). */
   search(embedding: Float32Array, options?: VectorSearchOptions): Promise<Result<VectorHit[]>>;
   /** Empties the index (`aa index rebuild`). */
@@ -102,15 +116,11 @@ async function loadSigns(
   return ok(table);
 }
 
-/** The text of each chunk that still exists, with its id. */
+/** The text of each chunk that still exists, with its id, read in one query. */
 async function texts(store: EngagementStore, ids: readonly ChunkId[]) {
-  const found: { chunkId: ChunkId; text: string }[] = [];
-  for (const id of ids) {
-    const chunk = await store.get(CHUNKS_TABLE, id);
-    if (!chunk.ok) return chunk;
-    if (chunk.value !== null) found.push({ chunkId: id, text: chunk.value.text });
-  }
-  return ok(found);
+  const chunks = await store.getMany(CHUNKS_TABLE, ids);
+  if (!chunks.ok) return chunks;
+  return ok(chunks.value.map((chunk) => ({ chunkId: chunk.id, text: chunk.text })));
 }
 
 /** The vector index of `store`, whose engagement `session` has unlocked. */
@@ -157,39 +167,73 @@ export async function openVectorIndex(
   // The decrypted sign codes are plaintext derived from DK: zeroised when the session locks.
   session.onLock(() => table.clear());
 
-  async function sync(embedder: Embedder, expected: VectorIndexHeader): Promise<Result<number>> {
+  /** The next wave: up to `count` batches of ids still to embed, after `after`. */
+  function nextWave(after: ChunkId | null, count: number): Result<ChunkId[][]> {
+    const wave: ChunkId[][] = [];
+    let from = after;
+    while (wave.length < count) {
+      const ids = store.vectorIndex.unembeddedChunks(from, MAX_EMBED_TEXTS);
+      if (!ids.ok) return ids;
+      if (ids.value.length === 0) break;
+      wave.push(ids.value);
+      from = ids.value.at(-1) ?? null;
+    }
+    return ok(wave);
+  }
+
+  async function sync(
+    embedder: Embedder,
+    expected: VectorIndexHeader,
+    options: SyncOptions = {},
+  ): Promise<Result<number>> {
     const held = vectorKey();
     if (!held.ok) return held;
     const key = held.value;
     if (!VectorIndexHeader.safeParse(expected).success) return err(TOO_SHORT);
     if (header !== null && !sameHeader(header, expected)) return err(INDEX_MISMATCH);
     if (header === null) table = signTable(expected.dimensions / 8);
+    const total = store.vectorIndex.unembeddedCount();
+    if (!total.ok) return total;
+    const parallel = parallelOf(options.parallel);
     let open: OpenShard | null = null;
     let after: ChunkId | null = null;
     let embedded = 0;
+    /** Stores one batch's vectors in the shards, filling the last one first. */
+    async function append(vectors: readonly NewVector[]): Promise<Result<void>> {
+      let rest = vectors;
+      while (rest.length > 0) {
+        if (open === null || open.count === VECTOR_SHARD_CAPACITY) {
+          release(open);
+          open = null;
+          const next = await shardToFill(store, key, table, expected.dimensions);
+          if (!next.ok) return next;
+          open = next.value;
+        }
+        const fits = rest.slice(0, VECTOR_SHARD_CAPACITY - open.count);
+        const appended = await appendToShard(store, key, expected, table, open, fits);
+        if (!appended.ok) return appended;
+        header = expected;
+        embedded += fits.length;
+        rest = rest.slice(fits.length);
+      }
+      return ok(undefined);
+    }
     try {
       for (;;) {
-        const ids = store.vectorIndex.unembeddedChunks(after, MAX_EMBED_TEXTS);
-        if (!ids.ok) return ids;
-        if (ids.value.length === 0) return ok(embedded);
-        after = ids.value.at(-1) ?? null;
-        const vectors = await embedBatch(embedder, expected, ids.value);
-        if (!vectors.ok) return vectors;
-        let rest = vectors.value;
-        while (rest.length > 0) {
-          if (open === null || open.count === VECTOR_SHARD_CAPACITY) {
-            release(open);
-            open = null;
-            const next = await shardToFill(store, key, table, expected.dimensions);
-            if (!next.ok) return next;
-            open = next.value;
-          }
-          const fits = rest.slice(0, VECTOR_SHARD_CAPACITY - open.count);
-          const appended = await appendToShard(store, key, expected, table, open, fits);
-          if (!appended.ok) return appended;
-          header = expected;
-          embedded += fits.length;
-          rest = rest.slice(fits.length);
+        const wave = nextWave(after, parallel);
+        if (!wave.ok) return wave;
+        if (wave.value.length === 0) return ok(embedded);
+        after = wave.value.at(-1)?.at(-1) ?? null;
+        // Up to `parallel` embedding calls at once; their vectors are stored in chunk order, and
+        // a failure keeps the batches before it.
+        const batches = await mapInOrder(wave.value, parallel, (ids) =>
+          embedBatch(embedder, expected, ids),
+        );
+        for (const vectors of batches) {
+          if (!vectors.ok) return vectors;
+          const stored = await append(vectors.value);
+          if (!stored.ok) return stored;
+          options.onProgress?.(embedded, total.value);
         }
       }
     } finally {

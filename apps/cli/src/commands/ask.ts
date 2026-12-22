@@ -39,7 +39,13 @@ export async function askQuestion(
     ...(asOf === undefined ? {} : { asOf }),
   };
   const answer = await answerQuestion(input, question);
-  return answer.ok ? ok({ engagementId: opened.store.engagementId, ...answer.value }) : answer;
+  if (!answer.ok) return answer;
+  const keywordOnly = agent.value.keywordOnly();
+  return ok({
+    engagementId: opened.store.engagementId,
+    ...answer.value,
+    ...(keywordOnly !== undefined && { keywordOnly }),
+  });
 }
 
 /**

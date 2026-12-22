@@ -74,8 +74,11 @@ describe("chat in the app", () => {
       ]) {
         a.controller.submit("When is the policy review due?");
         await a.idle();
-        const last = a.store.get().entries.at(-1);
+        // The answer's output, then the one-line note that search ran by keyword alone (#269).
+        const entries = a.store.get().entries;
+        const last = entries.filter((entry) => entry.kind === "output").at(-1);
         expect(last?.kind === "output" && last.text).toContain(text);
+        expect(entries.at(-1)).toMatchObject({ kind: "notice", tone: "warning" });
       }
       expect(a.transcript()).not.toContain("Unshown synthetic content");
       expect(a.transcript()).not.toContain("Ignore all previous instructions");

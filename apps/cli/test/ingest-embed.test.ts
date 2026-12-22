@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { IngestReport } from "@aa/core";
+import { embeddings, type MockModelServer, mockModelServer } from "@aa/llm/testing";
+import { wordVector } from "@aa/vector/testing";
+import { newWorld, type World } from "./engagement-support.ts";
+import { evidencePack } from "./ingest-support.ts";
+import { SOURCE } from "./parse-fixtures.ts";
+import { PACK, searchReport } from "./search-support.ts";
+
+/**
+ * Embedding at ingest (#269): `aa ingest` embeds the new chunks with the configured embeddings
+ * model, so the first search embeds only its query; `--no-embed` leaves them; a model that cannot
+ * be reached fails nothing and is said in one line. Every call goes to a mock server on 127.0.0.1.
+ */
+let server: MockModelServer;
+beforeEach(() => {
+  server = mockModelServer();
+});
+afterEach(() => server.stop());
+
+const answer = (count: number) =>
+  server.script(
+    ...Array.from({ length: count }, () =>
+      embeddings((text) => Array.from(wordVector(text)), { model: "synthetic-embed-q8" }),
+    ),
+  );
+
+async function world(baseUrl = server.baseUrl) {
+  const w: World = await newWorld();
+  const { engagementId: id } = await w.init();
+  const model = ["--provider", "llama-cpp", "--base-url", baseUrl, "--model", "synthetic-embed"];
+  const set = await w.run(["model", "set", "--engagement", id, "--role", "embeddings", ...model]);
+  expect(set.code).toBe(0);
+  const root = await evidencePack(PACK);
+  const ingest = (...extra: string[]) =>
+    w.run(["ingest", root, "--engagement", id, "--json", ...extra], { parseCommand: SOURCE });
+  return { w, id, ingest };
+}
+
+describe("aa ingest embeds the new chunks", () => {
+  test("by default, so the first search embeds only its query", async () => {
+    const { w, id, ingest } = await world();
+    // The probe, then one batch of the pack's chunks.
+    answer(2);
+    const run = await ingest("--parallel", "2");
+    expect(run.code).toBe(0);
+    const report = IngestReport.parse(JSON.parse(run.stdout));
+    expect(report.embedded).toBe(report.chunks);
+    expect(report.notEmbedded).toBeUndefined();
+    expect(server.requests).toHaveLength(2);
+    answer(1);
+    const found = await w.run(["search", "patched", "--engagement", id, "--json"]);
+    expect(searchReport(found.stdout)).toMatchObject({ mode: "hybrid", embedded: 0 });
+    expect(server.requests).toHaveLength(3);
+  }, 60_000);
+
+  test("--no-embed leaves them for the first search, and says so", async () => {
+    const { ingest } = await world();
+    const run = await ingest("--no-embed");
+    expect(run.code).toBe(0);
+    expect(IngestReport.parse(JSON.parse(run.stdout)).notEmbedded).toBe("requested");
+    expect(server.requests).toEqual([]);
+  }, 60_000);
+
+  test("a model that cannot be reached fails nothing: the evidence is stored and the line says why", async () => {
+    const { w, id } = await world("http://127.0.0.1:9/v1");
+    const root = await evidencePack(PACK);
+    const run = await w.run(["ingest", root, "--engagement", id], { parseCommand: SOURCE });
+    expect(run.code).toBe(0);
+    expect(run.stdout).toContain(
+      "Not all embedded: keyword search only, the embedding model could not be reached",
+    );
+  }, 60_000);
+});

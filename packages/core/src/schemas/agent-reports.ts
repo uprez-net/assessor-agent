@@ -7,7 +7,7 @@ import { ModelName } from "#src/schemas/model-provider.ts";
 import { CitationClaim, MAX_CITATIONS, Span } from "#src/schemas/proposal.ts";
 import { Count, PlainDate } from "#src/schemas/records.ts";
 import { EngineLogRow } from "#src/schemas/rules.ts";
-import { EvidenceLocation, evidenceLocationText } from "#src/schemas/search.ts";
+import { EvidenceLocation, evidenceLocationText, KeywordOnlyReason } from "#src/schemas/search.ts";
 
 /**
  * What `aa map` and `aa ask` print with `--json` (P5-T4; FR-20, FR-21, FR-26). Both carry only
@@ -99,8 +99,15 @@ const answerFields = {
 export const Answer = z.strictObject(answerFields);
 export type Answer = z.infer<typeof Answer>;
 
-/** `aa ask --json`. */
-export const AskReport = z.strictObject({ engagementId: EngagementId, ...answerFields });
+/**
+ * `aa ask --json`. `keywordOnly` says why the evidence search ran the keyword leg alone for this
+ * answer, when it did (#269): shown as one line with the answer.
+ */
+export const AskReport = z.strictObject({
+  engagementId: EngagementId,
+  ...answerFields,
+  keywordOnly: KeywordOnlyReason.optional(),
+});
 export type AskReport = z.infer<typeof AskReport>;
 
 const ASK_NOTICE: Record<Exclude<AskStatus, "answered">, string> = {

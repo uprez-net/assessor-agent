@@ -13,7 +13,13 @@ import {
 } from "@aa/core";
 import type { EngagementSession } from "@aa/crypto";
 import type { EngagementStore } from "@aa/store";
-import { headerFor, INDEX_MISMATCH, openVectorIndex, type VectorIndex } from "@aa/vector";
+import {
+  headerFor,
+  INDEX_MISMATCH,
+  openVectorIndex,
+  type SyncOptions,
+  type VectorIndex,
+} from "@aa/vector";
 
 /** The vector leg, ready: the synced index and the query's embedding. */
 export interface ReadyVectorLeg {
@@ -111,15 +117,17 @@ const partial = (error: AaError, embedded: number): AaError =>
 
 /**
  * `aa index rebuild`: empties the vector index and embeds every chunk again with the configured
- * model. The model is asked first, so an unreachable model leaves the index as it was. A failure
- * after that leaves a partial index (consistent: search embeds the rest, or runs keyword only),
- * and the error says so with the count. Returns how many chunks it embedded.
+ * model, up to `--parallel` batches at once. The model is asked first, so an unreachable model
+ * leaves the index as it was. A failure after that leaves a partial index (consistent: search
+ * embeds the rest, or runs keyword only), and the error says so with the count. Returns how many
+ * chunks it embedded.
  */
 export async function rebuildVectorIndex(
   store: EngagementStore,
   session: EngagementSession,
   embedder: Embedder,
   model: ModelName,
+  options: SyncOptions = {},
 ): Promise<Result<number>> {
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
@@ -127,6 +135,44 @@ export async function rebuildVectorIndex(
   if (!probed.ok) return probed;
   const cleared = index.value.clear();
   if (!cleared.ok) return cleared;
-  const synced = await index.value.sync(embedder, probed.value.expected);
+  const synced = await index.value.sync(embedder, probed.value.expected, options);
   return synced.ok ? synced : err(partial(synced.error, index.value.size));
+}
+
+/** What embedding the new chunks at ingest did: how many, and why it stopped short, if it did. */
+export interface EmbedOutcome {
+  readonly embedded: number;
+  readonly keywordOnly?: KeywordOnlyReason;
+}
+
+/**
+ * Embeds every chunk not yet in the vector index (`aa ingest`, #269), so the first question does
+ * not embed the corpus. The model is probed first (a fixed synthetic text) for its reply shape.
+ * When the model cannot be reached, or the index belongs to another model or profile, nothing
+ * fails: the outcome says why, and search keeps to the keyword leg until it is put right. A
+ * failure part-way keeps the batches stored; the next ingest or search embeds the rest.
+ */
+export async function syncVectorIndex(
+  store: EngagementStore,
+  session: EngagementSession,
+  embedder: Embedder,
+  model: ModelName,
+  options: SyncOptions = {},
+): Promise<Result<EmbedOutcome>> {
+  const index = await openVectorIndex(store, session);
+  if (!index.ok) return index;
+  const probed = await embedQuery(embedder, model, PROBE);
+  if (!probed.ok) {
+    return modelUnavailable(probed.error)
+      ? ok({ embedded: 0, keywordOnly: "model_unavailable" })
+      : probed;
+  }
+  const before = index.value.size;
+  const synced = await index.value.sync(embedder, probed.value.expected, options);
+  if (synced.ok) return ok({ embedded: synced.value });
+  const embedded = index.value.size - before;
+  if (synced.error === INDEX_MISMATCH) return ok({ embedded, keywordOnly: "index_mismatch" });
+  return modelUnavailable(synced.error)
+    ? ok({ embedded, keywordOnly: "model_unavailable" })
+    : synced;
 }

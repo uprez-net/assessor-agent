@@ -6,6 +6,7 @@ import {
   type EvidenceKind,
   type EvidenceRegisterRow,
   type IsmId,
+  type KeywordOnlyReason,
   ok,
   type Proposal,
   type Result,
@@ -32,6 +33,8 @@ export interface EngagementAgent {
   readonly controls: readonly Control[];
   /** What the agent reads, given the rule findings (none for `aa ask`). */
   sources(rules: readonly RuleOutput[]): AgentSources;
+  /** Why the evidence search last ran the keyword leg alone, if it did (#269). */
+  keywordOnly(): KeywordOnlyReason | undefined;
   /** A model step that runs the loop for the controls `pick` takes from the rule outputs. */
   step(name: string, pick: (rules: readonly RuleOutput[]) => IsmId[]): ModelStep<Proposal[]>;
 }
@@ -67,7 +70,10 @@ export async function engagementAgent(
   const controls = await scopedControls(opened, deps);
   if (!controls.ok) return controls;
   const embedder = "embedder" in embedding.value ? embedding.value : null;
-  const search = evidenceSearch(store, session, keyword.value, embedder);
+  let keywordOnly = "reason" in embedding.value ? embedding.value.reason : undefined;
+  const search = evidenceSearch(store, session, keyword.value, embedder, (reason) => {
+    keywordOnly = reason;
+  });
   const { port, endpoint } = client.value;
   const sources = (rules: readonly RuleOutput[]) =>
     engagementSources({
@@ -82,6 +88,7 @@ export async function engagementAgent(
   return ok({
     client: client.value,
     controls: controls.value,
+    keywordOnly: () => keywordOnly,
     sources,
     step: (name, pick) => ({
       step: name,
