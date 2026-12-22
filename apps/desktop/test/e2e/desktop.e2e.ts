@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { ModelProvider } from "@aa/core";
 import {
   answerPrompts,
   axe,
@@ -64,9 +65,10 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     await click(app, "Start setup", ".setup");
     await setupAnswer(app, "Start setup");
     await app.until("return document.querySelector('[data-provider=llama-cpp]') !== null", 30_000);
+    // Setup offers a card for every provider (#260, #263).
     expect(
       await app.run<number>("return document.querySelectorAll('[data-provider]').length"),
-    ).toBe(8);
+    ).toBe(ModelProvider.options.length);
     expect(await axe(app)).toEqual([]);
     await setupAnswer(app, "Hosted services, NC engagements only");
     await fill(app, "Base URL of the server", server.baseUrl, ".setup-page");
