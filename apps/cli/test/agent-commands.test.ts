@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { AskReport, aaError, err, MapReport, ModelEndpoint, ok } from "@aa/core";
+import {
+  AskReport,
+  aaError,
+  CORRECTION_LABEL,
+  err,
+  fixedClock,
+  MapReport,
+  ModelEndpoint,
+  ok,
+} from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
 import {
+  answerReply,
   completion,
   type Handler,
   MADE_UP_QUOTE,
@@ -174,7 +184,7 @@ describe("aa gaps with the model", () => {
 describe("aa ask", () => {
   test("an explicit assessment cutoff overrides the date in the question and corrects an unsupported conclusion", async () => {
     const setup = await modelWorld();
-    server.script(contradictoryPolicyReply);
+    server.script(contradictoryPolicyReply, contradictoryPolicyReply);
     const result = await setup.aa(
       "ask",
       "Is access policy POL-001 current as of 2025-01-10?",
@@ -184,14 +194,36 @@ describe("aa ask", () => {
     );
     expect(result.code).toBe(0);
     const report = AskReport.parse(JSON.parse(result.stdout));
-    expect(report).toMatchObject({
-      status: "answered",
-      asOf: "2026-12-21",
-      answer: expect.stringContaining("overdue as of 2026-12-21"),
-    });
-    expect(result.stdout).toContain("overdue as of 2026-12-21");
-    expect(result.stdout).not.toContain("operating effectively");
+    // The model's words stay, with the code's correction marked beside them (#273, A3).
+    expect(report).toMatchObject({ status: "answered", asOf: "2026-12-21" });
+    expect(report.parts?.[0]?.correction).toContain("overdue as of 2026-12-21");
+    const text = await setup.aa(
+      "ask",
+      "Is access policy POL-001 current?",
+      "--as-of",
+      "2026-12-21",
+    );
+    expect(text.stdout).toContain(`${CORRECTION_LABEL}: POL-001 version 1.0 is marked approved`);
+    expect(text.stdout).toContain("Judged as of 2026-12-21.");
     expect(report.citations[0]?.file).toBe("evidence/policies/access.md");
+  }, 60_000);
+
+  test("judges at the engagement's assessment date, else today, and says which (A1)", async () => {
+    const setup = await modelWorld();
+    const clock = fixedClock("2026-12-22T12:00:00Z");
+    const ask = async () => {
+      answer(1);
+      const args = ["ask", "When is the policy review due?", "--engagement", setup.id, "--json"];
+      const run = await setup.world.run(args, { clock });
+      const sent = server.requests.at(-1)?.body as {
+        messages: { role: string; content: string }[];
+      };
+      const user = JSON.parse(sent.messages.find((m) => m.role === "user")?.content ?? "{}");
+      return { report: AskReport.parse(JSON.parse(run.stdout)), asked: user.asOf };
+    };
+    expect(await ask()).toMatchObject({ report: { asOf: "2026-12-22" }, asked: "2026-12-22" });
+    expect((await setup.aa("rules", "set", "--assessment-date", "2026-11-30")).code).toBe(0);
+    expect(await ask()).toMatchObject({ report: { asOf: "2026-11-30" }, asked: "2026-11-30" });
   }, 60_000);
 
   test("reports an evidence gap or a redacted rejection in JSON", async () => {
@@ -199,7 +231,7 @@ describe("aa ask", () => {
     const ask = () => setup.aa("ask", "When is the policy review due?", "--json");
     server.script(
       completion(
-        JSON.stringify({ answer: "Unshown synthetic words", citations: [], insufficient: true }),
+        JSON.stringify(answerReply(true, "Unshown synthetic words", [], { insufficient: true })),
       ),
     );
     const gap = await ask();
@@ -229,7 +261,7 @@ describe("aa ask", () => {
     // No embeddings model here: the answer says its search ran by keyword alone, and why (#269).
     expect(report).toMatchObject({
       status: "answered",
-      promptVersion: "ask@3",
+      promptVersion: "ask@4",
       keywordOnly: "not_configured",
     });
     expect(report.citations.length).toBeGreaterThan(0);

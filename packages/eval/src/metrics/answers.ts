@@ -33,6 +33,7 @@ export type { AnswerMetrics } from "@aa/core";
 /** Statuses where the model was asked: `no-files` and `no-evidence` never reach it. */
 const ASKED: ReadonlySet<AskStatus> = new Set([
   "answered",
+  "partial",
   "unsupported",
   "failed",
   "insufficient-evidence",
@@ -50,6 +51,7 @@ export function answerMetrics(answers: readonly ScoredAnswer[]): AnswerMetrics {
   let labelled = 0;
   let retrieved = 0;
   let withheld = 0;
+  let partial = 0;
   let asked = 0;
   let retrievalMisses = 0;
   let providerFailures = 0;
@@ -72,10 +74,12 @@ export function answerMetrics(answers: readonly ScoredAnswer[]): AnswerMetrics {
       retrievalMisses++;
     if (ASKED.has(result.status)) asked += 1;
     if (result.status === "unsupported") withheld += 1;
+    if (result.status === "partial") partial += 1;
     if (result.status === "failed") providerFailures++;
     if (result.status === "insufficient-evidence") insufficientEvidence++;
     for (const reason of result.reasonCodes ?? []) reasons[reason] = (reasons[reason] ?? 0) + 1;
-    if (result.status !== "answered") continue;
+    // A partial answer is scored on the parts shown, as an assessor reads it.
+    if (result.status !== "answered" && result.status !== "partial") continue;
     const correct = label.expectedFacts?.every((fact) =>
       normaliseQuote(result.answer ?? "")
         .toLowerCase()
@@ -103,5 +107,6 @@ export function answerMetrics(answers: readonly ScoredAnswer[]): AnswerMetrics {
     insufficientEvidence,
     reasons,
     withheld: ratio(withheld, asked),
+    partial: ratio(partial, asked),
   };
 }

@@ -1,4 +1,13 @@
-import { type AskReport, askCitationLocationText, type PlainDate } from "@aa/core";
+import {
+  type AskReport,
+  type AskTurn,
+  askAnswerNotice,
+  askCitationLocationText,
+  askCutoffText,
+  MAX_FOLLOW_UP_TURNS,
+  type PlainDate,
+  shownAnswerText,
+} from "@aa/core";
 import type { ShellStore } from "@aa/ui";
 import { askSearchNote, renderAskText } from "#src/agent/render.ts";
 import { askQuestion, BAD_QUESTION, MAX_QUESTION_CHARS } from "#src/commands/ask.ts";
@@ -7,9 +16,29 @@ import { shown } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
 import { errorText, type ResultSink } from "#src/tui/action.ts";
 
-/** Who answered and from what, under the answer. */
+/** Who answered, from what, and the cutoff it was judged at, under the answer. */
 const byLine = (report: AskReport): string =>
-  `${report.model} · prompt ${report.promptVersion} · ${report.spans} span${report.spans === 1 ? "" : "s"}`;
+  [
+    report.model,
+    `prompt ${report.promptVersion}`,
+    `${report.spans} span${report.spans === 1 ? "" : "s"}`,
+    ...(report.asOf === undefined ? [] : [askCutoffText(report.asOf)]),
+  ].join(" · ");
+
+/**
+ * The questions answered so far in each open engagement and the answers shown, newest last, at
+ * most `MAX_FOLLOW_UP_TURNS` (#273, A9): sent with the next question so "and for contractors?"
+ * keeps its subject. Kept in memory only, and gone with the engagement's session.
+ */
+const TURNS = new WeakMap<OpenEngagement, AskTurn[]>();
+
+function remember(opened: OpenEngagement, question: string, report: AskReport): void {
+  if (report.status !== "answered" && report.status !== "partial") return;
+  const answer = shownAnswerText(report);
+  if (answer === "") return;
+  const turns = [...(TURNS.get(opened) ?? []), { question, answer }];
+  TURNS.set(opened, turns.slice(-MAX_FOLLOW_UP_TURNS));
+}
 
 /** Why an engagement with no evidence gets no answer, and what to do; the model was not asked. */
 const NO_FILES =
@@ -28,16 +57,23 @@ export function showAnswer(store: ShellStore, report: AskReport): void {
 }
 
 function showAnswerOnly(store: ShellStore, report: AskReport): void {
-  if (report.status === "answered" && report.answer !== undefined) {
+  if (report.parts !== undefined && report.parts.length > 0) {
     store.append({
       kind: "answer",
-      text: shown(report.answer),
+      text: shown(shownAnswerText(report)),
       citations: report.citations.map((citation) => ({
         file: askCitationLocationText(citation),
         quote: shown(citation.span.quote),
       })),
       by: byLine(report),
     });
+    if (report.notShown !== undefined) {
+      const text = `Not shown in the evidence: ${report.notShown.map(shown).join("; ")}`;
+      store.append({ kind: "notice", text, tone: "info" });
+    }
+    if (report.status === "partial") {
+      store.append({ kind: "notice", text: askAnswerNotice(report), tone: "warning" });
+    }
     return;
   }
   if (report.status === "no-files") {
@@ -69,7 +105,9 @@ export async function chat(
     store.append({ kind: "notice", text: errorText(BAD_QUESTION), tone: "error" });
     return;
   }
-  const result = await askQuestion(opened, deps, typed, asOf);
+  const previous = TURNS.get(opened);
+  const result = await askQuestion(opened, deps, typed, { asOf, previous });
+  if (result.ok) remember(opened, typed, result.value);
   if (result.ok) results?.("Ask", result.value);
   if (result.ok) showAnswer(store, result.value);
   else

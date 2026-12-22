@@ -1,5 +1,4 @@
-import type { AnswerDraft } from "@aa/core";
-import { completion, type Handler } from "@aa/llm/testing";
+import { answerReply, completion, type Handler } from "@aa/llm/testing";
 
 /** A valid verbatim quote accompanied by the wrong conclusion about the cutoff. */
 export const contradictoryPolicyReply: Handler = async (request) => {
@@ -14,10 +13,14 @@ export const contradictoryPolicyReply: Handler = async (request) => {
   );
   if (approved === undefined)
     throw new Error("The synthetic approved policy did not reach the prompt");
-  const draft: AnswerDraft = {
-    answer: "The policy is current and the control is operating effectively.",
-    citations: [{ chunkId: approved.spanId, quote: approved.text }],
-    claims: [{ citation: 0, reviewState: "not-due" }],
-  };
+  const inParts = messages.some(
+    ({ role, content }) => role === "system" && content.includes("Answer in parts"),
+  );
+  const draft = answerReply(
+    inParts,
+    "The policy is current and the control is operating effectively.",
+    [{ chunkId: approved.spanId, quote: approved.text }],
+    { claims: [{ citation: 0, reviewState: "not-due" }] },
+  );
   return completion(JSON.stringify(draft))(request);
 };

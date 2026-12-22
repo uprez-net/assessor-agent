@@ -33,7 +33,7 @@ export const PolicyReviewClaim = z.strictObject({
 });
 export type PolicyReviewClaim = z.infer<typeof PolicyReviewClaim>;
 
-/** An answer as the model writes it; the citations are checked like a proposal's (FR-21). */
+/** An answer as ask@1 and ask@3 write it; the citations are checked like a proposal's (FR-21). */
 export const AnswerDraft = z.strictObject({
   answer: z.string().min(1).max(8000),
   citations: z.array(CitationClaim).max(MAX_CITATIONS),
@@ -42,14 +42,59 @@ export const AnswerDraft = z.strictObject({
 });
 export type AnswerDraft = z.infer<typeof AnswerDraft>;
 
+/** The most parts an answer is given in (ask@4, #273). */
+export const MAX_ANSWER_PARTS = 8;
+/** The longest part of an answer, so the parts together fit `MAX_ANSWER_CHARS`. */
+export const MAX_ANSWER_PART_CHARS = 1000;
+/** The longest answer shown: its parts joined, each with the correction code added to it. */
+export const MAX_ANSWER_CHARS = 16_000;
+
 /**
- * How asking ended: an answer whose citations all verified (`answered`); a draft that still cited
- * nothing, or a quote not in its span, after the one retry (`unsupported`, its words withheld);
+ * One part of an answer as ask@4 writes it (#273): a statement, the citations that support it,
+ * and claims about a revision's review state, whose `citation` counts within this part's
+ * citations. Each part is checked on its own, so one bad citation costs only its part.
+ */
+export const AnswerPartDraft = z.strictObject({
+  text: z.string().min(1).max(MAX_ANSWER_PART_CHARS),
+  citations: z.array(CitationClaim).max(MAX_CITATIONS),
+  claims: z.array(PolicyReviewClaim).max(MAX_CITATIONS).optional(),
+});
+export type AnswerPartDraft = z.infer<typeof AnswerPartDraft>;
+
+/**
+ * An answer as ask@4 writes it: its parts, the parts of the question the spans do not show (no
+ * citation needed to say so), and `insufficient` when they show no part of it.
+ */
+export const PartsDraft = z.strictObject({
+  parts: z.array(AnswerPartDraft).min(1).max(MAX_ANSWER_PARTS),
+  notShown: z.array(z.string().min(1).max(300)).max(MAX_ANSWER_PARTS).optional(),
+  insufficient: z.boolean().optional(),
+});
+export type PartsDraft = z.infer<typeof PartsDraft>;
+
+/** The most earlier turns a follow-up question is sent with (#273, A9). */
+export const MAX_FOLLOW_UP_TURNS = 2;
+
+/**
+ * An earlier question of the conversation and the answer shown for it, sent with a follow-up so
+ * a short question keeps its subject. Never evidence: every answer is checked on its own.
+ */
+export const AskTurn = z.strictObject({
+  question: z.string().min(1).max(2000),
+  answer: z.string().min(1).max(MAX_ANSWER_CHARS),
+});
+export type AskTurn = z.infer<typeof AskTurn>;
+
+/**
+ * How asking ended: an answer whose citations all verified (`answered`); after the one retry, the
+ * parts backed by verified citations with the rest withheld (`partial`, ask@4); a draft that still
+ * cited nothing, or a quote not in its span, after the one retry (`unsupported`, its words withheld);
  * an engagement with no evidence ingested yet (`no-files`) or no evidence found for the question
  * (`no-evidence`), the model not asked either way; or a model error.
  */
 export const AskStatus = z.enum([
   "answered",
+  "partial",
   "unsupported",
   "no-files",
   "no-evidence",
@@ -76,13 +121,31 @@ export const AskCitation = z.strictObject({
 });
 export type AskCitation = z.infer<typeof AskCitation>;
 
+/**
+ * One part of a shown answer: the model's words, their verified citations, and the code's
+ * correction when a review claim in it contradicted its cited fields (#273, A3), shown as a
+ * marked note beside the part rather than in its place.
+ */
+export const AnswerPart = z.strictObject({
+  text: AnswerPartDraft.shape.text,
+  citations: z.array(AskCitation).max(MAX_CITATIONS),
+  correction: z.string().min(1).max(2000).optional(),
+});
+export type AnswerPart = z.infer<typeof AnswerPart>;
+
 export const askCitationLocationText = ({ file, sourceLocation }: AskCitation): string =>
   evidenceLocationText(sourceLocation ?? { path: file });
 
 const answerFields = {
   status: AskStatus,
-  /** Only for `answered`. */
-  answer: AnswerDraft.shape.answer.optional(),
+  /** Only for `answered` and `partial`: the parts shown, joined. */
+  answer: z.string().min(1).max(MAX_ANSWER_CHARS).optional(),
+  /** Only for `answered` and `partial`: each part with its verified citations and any correction. */
+  parts: z.array(AnswerPart).max(MAX_ANSWER_PARTS).optional(),
+  /** What the answer says the spans do not show. */
+  notShown: PartsDraft.shape.notShown,
+  /** Only for `partial`: how many parts were withheld. */
+  dropped: Count.max(MAX_ANSWER_PARTS).optional(),
   citations: z.array(AskCitation).max(MAX_CITATIONS),
   /** The evidence spans the model was given. */
   spans: Count,
@@ -91,7 +154,7 @@ const answerFields = {
   asOf: PlainDate.optional(),
   /** Only for `failed`: the model call's error, as its code and fixed message. */
   error: AaErrorJson.optional(),
-  /** Only for `unsupported`. No evidence or draft text. */
+  /** For `unsupported`, and for `partial` why parts were withheld. No evidence or draft text. */
   reasonCodes: z.array(AskWithheldReason).max(AskWithheldReason.options.length).optional(),
 };
 
@@ -111,6 +174,8 @@ export const AskReport = z.strictObject({
 export type AskReport = z.infer<typeof AskReport>;
 
 const ASK_NOTICE: Record<Exclude<AskStatus, "answered">, string> = {
+  partial:
+    "Part of the answer was withheld because its citations did not verify. Only the parts backed by verified quotes are shown.",
   unsupported:
     "The draft was withheld. Search for the source and review it directly, or ask a more specific question.",
   "no-files": "The engagement holds no evidence yet. Ingest evidence first.",
@@ -128,6 +193,22 @@ const REASON_TEXT: Record<AskWithheldReason, string> = {
   "unverified-policy-review":
     "The cited evidence did not establish an unambiguous approval state and review date for the assessment cutoff. Confirm the cutoff and check the approved revision.",
 };
+
+/** The line every answer from evidence carries: the cutoff it was judged at (#273, A1). */
+export const askCutoffText = (asOf: PlainDate): string => `Judged as of ${asOf}.`;
+
+/** The label of a correction the code added to a part of an answer (#273, A3). */
+export const CORRECTION_LABEL = "Correction (checked against the cited fields)";
+
+/** An answer's words as shown: each part, and the correction beside it when there is one. */
+export const shownAnswerText = (answer: Pick<Answer, "answer" | "parts">): string =>
+  answer.parts
+    ?.map(({ text, correction }) =>
+      correction === undefined ? text : `${text}\n${CORRECTION_LABEL}: ${correction}`,
+    )
+    .join("\n\n") ??
+  answer.answer ??
+  "";
 
 export function askAnswerNotice(report: Pick<Answer, "status" | "reasonCodes">): string {
   const status = report.status === "answered" ? "failed" : report.status;

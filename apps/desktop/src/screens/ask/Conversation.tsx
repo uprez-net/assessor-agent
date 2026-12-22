@@ -1,6 +1,9 @@
 import {
+  type AnswerPart as AnswerPartReport,
   askAnswerNotice,
   askCitationLocationText,
+  askCutoffText,
+  CORRECTION_LABEL,
   KEYWORD_ONLY,
   type KeywordOnlyReason,
 } from "@aa/core";
@@ -33,7 +36,7 @@ function Answer({ turn }: { turn: Turn }) {
         ))}
       </>
     );
-  if (report.status !== "answered" || report.answer === undefined)
+  if (report.parts === undefined || report.parts.length === 0)
     return (
       <>
         <p className="turn-refused">
@@ -46,9 +49,38 @@ function Answer({ turn }: { turn: Turn }) {
     );
   return (
     <>
-      <p className="turn-answer">{report.answer}</p>
+      {report.parts.map((part) => (
+        <AnswerPart key={`${part.text}:${part.citations[0]?.span.chunkId}`} part={part} />
+      ))}
+      {report.notShown !== undefined && (
+        <p className="turn-meta">
+          <span className="tone-label">Not shown in the evidence: </span>
+          {report.notShown.join("; ")}
+        </p>
+      )}
+      {report.status === "partial" && (
+        <p className="turn-refused">
+          <span className="tone-label">Note: </span>
+          {askAnswerNotice(report)}
+        </p>
+      )}
+      <p className="turn-meta">
+        {report.citations.length} verified {report.citations.length === 1 ? "quote" : "quotes"} ·{" "}
+        {report.model}
+        {report.asOf !== undefined && ` · ${askCutoffText(report.asOf)}`}
+      </p>
+      <SearchNote reason={report.keywordOnly} />
+    </>
+  );
+}
+
+/** One part of an answer (#273): its words, a chip per verified quote, and the code's correction. */
+function AnswerPart({ part }: { part: AnswerPartReport }) {
+  return (
+    <>
+      <p className="turn-answer">{part.text}</p>
       <p className="turn-sources">
-        {report.citations.map((citation) => (
+        {part.citations.map((citation) => (
           <CitationChip
             key={`${citation.span.chunkId}:${citation.span.start}`}
             quote={citation.span.quote}
@@ -56,11 +88,12 @@ function Answer({ turn }: { turn: Turn }) {
           />
         ))}
       </p>
-      <p className="turn-meta">
-        {report.citations.length} verified {report.citations.length === 1 ? "quote" : "quotes"} ·{" "}
-        {report.model}
-      </p>
-      <SearchNote reason={report.keywordOnly} />
+      {part.correction !== undefined && (
+        <p className="turn-refused">
+          <span className="tone-label">{CORRECTION_LABEL}: </span>
+          {part.correction}
+        </p>
+      )}
     </>
   );
 }

@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  AnswerDraft,
-  ChunkId,
-  EvidenceFileId,
-  type LlmPort,
-  ok,
-  type StructuredChatRequest,
-} from "@aa/core";
+import { ChunkId, EvidenceFileId, type LlmPort, ok, type StructuredChatRequest } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
 import { answerMetrics } from "#src/metrics/answers.ts";
 import { runAnswerEvaluation } from "#src/runner/ask.ts";
@@ -29,14 +22,15 @@ test("the Ask smoke comparison measures retrieval and factual correctness indepe
   ]);
   expect(legacy.citationPrecision.value).toBe(1);
   expect(legacy.factualCorrectness.value).toBe(0);
-  const chat = (async ({ context }: StructuredChatRequest<AnswerDraft>) =>
-    ok({
-      output: AnswerDraft.parse(
-        context?.promptVersion === "ask@1"
-          ? wrong
-          : { ...wrong, claims: [{ citation: 0, reviewState: "not-due" }] },
-      ),
-    })) as LlmPort["chat"];
+  // ask@1 makes no claim; ask@3 makes one in its answer, ask@4 in its one part (#273).
+  const claims = [{ citation: 0, reviewState: "not-due" }];
+  const drafts: Record<string, unknown> = {
+    "ask@1": wrong,
+    "ask@3": { ...wrong, claims },
+    "ask@4": { parts: [{ text: wrong.answer, citations: wrong.citations, claims }] },
+  };
+  const chat = (async ({ context, schema }: StructuredChatRequest<unknown>) =>
+    ok({ output: schema.parse(drafts[context?.promptVersion ?? ""]) })) as LlmPort["chat"];
   const evaluated = await runAnswerEvaluation(
     {
       model: "synthetic",
@@ -45,6 +39,7 @@ test("the Ask smoke comparison measures retrieval and factual correctness indepe
         evidence: {
           chunk: async () => ok(chunk),
           before: async () => ok(null),
+          after: async () => ok(null),
           kindOf: () => undefined,
         },
         files: [{ id: chunk.fileId, originalPath: path }],
@@ -70,6 +65,15 @@ test("the Ask smoke comparison measures retrieval and factual correctness indepe
           retrievalRecall: { value: 1 },
           factualCorrectness: { value: 1 },
           groundedAnswers: 1,
+        },
+      },
+      {
+        prompt: "ask@4",
+        metrics: {
+          retrievalRecall: { value: 1 },
+          factualCorrectness: { value: 1 },
+          groundedAnswers: 1,
+          partial: { value: 0 },
         },
       },
     ],

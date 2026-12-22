@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { CORRECTION_LABEL } from "@aa/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { Conversation } from "#src/screens/ask/Conversation.tsx";
@@ -9,28 +10,26 @@ import { fakeTransport, memoryStorage, settle } from "./support.ts";
 
 const ENGAGEMENT = "01a296a5-65be-77f4-8108-b822e0599c1d";
 const CHUNK = "01a296a5-65be-77f4-8108-b822e0599c2e";
+const CITATION = {
+  span: { chunkId: CHUNK, start: 0, end: 9, quote: "MFA is on" },
+  file: "policies/access.md",
+  sourceLocation: {
+    path: "policies/access.md",
+    entryPath: ["notice.eml", "row.csv"],
+    cellRange: "A3:C3",
+  },
+};
+/** A report as `aa ask --json` prints it; an answer comes in parts, each with its quotes (#273). */
 const report = (status: string, answer?: string) => ({
   engagementId: ENGAGEMENT,
   status,
-  ...(answer !== undefined && { answer }),
+  ...(answer !== undefined && { answer, parts: [{ text: answer, citations: [CITATION] }] }),
   ...(status === "unsupported" && { reasonCodes: ["invalid-quote"] }),
-  citations:
-    status === "answered"
-      ? [
-          {
-            span: { chunkId: CHUNK, start: 0, end: 9, quote: "MFA is on" },
-            file: "policies/access.md",
-            sourceLocation: {
-              path: "policies/access.md",
-              entryPath: ["notice.eml", "row.csv"],
-              cellRange: "A3:C3",
-            },
-          },
-        ]
-      : [],
+  citations: answer === undefined ? [] : [CITATION],
   spans: 4,
   model: "qwen3:8b",
-  promptVersion: "ask@3",
+  promptVersion: "ask@4",
+  asOf: "2026-11-30",
 });
 
 describe("ask", () => {
@@ -139,6 +138,36 @@ describe("ask", () => {
     expect(html).toContain("Check the model configuration");
     expect(html).toContain("Clear conversation");
     expect(html).toContain("Assessment cutoff (optional)");
+    expect(html).toContain("Judged as of 2026-11-30.");
+  });
+
+  test("a partial answer shows its parts, the code's correction, what is not shown, and why parts are missing", () => {
+    const app = new AppController(fakeTransport(), memoryStorage());
+    const correction =
+      "POL-001 is marked approved. Its review date is 2026-01-10, overdue as of 2026-11-30.";
+    const partial = {
+      ...report("partial", "MFA is on."),
+      parts: [
+        { text: "MFA is on.", citations: [CITATION] },
+        { text: "The policy is current.", citations: [CITATION], correction },
+      ],
+      notShown: ["who approved the policy"],
+      dropped: 1,
+      reasonCodes: ["invalid-quote"],
+    };
+    app.state.set((state) => ({
+      ...state,
+      conversation: [{ id: 1, question: "MFA?", report: partial, errors: [], pending: false }],
+    }));
+    const html = renderToStaticMarkup(
+      <AppContext.Provider value={app}>
+        <Conversation />
+      </AppContext.Provider>,
+    );
+    expect(html).toContain("The policy is current.");
+    expect(html).toContain(`${CORRECTION_LABEL}: </span>${correction}`);
+    expect(html).toContain("who approved the policy");
+    expect(html).toContain("Part of the answer was withheld");
   });
 });
 

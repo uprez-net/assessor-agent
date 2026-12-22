@@ -1,7 +1,10 @@
 import {
+  type AnswerPart,
   type AskReport,
   askAnswerNotice,
   askCitationLocationText,
+  askCutoffText,
+  CORRECTION_LABEL,
   KEYWORD_ONLY,
   type MapReport,
   type Proposal,
@@ -45,17 +48,33 @@ export const renderMapText = (report: MapReport): string =>
 export const askSearchNote = (report: AskReport): string =>
   report.keywordOnly === undefined ? "" : `  Note: ${KEYWORD_ONLY[report.keywordOnly]}.\n`;
 
-/** `aa ask`: the answer and the quotes it rests on, or why there is none. */
+/** One part of an answer: its words, the quotes it rests on, and the code's correction if any. */
+const partLines = (part: AnswerPart): string[] => [
+  `${shown(part.text)}\n`,
+  ...part.citations.map((citation) => quoteLine(citation.span, askCitationLocationText(citation))),
+  ...(part.correction === undefined ? [] : [`  ${CORRECTION_LABEL}: ${shown(part.correction)}\n`]),
+];
+
+/**
+ * `aa ask`: each part of the answer with the quotes it rests on, what the evidence does not show,
+ * the cutoff it was judged at and who answered (#273); for a partial answer, that parts were
+ * withheld; or, with no answer, why.
+ */
 export function renderAskText(report: AskReport): string {
   const by = `${report.model}, prompt ${report.promptVersion}, from ${report.spans} spans`;
   const note = askSearchNote(report);
-  if (report.status !== "answered" || report.answer === undefined) {
+  const cutoff = report.asOf === undefined ? "" : ` ${askCutoffText(report.asOf)}`;
+  if (report.parts === undefined || report.parts.length === 0) {
     const why =
       report.error === undefined ? "" : `\n  ${report.error.message} (${report.error.code})`;
     return `${askAnswerNotice(report)} (${by})${why}\n${note}`;
   }
-  const cited = report.citations.map((citation) =>
-    quoteLine(citation.span, askCitationLocationText(citation)),
-  );
-  return [`${shown(report.answer)}\n`, `  Cited (${by}):\n`, ...cited, note].join("");
+  const notShown = report.notShown?.map(shown).join("; ");
+  return [
+    ...report.parts.flatMap(partLines),
+    ...(notShown === undefined ? [] : [`  Not shown in the evidence: ${notShown}\n`]),
+    `  Cited from the evidence (${by}).${cutoff}\n`,
+    ...(report.status === "partial" ? [`  Note: ${askAnswerNotice(report)}\n`] : []),
+    note,
+  ].join("");
 }

@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { Answer, type AnswerDraft, aaError, type Chunk, ChunkId, ok } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
-import { ASK_REPLY_TOKENS, answerQuestion } from "#src/index.ts";
+import { ASK_PROMPTS, ASK_REPLY_TOKENS, answerQuestion, type VersionedPrompt } from "#src/index.ts";
 import { CONFIG, FILE, fixtureSources, POLICY, scriptedModel, type Turn } from "./support.ts";
 
-/** `aa ask` (P5-T4, FR-26): answers over the fixture evidence, every citation verified. */
+/**
+ * `aa ask` (P5-T4, FR-26) under ask@3, which answers in one part: answers over the fixture
+ * evidence, every citation verified, and withheld whole when one does not verify. ask@4's parts
+ * are tested in ask-parts.test.ts.
+ */
+/** ask@3, the second question prompt the agent ships. */
+const ASK_V3 = ASK_PROMPTS[1] as VersionedPrompt;
 
 const QUESTION = "How long until a workstation session locks?";
 
@@ -20,7 +26,7 @@ const MADE_UP: AnswerDraft = {
 async function ask(turns: readonly Turn[], chunks?: readonly Chunk[]) {
   const model = scriptedModel(turns);
   const { sources, searches } = fixtureSources(chunks);
-  const input = { llm: model.llm, sources, model: "synthetic-model" };
+  const input = { llm: model.llm, sources, model: "synthetic-model", prompt: ASK_V3 };
   const answer = await answerQuestion(input, QUESTION);
   if (!answer.ok) throw new Error(answer.error.message);
   return { answer: Answer.parse(answer.value), requests: model.requests, searches };

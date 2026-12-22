@@ -109,6 +109,8 @@ export async function runEntry(
           {
             llm: models.chat,
             model: models.model,
+            // The pack's own assessment date, so a run does not change with the calendar.
+            defaultAsOf: labels.pack.assessmentDate,
             sources: {
               evidence: context.evidence,
               search,

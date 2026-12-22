@@ -1,6 +1,7 @@
 import { PromptVersion } from "@aa/core";
 import askFile from "../prompts/ask.md" with { type: "text" };
 import askV1File from "../prompts/ask-v1.md" with { type: "text" };
+import askV3File from "../prompts/ask-v3.md" with { type: "text" };
 import proposeFile from "../prompts/propose.md" with { type: "text" };
 import proposeV1File from "../prompts/propose-v1.md" with { type: "text" };
 
@@ -40,7 +41,18 @@ export const PROPOSE_PROMPT = parsePrompt(proposeFile);
 
 /** The question prompt of `aa ask`: a question and the evidence spans found for it. */
 export const ASK_PROMPT = parsePrompt(askFile);
-export const ASK_PROMPTS: readonly VersionedPrompt[] = [parsePrompt(askV1File), ASK_PROMPT];
+export const ASK_PROMPTS: readonly VersionedPrompt[] = [
+  parsePrompt(askV1File),
+  parsePrompt(askV3File),
+  ASK_PROMPT,
+];
+
+/**
+ * Whether a question prompt answers in parts (ask@4 on, #273): a `PartsDraft`, with span
+ * metadata and the conversation's earlier turns; ask@1 and ask@3 answer as one `AnswerDraft`.
+ */
+export const answersInParts = (prompt: VersionedPrompt): boolean =>
+  Number(prompt.version.split("@")[1]) >= 4;
 
 /**
  * Every proposal prompt version the tuning loop compares (P5-T6), newest last. A changed prompt

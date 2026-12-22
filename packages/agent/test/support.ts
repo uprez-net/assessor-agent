@@ -19,6 +19,7 @@ import {
   type MemoryItem,
   MemoryItemId,
   ok,
+  type PartsDraft,
   type Proposal,
   type ProposalDraft,
   type Result,
@@ -90,6 +91,7 @@ export function fixtureSources(chunks: readonly Chunk[] = CHUNKS) {
     evidence: {
       chunk: async (id) => ok(byId.get(id) ?? null),
       before: async () => ok(null),
+      after: async () => ok(null),
       kindOf: () => undefined,
     },
     search: async (text, limit) => {
@@ -118,7 +120,7 @@ export const MADE_UP: ProposalDraft = {
 
 /** One scripted model turn: a draft (a proposal or an answer), tool calls, or an error. */
 export type Turn =
-  | { readonly draft: ProposalDraft | AnswerDraft }
+  | { readonly draft: ProposalDraft | AnswerDraft | PartsDraft }
   | { readonly tools: readonly LlmToolCall[] }
   | {
       readonly error: AaError;

@@ -1,5 +1,14 @@
 import { answerQuestion } from "@aa/agent";
-import { type AskReport, aaError, exitCodeFor, ok, type PlainDate, type Result } from "@aa/core";
+import {
+  type AskReport,
+  type AskTurn,
+  aaError,
+  exitCodeFor,
+  ok,
+  type PlainDate,
+  type Result,
+} from "@aa/core";
+import { loadSettings } from "@aa/rules";
 import type { Command } from "@commander-js/extra-typings";
 import { engagementAgent } from "#src/agent/engagement.ts";
 import { renderAskText } from "#src/agent/render.ts";
@@ -14,6 +23,7 @@ import {
 } from "#src/options.ts";
 import { reportError, writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
+import { today } from "#src/rules/task.ts";
 
 /** The longest question taken, in characters. */
 export const MAX_QUESTION_CHARS = 2000;
@@ -23,20 +33,43 @@ export const BAD_QUESTION = aaError(
   `Ask a question of 1 to ${MAX_QUESTION_CHARS} characters`,
 );
 
+/**
+ * The cutoff a question is judged at when `--as-of` and the question give none (#273, A1): the
+ * engagement's assessment date (`aa rules set --assessment-date`), else today.
+ */
+export async function defaultCutoff(
+  opened: OpenEngagement,
+  deps: Pick<CommandDeps, "clock">,
+): Promise<Result<PlainDate>> {
+  const settings = await loadSettings(opened.store);
+  if (!settings.ok) return settings;
+  return ok(settings.value?.assessmentDate ?? today(deps.clock));
+}
+
+/** What a question is asked with besides its words: a cutoff, and earlier turns for a follow-up. */
+export interface AskOptions {
+  readonly asOf?: PlainDate | undefined;
+  readonly previous?: readonly AskTurn[] | undefined;
+}
+
 export async function askQuestion(
   opened: OpenEngagement,
   deps: CommandDeps,
   question: string,
-  asOf?: PlainDate,
+  options: AskOptions = {},
 ): Promise<Result<AskReport>> {
   const agent = await engagementAgent(opened, deps);
   if (!agent.ok) return agent;
+  const defaultAsOf = await defaultCutoff(opened, deps);
+  if (!defaultAsOf.ok) return defaultAsOf;
   const { port, endpoint } = agent.value.client;
   const input = {
     llm: port,
     sources: agent.value.sources([]),
     model: endpoint.model,
-    ...(asOf === undefined ? {} : { asOf }),
+    defaultAsOf: defaultAsOf.value,
+    ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
+    ...(options.previous === undefined ? {} : { previous: options.previous }),
   };
   const answer = await answerQuestion(input, question);
   if (!answer.ok) return answer;
@@ -63,7 +96,11 @@ export function registerAsk(program: Command, deps: CommandDeps): void {
     .argument("<question...>", "the question")
     .requiredOption("--engagement <id>", ENGAGEMENT_HELP)
     .option("--data-dir <path>", DATA_DIR_HELP)
-    .option("--as-of <date>", "assessment cutoff (YYYY-MM-DD)", parseDate)
+    .option(
+      "--as-of <date>",
+      "assessment cutoff (YYYY-MM-DD); default: the engagement's assessment date, else today",
+      parseDate,
+    )
     .option("--parallel <n>", PARALLEL_HELP, parseParallel)
     .option("--json", JSON_HELP)
     .action(async (words, options) => {
@@ -76,7 +113,7 @@ export function registerAsk(program: Command, deps: CommandDeps): void {
       const dataRoot = dataRootFrom(options.dataDir, deps.env);
       const runDeps = { ...deps, parallel: options.parallel };
       const result = await withEngagement(dataRoot, options.engagement, runDeps, (opened) =>
-        askQuestion(opened, runDeps, question, options.asOf),
+        askQuestion(opened, runDeps, question, { asOf: options.asOf }),
       );
       writeResult(result, options, renderAskText);
       // A failed model call is shown with its reason and exits as that error does.

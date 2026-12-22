@@ -16,6 +16,7 @@ export {
 export {
   ASK_PROMPT,
   ASK_PROMPTS,
+  answersInParts,
   PROPOSE_PROMPT,
   PROPOSE_PROMPTS,
   parsePrompt,
