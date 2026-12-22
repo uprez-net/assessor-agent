@@ -26,9 +26,11 @@ export type { ProviderBase };
  * How the API key can be sent, one entry per style. Every provider's OpenAI-compatible endpoint
  * (Anthropic's, Gemini's and Azure OpenAI's v1 API included) takes it as
  * `Authorization: Bearer <key>`. A new style (such as `x-api-key`) is added here and in
- * `authHeaders`; the transport and redaction tests run over every entry (#114).
+ * `authHeaders`; the transport and redaction tests run over every entry (#114). `goog-api-key`
+ * is only for Gemini's native model list (`x-goog-api-key`), which the model picker reads for
+ * token limits (#264); every model call still goes to the OpenAI-compatible path as a bearer.
  */
-export const AUTH_STYLES = ["bearer"] as const;
+export const AUTH_STYLES = ["bearer", "goog-api-key"] as const;
 export type AuthStyle = (typeof AUTH_STYLES)[number];
 
 /** Whether the provider serves `/v1/embeddings`: `if_offered` depends on the server. */
@@ -170,6 +172,8 @@ export function authHeaders(style: AuthStyle, key: string): Readonly<Record<stri
   switch (style) {
     case "bearer":
       return { authorization: `Bearer ${key}` };
+    case "goog-api-key":
+      return { "x-goog-api-key": key };
   }
 }
 

@@ -1,0 +1,1 @@
+{"capabilities":["embedding"],"model_info":{"general.architecture":"qwen3","qwen3.context_length":32768,"qwen3.embedding_length":1024},"details":{"family":"qwen3"}}

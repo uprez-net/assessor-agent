@@ -49,6 +49,8 @@ export * from "#src/schemas/ism.ts";
 export * from "#src/schemas/ism-release.ts";
 export * from "#src/schemas/matrix-lint.ts";
 export * from "#src/schemas/memory.ts";
+export * from "#src/schemas/model-facts.ts";
+export * from "#src/schemas/model-info.ts";
 export * from "#src/schemas/model-provider.ts";
 export * from "#src/schemas/model-report.ts";
 export * from "#src/schemas/proposal.ts";

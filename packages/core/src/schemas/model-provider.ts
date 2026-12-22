@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ModelProvider } from "#src/constants.ts";
+import { ModelFacts } from "#src/schemas/model-facts.ts";
 
 /** The two model roles, configured separately so a hosted chat model can pair with local embeddings. */
 export const ModelRole = z.enum(["chat", "embeddings"]);
@@ -69,12 +70,18 @@ export const ModelName = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/, "invalid model name");
 export type ModelName = z.infer<typeof ModelName>;
 
-/** One configured model: which provider, where, which model and where its API key is found. */
+/**
+ * One configured model: which provider, where, which model and where its API key is found.
+ * `facts` are what the provider's list said about the model when it was picked (#264): its
+ * context window, output cap and request options. Without them the provider registry's defaults
+ * apply, as for a model name typed in.
+ */
 export const ModelEndpoint = z.strictObject({
   provider: ModelProvider,
   baseUrl: ModelEndpointUrl,
   model: ModelName,
   apiKey: ApiKeySource,
+  facts: ModelFacts.optional(),
 });
 export type ModelEndpoint = z.infer<typeof ModelEndpoint>;
 

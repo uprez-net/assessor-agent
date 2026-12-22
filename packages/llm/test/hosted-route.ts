@@ -17,7 +17,7 @@ const realFetch = globalThis.fetch;
 
 const isLoopback = (url: URL) => url.hostname === "127.0.0.1" || url.hostname === "[::1]";
 
-export function routeHostedTo(server: MockModelServer): HostedRoute {
+export function routeHostedTo(server: Pick<MockModelServer, "baseUrl">): HostedRoute {
   onTestFinished(() => {
     globalThis.fetch = realFetch;
   });
@@ -28,7 +28,7 @@ export function routeHostedTo(server: MockModelServer): HostedRoute {
     if (isLoopback(url)) return realFetch(input, init);
     if (url.protocol !== "https:") throw new Error(`test refused a real request to ${url.origin}`);
     asked.push(url.href);
-    return realFetch(`${target}${url.pathname}`, init);
+    return realFetch(`${target}${url.pathname}${url.search}`, init);
   };
   globalThis.fetch = routed as typeof fetch;
   return { asked };

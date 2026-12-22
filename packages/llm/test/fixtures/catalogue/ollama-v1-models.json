@@ -1,0 +1,5 @@
+{"object":"list","data":[
+{"id":"qwen3:32b","object":"model","created":1766000000,"owned_by":"library"},
+{"id":"qwen3-embedding:0.6b","object":"model","created":1765000000,"owned_by":"library"},
+{"id":"llama3.2:3b","object":"model","created":1730000000,"owned_by":"library"}
+]}
