@@ -77,14 +77,18 @@ export type FileOutcome =
 export const knownKey = (file: Pick<EvidenceFile, "originalPath" | "sha256">): string =>
   `${file.sha256}:${file.originalPath}`;
 
-/** An original that was read, hashed, copied and parsed, but not yet audited or committed. */
-interface Taken {
+/**
+ * An original that was read, hashed, copied and parsed, but not yet audited or committed. `parsed`
+ * is undefined when the run was stopped after the copy, so no parse was started.
+ */
+export interface Taken {
   readonly kind: "taken";
   readonly blobId: BlobId;
+  readonly originalPath: string;
   readonly sha256: string;
   readonly sizeBytes: number;
   readonly declared: MediaType;
-  readonly parsed: Result<ParseOutput>;
+  readonly parsed: Result<ParseOutput> | undefined;
 }
 
 const UNCHANGED: FileOutcome = { kind: "unchanged" };
@@ -97,7 +101,7 @@ const stopping = (ctx: IngestContext) => ctx.signal?.aborted === true;
  * Removes a copy that no row will name, and records `evidence.discarded` for it as the next run's
  * sweep would; an Err (the copy or the log) stops the run.
  */
-async function discardCopy(ctx: IngestContext, blobId: BlobId): Promise<Result<void>> {
+export async function discardCopy(ctx: IngestContext, blobId: BlobId): Promise<Result<void>> {
   const removed = await ctx.store.removeEvidence(blobId);
   if (!removed.ok) return removed;
   const audited = await ctx.log.append("system", {
@@ -125,12 +129,9 @@ async function recordAttempt(
 }
 
 /**
- * A file small enough to parse: read once, hashed, copied, then parsed from the same bytes. A
- * parse that fails because the run was stopped (Ctrl-C kills the parse child), or not started
- * because it was stopped first, leaves the file for the next run. One that fails for a reason of
- * the machine's (`TRANSIENT_PARSE_FAILURES`) is not the file's verdict either, so its copy is
- * discarded and the file left for the next run, up to `MAX_INGEST_ATTEMPTS` runs: the last of
- * them stores it as failed with that reason.
+ * A file small enough to parse: read once, hashed, copied, then parsed from the same bytes. Not
+ * parsed if the run was stopped during the read or the copy. Writes the copy only: what becomes of
+ * it is settled in file order (`settle`).
  */
 async function takeWhole(
   ctx: IngestContext,
@@ -144,27 +145,19 @@ async function takeWhole(
   const blobId = BlobId.generate();
   const written = await ctx.store.writeEvidence(blobId, sourceOf(bytes));
   if (!written.ok) return written;
-  if (stopping(ctx)) {
-    // Stopped during the read or the copy: no parse is started only to be thrown away.
-    const discarded = await discardCopy(ctx, blobId);
-    return discarded.ok ? ok(STOPPED) : discarded;
-  }
   const declared = ctx.claim(file.storedPath) ?? NO_CLAIM;
-  const parsed = await ctx.parse({ mediaType: declared, bytes });
-  if (!parsed.ok) {
-    const failure = failureOf(parsed.error);
-    const stopped = stopping(ctx);
-    const found = { originalPath: file.storedPath, sha256 };
-    const retried = (ctx.attempts.get(knownKey(found)) ?? 0) + 1 < MAX_INGEST_ATTEMPTS;
-    if (stopped || (TRANSIENT_PARSE_FAILURES.has(failure) && retried)) {
-      const discarded = await discardCopy(ctx, blobId);
-      if (!discarded.ok) return discarded;
-      if (stopped) return ok(STOPPED);
-      const recorded = await recordAttempt(ctx, found, failure);
-      return recorded.ok ? ok(notStored(failure)) : recorded;
-    }
-  }
-  return ok({ kind: "taken", blobId, sha256, sizeBytes: bytes.byteLength, declared, parsed });
+  // Stopped during the read or the copy: no parse is started only to be thrown away.
+  const parsed = stopping(ctx) ? undefined : await ctx.parse({ mediaType: declared, bytes });
+  const originalPath = file.storedPath;
+  return ok({
+    kind: "taken",
+    blobId,
+    originalPath,
+    sha256,
+    sizeBytes: bytes.byteLength,
+    declared,
+    parsed,
+  });
 }
 
 /**
@@ -187,11 +180,20 @@ async function takeStreamed(
   if (copied.kind === "source_failed") return ok(notStored(copied.reason));
   const declared = ctx.claim(file.storedPath) ?? NO_CLAIM;
   const parsed = err(SANDBOX_ERRORS.input_too_large);
-  return ok({ kind: "taken", blobId, sha256, sizeBytes: copied.sizeBytes, declared, parsed });
+  const originalPath = file.storedPath;
+  return ok({
+    kind: "taken",
+    blobId,
+    originalPath,
+    sha256,
+    sizeBytes: copied.sizeBytes,
+    declared,
+    parsed,
+  });
 }
 
 /** The parse result as stored: status, why it failed, media type, inventory and chunks. */
-function parsedParts(taken: Taken) {
+function parsedParts(taken: Taken & { parsed: Result<ParseOutput> }) {
   if (!taken.parsed.ok) {
     const failure = failureOf(taken.parsed.error);
     const mediaType = taken.declared;
@@ -217,15 +219,14 @@ function parsedParts(taken: Taken) {
  */
 async function record(
   ctx: IngestContext,
-  file: FoundFile,
-  taken: Taken,
+  taken: Taken & { parsed: Result<ParseOutput> },
 ): Promise<Result<FileOutcome>> {
   const { status, failure, mediaType, entries, drafts } = parsedParts(taken);
   const evidence: EvidenceFile = {
     id: EvidenceFileId.generate(),
     blobId: taken.blobId,
     sha256: taken.sha256,
-    originalPath: file.storedPath,
+    originalPath: taken.originalPath,
     mediaType,
     sizeBytes: taken.sizeBytes,
     ingestedAt: ctx.clock.now().toString(),
@@ -257,9 +258,14 @@ async function record(
 
 /**
  * Opens the original once (source.ts) and takes it through that handle: whole if the walk found
- * it small enough to parse, else as a stream.
+ * it small enough to parse, else as a stream. Several files may be taken at once (#270): taking
+ * writes only the file's own encrypted copy, never the audit log or a row.
  */
-async function take(ctx: IngestContext, file: FoundFile): Promise<Result<Taken | FileOutcome>> {
+export async function takeFile(
+  ctx: IngestContext,
+  file: FoundFile,
+): Promise<Result<Taken | FileOutcome>> {
+  if (stopping(ctx)) return ok(STOPPED);
   const opened = await openOriginal(file, ctx.exact);
   if (!opened.ok) return ok(notStored(opened.error));
   try {
@@ -271,12 +277,37 @@ async function take(ctx: IngestContext, file: FoundFile): Promise<Result<Taken |
   }
 }
 
-/** Takes one found file into the store, or says why not; an Err stops the whole run. */
-export async function ingestFile(
+/**
+ * Settles one taken file, in file order, so the audit log and the rows are those of a serial run
+ * (#270). A parse that fails because the run was stopped (Ctrl-C kills the parse child), or was
+ * not started because it was stopped first, leaves the file for the next run. One that fails for
+ * a reason of the machine's (`TRANSIENT_PARSE_FAILURES`) is not the file's verdict either, so its
+ * copy is discarded and the file left for the next run, up to `MAX_INGEST_ATTEMPTS` runs: the
+ * last of them stores it as failed with that reason. Anything else is audited and committed.
+ * An Err stops the whole run.
+ */
+export async function settle(
   ctx: IngestContext,
-  file: FoundFile,
+  taken: Result<Taken | FileOutcome>,
 ): Promise<Result<FileOutcome>> {
-  const taken = await take(ctx, file);
   if (!taken.ok || taken.value.kind !== "taken") return taken as Result<FileOutcome>;
-  return record(ctx, file, taken.value);
+  const { parsed, blobId, originalPath, sha256 } = taken.value;
+  if (parsed === undefined) {
+    const discarded = await discardCopy(ctx, blobId);
+    return discarded.ok ? ok(STOPPED) : discarded;
+  }
+  if (!parsed.ok) {
+    const failure = failureOf(parsed.error);
+    const stopped = stopping(ctx);
+    const found = { originalPath, sha256 };
+    const retried = (ctx.attempts.get(knownKey(found)) ?? 0) + 1 < MAX_INGEST_ATTEMPTS;
+    if (stopped || (TRANSIENT_PARSE_FAILURES.has(failure) && retried)) {
+      const discarded = await discardCopy(ctx, blobId);
+      if (!discarded.ok) return discarded;
+      if (stopped) return ok(STOPPED);
+      const recorded = await recordAttempt(ctx, found, failure);
+      return recorded.ok ? ok(notStored(failure)) : recorded;
+    }
+  }
+  return record(ctx, { ...taken.value, parsed });
 }

@@ -5,6 +5,7 @@ import { wordVector } from "@aa/vector/testing";
 import { newWorld, type World } from "./engagement-support.ts";
 import { evidencePack } from "./ingest-support.ts";
 import { SOURCE } from "./parse-fixtures.ts";
+import { runAa } from "./run-aa.ts";
 import { PACK, searchReport } from "./search-support.ts";
 
 /**
@@ -70,5 +71,17 @@ describe("aa ingest embeds the new chunks", () => {
     expect(run.stdout).toContain(
       "Not all embedded: keyword search only, the embedding model could not be reached",
     );
+  }, 60_000);
+
+  test("--parse-workers N parses several files at once; a bad N is refused before anything runs", async () => {
+    const { ingest } = await world();
+    const run = await ingest("--no-embed", "--parse-workers", "3");
+    expect(run.code).toBe(0);
+    expect(IngestReport.parse(JSON.parse(run.stdout)).complete).toBe(true);
+    for (const bad of ["0", "9", "many"]) {
+      const refused = await runAa(["ingest", ".", "--engagement", "x", "--parse-workers", bad]);
+      expect(refused.code).toBe(1);
+      expect(refused.stderr).toContain("expected a whole number from 1 to 8");
+    }
   }, 60_000);
 });

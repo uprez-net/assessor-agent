@@ -6,6 +6,7 @@ import {
   err,
   type IngestReport,
   ok,
+  pipeInOrder,
   type Result,
   SuppliedBy,
   systemClock,
@@ -16,10 +17,18 @@ import {
   EVIDENCE_FILES_TABLE,
   INGEST_ATTEMPTS_TABLE,
 } from "@aa/store";
-import { type IngestContext, ingestFile, knownKey } from "#src/ingest-file.ts";
-import type { EvidenceParser, MediaTypeClaim } from "#src/parser.ts";
+import {
+  discardCopy,
+  type FileOutcome,
+  type IngestContext,
+  knownKey,
+  settle,
+  type Taken,
+  takeFile,
+} from "#src/ingest-file.ts";
+import { type EvidenceParser, type MediaTypeClaim, parseWorkersOf } from "#src/parser.ts";
 import { reportBuilder } from "#src/report.ts";
-import { isExact, type WalkTesting, walkEvidence } from "#src/walk.ts";
+import { type FoundFile, isExact, type WalkTesting, walkEvidence } from "#src/walk.ts";
 
 /** Where one run of ingest has got to, after each file. */
 export interface IngestProgress {
@@ -46,6 +55,12 @@ export interface IngestInput extends IngestOptions {
    */
   readonly signal?: AbortSignal | undefined;
   readonly onProgress?: ((progress: IngestProgress) => void) | undefined;
+  /**
+   * How many files are read and parsed at once, each in its own sandbox child (#270): by default
+   * as many as ingest's memory budget holds (`parseWorkersOf`). Files are still recorded and
+   * audited one at a time, in the walk's order.
+   */
+  readonly parseWorkers?: number | undefined;
   /** Tests only: change the tree during the walk, or walk as with no `/proc` (walk.ts). */
   readonly walkTesting?: WalkTesting | undefined;
 }
@@ -196,19 +211,26 @@ export async function ingestEvidence(input: IngestInput): Promise<Result<IngestR
     signal: input.signal,
     exact: isExact(input.walkTesting),
   };
-  for (const [index, file] of files.entries()) {
-    if (input.signal?.aborted === true) {
-      report.stopEarly();
-      break;
+  let failed: Result<never> | undefined;
+  const commit = async (taken: Result<Taken | FileOutcome>, index: number) => {
+    const outcome = await settle(ctx, taken);
+    if (!outcome.ok) {
+      failed = outcome;
+      return false;
     }
-    const outcome = await ingestFile(ctx, file);
-    if (!outcome.ok) return outcome;
     if (outcome.value.kind === "stopped") {
       report.stopEarly();
-      break;
+      return false;
     }
-    report.add(file.storedPath, outcome.value);
+    report.add((files[index] as FoundFile).storedPath, outcome.value);
     input.onProgress?.({ done: index + 1, total: files.length });
-  }
-  return ok(report.build());
+    return true;
+  };
+  // A copy taken ahead of a stop or a failure is no file's: removed now, or by the next sweep.
+  const drop = async (taken: Result<Taken | FileOutcome>) => {
+    if (taken.ok && taken.value.kind === "taken") await discardCopy(ctx, taken.value.blobId);
+  };
+  const workers = parseWorkersOf(input.parseWorkers);
+  await pipeInOrder(files, workers, (file) => takeFile(ctx, file), commit, drop);
+  return failed ?? ok(report.build());
 }

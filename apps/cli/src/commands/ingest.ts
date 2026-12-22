@@ -1,5 +1,14 @@
 import { Classification, EXIT_CODE, err, type IngestReport, ok, type Result } from "@aa/core";
-import { checkEvidencePath, checkIngestOptions, ingestEvidence, sandboxParser } from "@aa/ingest";
+import {
+  checkEvidencePath,
+  checkIngestOptions,
+  FILE_PEAK_BYTES,
+  INGEST_MEMORY_BYTES,
+  ingestEvidence,
+  MAX_PARSE_WORKERS,
+  parseWorkersOf,
+  sandboxParser,
+} from "@aa/ingest";
 import { mediaTypeForName } from "@aa/parse";
 import { openKeywordIndex } from "@aa/search";
 import { type Command, Option } from "@commander-js/extra-typings";
@@ -7,7 +16,13 @@ import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { loadManifest } from "#src/engagement/manifest.ts";
 import { closeEngagement, type OpenEngagement, openEngagement } from "#src/engagement/session.ts";
 import { notStored, renderIngestText } from "#src/ingest/render.ts";
-import { ENGAGEMENT_HELP, JSON_HELP, PARALLEL_HELP, parseParallel } from "#src/options.ts";
+import {
+  ENGAGEMENT_HELP,
+  JSON_HELP,
+  PARALLEL_HELP,
+  parseParallel,
+  wholeNumberUpTo,
+} from "#src/options.ts";
 import { reportError, writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
 import { embedChunks } from "#src/search/embed-chunks.ts";
@@ -56,9 +71,17 @@ export interface IngestRequest {
   readonly embed: boolean;
   /** `--parallel N`: embedding calls at once. */
   readonly parallel?: number | undefined;
+  /** `--parse-workers N`: files read and parsed at once (#270). */
+  readonly parseWorkers?: number | undefined;
   /** Chunks embedded so far, of how many. */
   readonly onEmbedProgress?: ((done: number, total: number) => void) | undefined;
 }
+
+/** `--parse-workers`: what it does and what each worker costs in memory (decision 0011). */
+/** Parses `--parse-workers <n>`: 1 to `MAX_PARSE_WORKERS`. */
+export const parseWorkers = wholeNumberUpTo(MAX_PARSE_WORKERS);
+
+export const PARSE_WORKERS_HELP = `files read and parsed at once, 1 to ${MAX_PARSE_WORKERS} (default ${parseWorkersOf(undefined)}, within the ${INGEST_MEMORY_BYTES / 1_000_000} MB memory budget; each more adds up to ${FILE_PEAK_BYTES / 1_000_000} MB)`;
 
 /**
  * Takes the evidence at `request.path` into the open engagement and, unless stopped, adds the new
@@ -83,6 +106,7 @@ export async function ingestInto(
     clock: deps.clock,
     signal: request.signal,
     onProgress: ({ done, total }) => request.onProgress(done, total),
+    parseWorkers: request.parseWorkers,
   });
   if (!ingested.ok || request.signal.aborted) return ingested;
   const indexed = await indexChunks(opened);
@@ -133,6 +157,7 @@ export function registerIngest(program: Command, deps: CommandDeps): void {
       "leave the new chunks for the first search to embed (default: embed them now, if an embeddings model is set)",
     )
     .option("--parallel <n>", PARALLEL_HELP, parseParallel)
+    .option("--parse-workers <n>", PARSE_WORKERS_HELP, parseWorkers)
     .option("--recovery", "unlock with the recovery code instead of the keychain or passphrase")
     .option("--data-dir <path>", DATA_DIR_HELP)
     .option("--json", JSON_HELP)
@@ -177,6 +202,7 @@ export function registerIngest(program: Command, deps: CommandDeps): void {
         onProgress: (done, total) => progress.show(done, total),
         embed: options.embed,
         parallel: options.parallel,
+        parseWorkers: options.parseWorkers,
         onEmbedProgress: (done, total) => progress.show(done, total, "embedding", "chunks"),
       });
       progress.clear();

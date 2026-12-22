@@ -2,7 +2,7 @@ import { Classification, MAX_SEARCH_HITS } from "@aa/core";
 import { checkEvidencePath, checkIngestOptions } from "@aa/ingest";
 import { parseQuery } from "@aa/search";
 import { rebuildIndex, renderRebuildText } from "#src/commands/index-rebuild.ts";
-import { ingestInto } from "#src/commands/ingest.ts";
+import { ingestInto, PARSE_WORKERS_HELP, parseWorkers } from "#src/commands/ingest.ts";
 import { renderIngestText } from "#src/ingest/render.ts";
 import { parseLimit } from "#src/options.ts";
 import { renderSearchText } from "#src/search/render.ts";
@@ -70,6 +70,13 @@ const ingest: TuiAction = {
       hint: "faster ingest; the first search embeds them instead",
     },
     parallelField,
+    {
+      kind: "text",
+      name: "parseWorkers",
+      label: "Files parsed at once",
+      placeholder: "1",
+      hint: PARSE_WORKERS_HELP,
+    },
   ],
   async run(context, values) {
     const engagement = opened(context);
@@ -84,6 +91,8 @@ const ingest: TuiAction = {
     if (!found.ok) return showError(context, "Ingest", found.error);
     const deps = withParallel(context.deps, values);
     if (!deps.ok) return showError(context, "Ingest", deps.error);
+    const workers = parsedField(values, "parseWorkers", "Files parsed at once", parseWorkers);
+    if (!workers.ok) return showError(context, "Ingest", workers.error);
     context.work.stage("Copying, hashing and parsing each file in the sandbox");
     const result = await ingestInto(engagement, deps.value, {
       path,
@@ -93,6 +102,7 @@ const ingest: TuiAction = {
       onProgress: (done, total) => context.work.progress(done, total),
       embed: !flagOf(values, "noEmbed"),
       parallel: deps.value.parallel,
+      parseWorkers: workers.value,
       onEmbedProgress: embeddingProgress(context),
     });
     report(context, "Ingest", result, renderIngestText);
