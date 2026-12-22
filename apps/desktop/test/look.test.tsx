@@ -21,7 +21,7 @@ describe("icons, tooltips and help (#258, #259)", () => {
       const html = renderToStaticMarkup(<Icon name={name} />);
       expect(html).toContain(`data-icon="${name}"`);
       expect(html).toContain('aria-hidden="true"');
-      expect(html).toContain("<path");
+      expect(html).toMatch(/<(?:path|circle|rect|line|polyline|polygon|ellipse)\b/);
     }
   });
 

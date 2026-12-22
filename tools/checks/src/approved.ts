@@ -1,6 +1,6 @@
 /**
  * The approved dependency list: BUILD-SPEC, Package decisions, "The full dependency list", and
- * Amendment A4 (the desktop app's webview, decision 0010).
+ * Amendment A4 (the desktop app's webview, decision 0010) and decision 0011 (its icons).
  * Defined once here; the root package.json must match it exactly.
  */
 export const APPROVED_MANIFEST = {
@@ -23,6 +23,8 @@ export const APPROVED_MANIFEST = {
     // The desktop app's webview (decision 0010, approved 21 December 2026).
     "react-dom": "19.3.1",
     "@tauri-apps/api": "2.13.0",
+    // The desktop app's icons (decision 0011, approved 22 December 2026, #276).
+    "lucide-react": "1.95.0",
   },
   optionalDependencies: { "tesseract.js": "7.0.0", "@tesseract.js-data/eng": "1.0.0" },
   devDependencies: {
