@@ -1,0 +1,24 @@
+From: Sam Okonkwo-Vale <sam.okonkwovale@qss.example>
+To: Morgan Ashdown <morgan.ashdown@qss.example>, Jamie Fairweather <jamie.fairweather@qss.example>
+Subject: Re: Re: Re: November patch window
+Date: Wed, 04 Nov 2026 08:45:00 +1100
+Message-ID: <thread-1104@qss.example>
+In-Reply-To: <thread-1103@qss.example>
+References: <thread-1028@qss.example> <thread-1102@qss.example> <thread-1103@qss.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+
+SYNTHETIC EVALUATION DATA - fictional organisation, not real client information
+
+Confirmed: the November patch window is now Saturday 14 November 2026, 22:00 to 03:00. Change CHG-2026-1188 is approved.
+
+Regards, Sam Okonkwo-Vale
+
+On Tue, 3 Nov 2026 at 16:05, Morgan Ashdown <morgan.ashdown@qss.example> wrote:
+> Approved, provided the database team is on call for the whole window.
+>
+> On Mon, 2 Nov 2026 at 11:20, Jamie Fairweather <jamie.fairweather@qss.example> wrote:
+>> The vendor hotfix needs a reboot of db-01 to db-06, so I propose moving the window to Saturday 14 November.
+>>
+>> On Wed, 28 Oct 2026 at 09:00, Sam Okonkwo-Vale <sam.okonkwovale@qss.example> wrote:
+>>> The November patch window is scheduled for Saturday 7 November 2026, 22:00 to 02:00.

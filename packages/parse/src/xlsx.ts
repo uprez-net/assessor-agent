@@ -31,10 +31,14 @@ async function workbookSegments(bytes: Uint8Array): Promise<ParsedSegment[]> {
     const page = index + 1;
     const first = segments.length;
     let header: string | undefined;
+    let seen = 0;
     for await (const row of streamXlsxRows(bytes, { sheet: index })) {
       const segment = rowSegment(row.index, row.values.map(cellText));
       if (segment === undefined) continue;
-      header ??= segment.text;
+      seen += 1;
+      if (header === undefined && seen <= HEADER_ROWS && isHeaderRow(segment.text)) {
+        header = segment.text;
+      }
       segments.push({ ...segment, page });
     }
     const label = sheetLabel(name, header);
@@ -44,15 +48,23 @@ async function workbookSegments(bytes: Uint8Array): Promise<ParsedSegment[]> {
   return segments;
 }
 
+/** The rows with text a sheet's header row is looked for in: a title or note may come first. */
+const HEADER_ROWS = 5;
+
+/** The cells of a row with text. */
+const cellsOf = (row: string) => row.split("\t").filter((cell) => cell !== "");
+
+/** One cell is a note or a title, not a header row. */
+const isHeaderRow = (row: string) => cellsOf(row).length >= 2;
+
 /**
- * The context of every row of a sheet (#271, #272): its name and its header row (the first row
- * with text, when it has two cells or more), so a chunk from row 300 still says which sheet and
- * which columns it is.
+ * The context of every row of a sheet (#271, #272): its name and its header row (the first of
+ * its first `HEADER_ROWS` rows with text that has two cells or more), so a chunk from row 300
+ * still says which sheet and which columns it is.
  */
 export function sheetLabel(name: string, header: string | undefined): string {
-  const cells = header?.split("\t").filter((cell) => cell !== "") ?? [];
-  // One cell is a note or a title, not a header row.
-  const columns = cells.length < 2 ? undefined : cells.join(" | ");
+  const columns =
+    header === undefined || !isHeaderRow(header) ? undefined : cellsOf(header).join(" | ");
   const text = [`Sheet ${name || "(unnamed)"}`, columns && `columns: ${columns}`]
     .filter(Boolean)
     .join(" · ");

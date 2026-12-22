@@ -12,6 +12,8 @@ import { PROCEDURE_SPECS, procedurePath } from "./procedures.ts";
 import { RECORD_FILES } from "./records.ts";
 import { SCAN_FILES } from "./scans.ts";
 import { SHEET_FILES } from "./sheets.ts";
+import { STRUCTURED_FILES } from "./structured.ts";
+import { THREAD_FILES } from "./threads.ts";
 import { TICKET_FILES } from "./tickets.ts";
 
 const DOCUMENT_FILES = [...POLICIES, ...PLANS_AND_STANDARDS, ...PROCEDURE_SPECS].map(documentFile);
@@ -68,6 +70,8 @@ export const PACK_FILES: readonly PackFile[] = [
   ...CONFIG_FILES,
   ...TICKET_FILES,
   ...MAIL_FILES,
+  ...THREAD_FILES,
+  ...STRUCTURED_FILES,
   ...RECORD_FILES,
   ...SHEET_FILES,
   ...SCAN_FILES,

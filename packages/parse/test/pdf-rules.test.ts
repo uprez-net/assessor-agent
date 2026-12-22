@@ -77,7 +77,10 @@ describe("PDF pages with no text", () => {
     expect(seen[0]?.timeoutMs).toBeLessThanOrEqual(30_000);
   });
 
-  test("give no text without OCR, as before", async () => {
-    expect(expectOk(await pdfParser.parse(scan)).segments).toEqual([]);
+  test("give no text without OCR, and a PDF of scanned pages only needs OCR, as an image does", async () => {
+    expect(expectOk(await pdfParser.parse(scan))).toMatchObject({
+      segments: [],
+      status: "needs_ocr",
+    });
   });
 });

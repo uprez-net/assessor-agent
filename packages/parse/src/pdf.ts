@@ -166,6 +166,10 @@ export function pdfLeafParser(engine?: OcrEngine): LeafParser {
       const read = await guard(() => readPages(bytes, ocr), PARSE_ERRORS.unreadable);
       if (!read.ok) return read;
       const { title, segments } = read.value;
+      // Scanned pages only, and no OCR pack to read them: recorded as an image is (#274).
+      if (segments.length === 0 && ocr === undefined) {
+        return ok({ mediaType: MEDIA.pdf, segments, status: "needs_ocr" });
+      }
       const [first, ...rest] = segments;
       const labelled =
         first === undefined || title === undefined
@@ -176,5 +180,5 @@ export function pdfLeafParser(engine?: OcrEngine): LeafParser {
   };
 }
 
-/** The PDF leaf without OCR: image-only pages give no text. */
+/** The PDF leaf without OCR: image-only pages give no text, and a PDF of them only needs OCR. */
 export const pdfParser: LeafParser = pdfLeafParser();

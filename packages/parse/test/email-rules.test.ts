@@ -7,7 +7,7 @@ import { expectOk, parseBytes } from "./support/parse.ts";
 /**
  * The email rules of #271 (audit I2 to I6), on synthetic mails in `fixtures/mail/`: the HTML part
  * over a stub plain part, the full header (ids, thread, attachments, ISO date with the original),
- * encoded words and a Latin-1 body decoded, quoted text kept apart, inline images skipped, and
+ * encoded words and Latin-1 and Windows-1252 bodies decoded, an HTML-only message read, quoted text kept apart, inline images skipped, and
  * TNEF and S/MIME parts recorded unread.
  */
 const parsed = async (name: string) =>
@@ -27,6 +27,16 @@ describe("email body and header", () => {
     expect(segments[0]?.label).toBe(
       'Email "Patching report – November" from Synthetic Newsletter <news@example.test> on 2026-11-02T22:15:00Z thread <news-1@example.test>',
     );
+  });
+
+  test("an HTML-only message is read as text, its Windows-1252 body decoded", async () => {
+    const { segments } = await parsed("html-only-cp1252.eml");
+    const text = segments.map((segment) => segment.text).join("\n\n");
+    expect(text).toContain("SYNTHETIC TEST DATA \u2013 not real.");
+    expect(text).toContain(
+      "The quarter\u2019s badge audit found 3 inactive badges; all were revoked on 17 November.",
+    );
+    expect(text).not.toContain("<p>");
   });
 
   test("a reply keeps its ids and its thread's root, decodes Latin-1, and sets the quote apart", async () => {

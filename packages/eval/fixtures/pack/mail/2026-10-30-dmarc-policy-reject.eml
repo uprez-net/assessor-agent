@@ -1,0 +1,14 @@
+From: Taylor Brandvold <taylor.brandvold@qss.example>
+To: Morgan Ashdown <morgan.ashdown@qss.example>
+Subject: DMARC policy now set to reject
+Date: Fri, 30 Oct 2026 15:10:00 +1100
+Message-ID: <dmarc-1030@qss.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=us-ascii
+
+<html><body>
+<p>SYNTHETIC EVALUATION DATA - fictional organisation, not real client information</p>
+<p>The DMARC policy for qss.example was changed from quarantine to reject on 30 October 2026.</p>
+<p>Aggregate reports go to the security analyst mailbox every day.</p>
+<p>Regards, Taylor Brandvold</p>
+</body></html>
