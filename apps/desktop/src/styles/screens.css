@@ -32,6 +32,14 @@
   margin: 0;
   white-space: pre-wrap;
 }
+/* One part of an answer (issue 273): its words, quotes and correction kept together, apart from the next. */
+.answer-part {
+  display: grid;
+  gap: 0.4rem;
+}
+.answer-part + .answer-part {
+  margin-top: 0.6rem;
+}
 .turn-sources {
   display: flex;
   flex-wrap: wrap;

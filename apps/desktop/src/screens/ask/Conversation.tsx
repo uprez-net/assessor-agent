@@ -77,7 +77,7 @@ function Answer({ turn }: { turn: Turn }) {
 /** One part of an answer (#273): its words, a chip per verified quote, and the code's correction. */
 function AnswerPart({ part }: { part: AnswerPartReport }) {
   return (
-    <>
+    <div className="answer-part">
       <p className="turn-answer">{part.text}</p>
       <p className="turn-sources">
         {part.citations.map((citation) => (
@@ -94,7 +94,7 @@ function AnswerPart({ part }: { part: AnswerPartReport }) {
           {part.correction}
         </p>
       )}
-    </>
+    </div>
   );
 }
 
