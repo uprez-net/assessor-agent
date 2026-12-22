@@ -39,7 +39,7 @@
     },
     "apps/cli": {
       "name": "@aa/cli",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "aa": "./src/main.ts",
       },
@@ -67,7 +67,7 @@
     },
     "apps/desktop": {
       "name": "@aa/desktop",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@aa/core": "workspace:*",
         "@aa/ui": "workspace:*",
