@@ -44,7 +44,11 @@ describe("aa setup --non-interactive (P13-T2)", () => {
     expect(code).toBe(0);
     const report = JSON.parse(stdout);
     expect(report.server).toMatchObject({ provider: "llama-cpp", status: "ok" });
-    expect(report.server.models).toEqual(["qwen3-8b", "qwen3-embedding"]);
+    // Each model with its kind, as the setup lists offer them per role (#265).
+    expect(report.server.models.map((m: { id: string; kind: string }) => [m.id, m.kind])).toEqual([
+      ["qwen3-8b", "chat"],
+      ["qwen3-embedding", "embedding"],
+    ]);
     expect(report.doctor.offline).toBe(true);
     expect(report.next[0]).toBe(`aa init --endpoint ${endpoint}`);
     expect(report.next[1]).toContain("--role chat --provider llama-cpp");

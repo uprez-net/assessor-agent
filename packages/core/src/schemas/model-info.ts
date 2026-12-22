@@ -45,12 +45,15 @@ export const ROLE_KINDS: Readonly<Record<ModelRole, readonly ModelKind[]>> = Obj
  * whether the model is in memory now (llama-server's router mode, Ollama's `/api/ps`).
  * `released` is a Unix time in seconds, used only to sort newer models first.
  */
+/** The facts a list gives per model; a server's slots are the catalogue's, not a model's. */
+const ListedFacts = ModelFacts.omit({ serverSlots: true });
+
 export const ModelInfo = z.strictObject({
   id: ModelName,
   displayName: CatalogueText.optional(),
   kind: ModelKind,
   source: z.enum(["listed", "inferred"]),
-  ...ModelFacts.shape,
+  ...ListedFacts.shape,
   loaded: z.boolean().optional(),
   parameters: CatalogueText.optional(),
   quantisation: CatalogueText.optional(),
@@ -74,15 +77,19 @@ export const fitsRole = (model: Pick<ModelInfo, "kind">, role: ModelRole): boole
 export const modelsForRole = (models: readonly ModelInfo[], role: ModelRole): ModelInfo[] =>
   models.filter((model) => fitsRole(model, role));
 
-/** The facts of `model` worth recording with the endpoint, or undefined when it has none. */
-export function factsOf(model: ModelInfo): ModelFacts | undefined {
-  const facts = ModelFacts.parse(
-    Object.fromEntries(
-      Object.keys(ModelFacts.shape).flatMap((key) => {
-        const value = model[key as keyof ModelFacts];
+/**
+ * The facts of `model` worth recording with the endpoint, with the parallel slots its server
+ * reports, or undefined when there are none.
+ */
+export function factsOf(model: ModelInfo, serverSlots?: number): ModelFacts | undefined {
+  const facts = ModelFacts.parse({
+    ...Object.fromEntries(
+      Object.keys(ListedFacts.shape).flatMap((key) => {
+        const value = model[key as keyof typeof ListedFacts.shape];
         return value === undefined ? [] : [[key, value]];
       }),
     ),
-  );
+    ...(serverSlots !== undefined && { serverSlots }),
+  });
   return Object.keys(facts).length === 0 ? undefined : facts;
 }

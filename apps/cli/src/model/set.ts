@@ -21,7 +21,7 @@ export interface ModelSetRequest {
 
 /**
  * Sets one role's model on the open engagement (`aa model set`, and the TUI's model picker): asks
- * what the options leave open, checks the whole configuration at setup (the hosted gate first, so
+ * what the options leave open (the model from the provider's own list for the role), checks the whole configuration at setup (the hosted gate first, so
  * an OS, P, S or TS engagement is refused with exit 2), stores a typed key in the OS keychain and
  * records `model.configured`, then warns of a hosted provider. Returns the models now in force.
  */
@@ -30,10 +30,20 @@ export async function setModel(
   deps: CommandDeps,
   request: ModelSetRequest,
 ): Promise<Result<ModelConfigReport>> {
-  const choice = await askModelChoice(request.provider, request.options, deps);
+  const { config } = activeConfig(opened.log);
+  const current = config[request.role];
+  // The list is asked for under the gate the choice will be checked against: a hosted role is
+  // allowed only by this request's `--allow-hosted`, as `withRole` records it.
+  const listing = {
+    role: request.role,
+    policy: { ...engagementPolicy(opened), allowHosted: request.allowHosted },
+    env: deps.env,
+    inUse: current.provider === request.provider ? current.model : undefined,
+  };
+  const choice = await askModelChoice(request.provider, request.options, deps, listing);
   if (!choice.ok) return choice;
   const prepared = prepareConfig(
-    activeConfig(opened.log).config,
+    config,
     request.role,
     choice.value,
     request.allowHosted,

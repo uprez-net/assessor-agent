@@ -3,7 +3,7 @@ import { type ModelProvider, NETWORK_PROVIDERS, PINNED_PROVIDERS } from "@aa/cor
 import { HOSTED_SETUP_NOTE, PROVIDER_CARDS, PROVIDER_HELP } from "@aa/ui/pure";
 import { useState } from "react";
 import { Icon } from "#src/kit/icons.tsx";
-import type { PromptDialogProps } from "#src/kit/PromptDialog.tsx";
+import type { PromptDialogProps } from "#src/kit/prompt-props.ts";
 
 /** The two groups of cards, with the providers the flow offers in each, in its order. */
 export const providerGroups = (offered: readonly string[]) =>

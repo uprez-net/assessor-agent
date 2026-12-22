@@ -52,6 +52,10 @@ export const PROVIDER_HELP =
 export const MODEL_HELP =
   "The model's name exactly as the provider spells it (its model list or documentation has it). You can change it later: Ctrl-O in the app, or aa model set.";
 
+/** The help of a model chosen from the provider's own list (#267). */
+export const MODEL_LIST_HELP =
+  "The models the provider lists for this role, with each one's context window. Type to filter; choose Other… for a name the list does not show. You can change it later: Ctrl-O in the app, or aa model set.";
+
 /** The base URL question's help (asked only for a server aa has no address for). */
 export const BASE_URL_HELP =
   "The address of the server's OpenAI-compatible API, usually ending in /v1, for example http://127.0.0.1:8080/v1.";

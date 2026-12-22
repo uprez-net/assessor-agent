@@ -1,9 +1,14 @@
 /** The most tasks `--parallel` may run at once (BUILD-SPEC, Concurrency; Amendment A5). */
 export const MAX_PARALLEL = 16;
 
-/** `n` as a whole number from 1 to `MAX_PARALLEL`; anything else is 1. */
-export const parallelOf = (n: number | undefined): number =>
-  n !== undefined && Number.isSafeInteger(n) && n >= 1 ? Math.min(n, MAX_PARALLEL) : 1;
+/**
+ * `n` as a whole number from 1 to `MAX_PARALLEL`, and no more than `cap` (the parallel slots a
+ * local server reports, #265) when one is known; anything else is 1, one request at a time (SR-9).
+ */
+export const parallelOf = (n: number | undefined, cap?: number): number =>
+  n !== undefined && Number.isSafeInteger(n) && n >= 1
+    ? Math.max(1, Math.min(n, MAX_PARALLEL, cap ?? MAX_PARALLEL))
+    : 1;
 
 /**
  * `run` over `items` with at most `limit` running at once, the results in the items' order

@@ -60,7 +60,8 @@ export async function modelClient(
       return engagement.log.append("assessor", event);
     },
     env: deps.env,
-    parallel: parallelOf(deps.parallel),
+    // Never more at once than the local server has slots for, when its list said (#265).
+    parallel: parallelOf(deps.parallel, endpoint.facts?.serverSlots),
     ...(options.retry !== undefined && { retry: options.retry }),
   });
   return map(client, (port) => ({ port, endpoint }));

@@ -11,6 +11,16 @@ describe("parallelOf", () => {
     [4, 4],
     [99, MAX_PARALLEL],
   ])("%p gives %p", (n, expected) => expect(parallelOf(n)).toBe(expected));
+
+  test.each([
+    [8, 4, 4],
+    [2, 4, 2],
+    [undefined, 4, 1],
+    [99, 64, MAX_PARALLEL],
+  ])(
+    "%p with a server of %p slots gives %p (never above its slots; SR-9 default 1)",
+    (n, cap, expected) => expect(parallelOf(n, cap)).toBe(expected),
+  );
 });
 
 describe("mapInOrder", () => {

@@ -26,11 +26,14 @@ export const NAME = "Synthetic Widgets Pty Ltd";
 /** A terminal that gives `answers` in order, whatever is asked, and records each question. */
 export interface ScriptedPrompter extends Prompter {
   readonly asked: string[];
+  /** The choice each select offered first, in order. */
+  readonly initials: (string | undefined)[];
 }
 
 export function scriptedPrompter(answers: readonly (string | boolean)[]): ScriptedPrompter {
   const queue = [...answers];
   const asked: string[] = [];
+  const initials: (string | undefined)[] = [];
   const next = <T>(message: string) => {
     asked.push(message);
     const answer = queue.shift();
@@ -39,8 +42,12 @@ export function scriptedPrompter(answers: readonly (string | boolean)[]): Script
   return {
     interactive: true,
     asked,
+    initials,
     text: ({ message }) => next(message),
-    select: ({ message }) => next(message),
+    select: ({ message, initialValue }) => {
+      initials.push(initialValue);
+      return next(message);
+    },
     password: ({ message }) => next(message),
     confirm: ({ message }) => next(message),
   };

@@ -1,26 +1,12 @@
-import {
-  type ApiKey,
-  ApiKeyEnvVar,
-  type ApiKeySource,
-  type ModelEndpoint,
-  ModelProvider,
-  ModelRole,
-  type Result,
-} from "@aa/core";
-import {
-  checkHostedEndpoint,
-  isHostedEndpoint,
-  listModels,
-  providerProfile,
-  resolveApiKey,
-} from "@aa/llm";
-import type { Choice, ShellStore } from "@aa/ui";
+import { type ModelEndpoint, ModelProvider, ModelRole, type Result } from "@aa/core";
+import { checkHostedEndpoint, isHostedEndpoint, providerProfile } from "@aa/llm";
+import type { Choice } from "@aa/ui";
 import type { OpenEngagement } from "#src/engagement/session.ts";
-import { activeConfig, engagementPolicy } from "#src/model/config.ts";
+import { activeConfig } from "#src/model/config.ts";
 import { askHostedConsent, providerHint } from "#src/model/explain.ts";
 import { renderModelConfigText } from "#src/model/render.ts";
 import { setModel } from "#src/model/set.ts";
-import { type ActionContext, errorText, report, showError } from "#src/tui/action.ts";
+import { type ActionContext, report, showError } from "#src/tui/action.ts";
 
 export const roleChoices = (opened: OpenEngagement): Choice[] => {
   const { config } = activeConfig(opened.log);
@@ -59,88 +45,6 @@ async function baseUrlFor(
   return typed.ok ? typed.value.trim() : null;
 }
 
-/**
- * The key for listing the models, if one is already there: the provider's usual variable, or a
- * key stored in the OS keychain for this endpoint. Never asked for here; the listing goes on
- * without one, and `setModel` asks where the key is kept.
- */
-async function listingKey(
-  context: ActionContext,
-  endpoint: Pick<ModelEndpoint, "provider" | "baseUrl" | "model">,
-): Promise<ApiKey | null> {
-  const variable = providerProfile(endpoint.provider).keyVariable;
-  const usual = variable === null ? null : ApiKeyEnvVar.safeParse(variable);
-  const sources: ApiKeySource[] = [
-    ...(usual?.success === true ? [{ from: "env" as const, variable: usual.data }] : []),
-    { from: "keychain" },
-  ];
-  for (const apiKey of sources) {
-    const key = await resolveApiKey({ ...endpoint, apiKey }, context.deps);
-    if (key.ok && key.value !== null) return key.value;
-  }
-  return null;
-}
-
-/**
- * The models the endpoint offers, as a dropdown with a choice to type a name; when it cannot be
- * listed, why, and the name typed in.
- */
-async function modelFor(
-  context: ActionContext,
-  opened: OpenEngagement,
-  endpoint: Pick<ModelEndpoint, "provider" | "baseUrl">,
-  current: ModelEndpoint,
-  hosted: boolean,
-): Promise<string | null> {
-  const { config } = activeConfig(opened.log);
-  const policy = { ...engagementPolicy(opened), allowHosted: hosted || config.allowHosted };
-  context.work.stage(`Asking ${new URL(endpoint.baseUrl).host} which models it offers`);
-  const apiKey = await listingKey(context, { ...endpoint, model: current.model });
-  const listed = await listModels(endpoint, { policy, env: context.deps.env, apiKey });
-  const inUse = current.provider === endpoint.provider ? current.model : undefined;
-  const prompter = context.deps.prompter;
-  context.work.stage("Choosing the model");
-  if (!listed.ok || listed.value.length === 0) {
-    const why = listed.ok ? "it offered none" : errorText(listed.error);
-    context.store.append({
-      kind: "notice",
-      text: `The models could not be listed: ${why}. Type the name instead.`,
-      tone: "warning",
-    });
-    const typed = await prompter.text({
-      message: "Model name",
-      ...(inUse !== undefined && { defaultValue: inUse }),
-    });
-    return typed.ok ? typed.value.trim() : null;
-  }
-  return chooseOffered(context.store, "Model", listed.value, inUse);
-}
-
-/**
- * The models a server offers as a dropdown to filter, with a choice to type another name; the
- * model picker's and `aa setup`'s one list. Null when the assessor backs out (Esc).
- */
-export async function chooseOffered(
-  store: ShellStore,
-  title: string,
-  offered: readonly string[],
-  inUse: string | undefined,
-): Promise<string | null> {
-  const answer = await store.ask({
-    kind: "select",
-    title: `${title} (${offered.length} offered)`,
-    message: "Type to filter.",
-    choices: offered.map((name) => ({
-      value: name,
-      label: name,
-      hint: name === inUse ? "in use" : undefined,
-    })),
-    initial: inUse,
-    custom: "Type another name…",
-  });
-  return answer.ok && typeof answer.value === "string" ? answer.value : null;
-}
-
 /** A hosted endpoint: the classification gate first (OS, P, S, TS refused), then the assessor's yes. */
 async function hostedAllowed(
   context: ActionContext,
@@ -156,9 +60,10 @@ async function hostedAllowed(
 }
 
 /**
- * The model picker (Ctrl-O): role, then provider, then the model from what the endpoint lists,
- * then where its key is kept. It ends in `aa model set`'s own code, so the hosted gate, the
- * endpoint allow-list and the audit entry are exactly the CLI's.
+ * The model picker (Ctrl-O): role, then provider and its base URL, then `aa model set`'s own
+ * questions: where the key is kept, then the model from what the provider lists for the role, to
+ * filter with each one's kind, context and size (#265, #267). The hosted gate, the endpoint
+ * allow-list and the audit entry are exactly the CLI's.
  */
 export async function pickModel(context: ActionContext, opened: OpenEngagement): Promise<void> {
   const picked = await context.store.ask({
@@ -186,14 +91,10 @@ export async function pickModel(context: ActionContext, opened: OpenEngagement):
     if (!yes.ok) return showError(context, "Model", yes.error);
     if (!yes.value) return;
   }
-  const endpoint = { provider: chosen.data, baseUrl };
-  const model = await modelFor(context, opened, endpoint, current, hosted);
-  if (model === null) return;
-  context.work.stage("Checking and recording the choice");
   const request = {
     role: role.data,
     provider: chosen.data,
-    options: { baseUrl, model },
+    options: { baseUrl },
     allowHosted: hosted,
   };
   const result = await setModel(opened, context.deps, request);

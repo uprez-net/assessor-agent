@@ -1,9 +1,11 @@
 import {
   type CheckStatus,
   ModelEndpointUrl,
+  type ModelInfo,
   type ModelName,
   ModelName as ModelNameSchema,
   ModelProvider,
+  modelsForRole,
   SETUP_DONE_TITLE,
   SETUP_MOVES,
   SETUP_QUESTION_TITLES,
@@ -15,6 +17,7 @@ import { renderDoctorText } from "#src/doctor/render.ts";
 import type { DoctorCheck, DoctorReport } from "#src/doctor/report.ts";
 import { doctorDepsOf } from "#src/doctor/run.ts";
 import { providerHint } from "#src/model/explain.ts";
+import { modelChoice } from "#src/model/offered.ts";
 import {
   checkInstall,
   checkServer,
@@ -37,7 +40,6 @@ import {
   stepSetup,
 } from "#src/setup/steps.ts";
 import { type ActionContext, errorText } from "#src/tui/action.ts";
-import { chooseOffered } from "#src/tui/model-picker.ts";
 import { VERSION } from "#src/version.ts";
 
 /** How the guided setup starts: the answers given ahead, `--allow-hosted`, and its last offer. */
@@ -173,15 +175,27 @@ async function server(context: ActionContext, found: Found, allowHosted: boolean
   return move(store, "Model server checked", [{ value: AGAIN, label: "Check again" }]);
 }
 
-/** One model: from the server's list when it gave one, else typed (empty: choose later). */
+/**
+ * One role's model: from the models the server lists for the role when it lists any, as a list to
+ * filter with each one's kind, context and size, and a choice to type another name; else typed
+ * (empty: choose later).
+ */
 async function model(
   store: ShellStore,
   title: string,
-  offered: readonly string[],
+  offered: readonly ModelInfo[],
   current: ModelName | null,
 ): Promise<ModelName | null | undefined> {
   if (offered.length > 0) {
-    const chosen = await chooseOffered(store, title, offered, current ?? undefined);
+    const answer = await store.ask({
+      kind: "select",
+      title: `${title} (${offered.length} offered)`,
+      message: "Type to filter.",
+      choices: offered.map((one) => modelChoice(one, current ?? undefined)),
+      initial: current ?? offered[0]?.id,
+      custom: "Type another name…",
+    });
+    const chosen = answer.ok && typeof answer.value === "string" ? answer.value : null;
     return chosen === null ? undefined : ModelNameSchema.parse(chosen);
   }
   const typed = await store.ask({
@@ -200,9 +214,16 @@ async function model(
 async function models(context: ActionContext, found: Found): Promise<SetupEvent | null> {
   const offered = found.server?.models ?? [];
   const { chatModel, embeddingsModel } = SETUP_QUESTION_TITLES;
-  const chat = await model(context.store, chatModel, offered, found.chatModel);
+  const chatOffered = modelsForRole(offered, "chat");
+  const chat = await model(context.store, chatModel, chatOffered, found.chatModel);
   if (chat === undefined) return { kind: "back" };
-  const embeddings = await model(context.store, embeddingsModel, offered, found.embeddingsModel);
+  const embeddingsOffered = modelsForRole(offered, "embeddings");
+  const embeddings = await model(
+    context.store,
+    embeddingsModel,
+    embeddingsOffered,
+    found.embeddingsModel,
+  );
   if (embeddings === undefined) return null;
   found.chatModel = chat;
   found.embeddingsModel = embeddings;

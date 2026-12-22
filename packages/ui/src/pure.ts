@@ -49,7 +49,7 @@ export { ACTION_DESCRIPTIONS, actionDescription } from "#src/shell/action-help.t
 export { actionText } from "#src/shell/commands.ts";
 export { KEYMAP, type KeyHelp, type KeySection } from "#src/shell/copy.ts";
 export { formState, formValues, MAX_FIELD_CHARS } from "#src/shell/form.ts";
-export { type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "#src/shell/fuzzy.ts";
+export { choiceText, type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "#src/shell/fuzzy.ts";
 export { GLOSSARY, type GlossaryEntry, glossaryEntry } from "#src/shell/glossary.ts";
 export { serverGuide, setupNextStep } from "#src/shell/setup-help.ts";
 export {
@@ -63,6 +63,7 @@ export {
   KEY_ENV_HELP,
   LOCAL_SERVER_HELP,
   MODEL_HELP,
+  MODEL_LIST_HELP,
   NAME_HELP,
   PROVIDER_CARDS,
   PROVIDER_HELP,

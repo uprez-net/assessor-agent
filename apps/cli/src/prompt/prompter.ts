@@ -6,6 +6,8 @@ export interface Choice<T extends string> {
   readonly label: string;
   /** A short, dimmer note beside the label: what choosing it means. */
   readonly hint?: string;
+  /** Short tags beside the label, such as a model's kind or "loaded" (#265). */
+  readonly badges?: readonly string[];
 }
 
 /**
