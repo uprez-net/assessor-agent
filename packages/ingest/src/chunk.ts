@@ -5,7 +5,8 @@ import { boundingRange } from "#src/cells.ts";
  * Chunking (BUILD-SPEC, Local index: about 400 tokens, split on headings, paragraphs and table
  * rows, 15% overlap, each chunk keeping its file, page, line range and cell range). Parsers
  * already return one segment per paragraph, heading or table row, so a chunk is a run of whole
- * segments from one page (or sheet) of one file; only a segment longer than a chunk is cut, at
+ * segments from one page (or sheet) of one file, never mixing an email's own text with what it
+ * quotes (#271); only a segment longer than a chunk is cut, at
  * token boundaries, with its lines counted so each piece keeps its own line range.
  */
 export const CHUNK_TOKENS = 400;
@@ -14,8 +15,11 @@ export const OVERLAP_TOKENS = 60;
 /** A heading starts a new chunk once the current one holds at least this much. */
 const HEADING_BREAK_TOKENS = 100;
 
-/** A chunk before it has ids: what `Chunk` holds besides `id` and `fileId`. */
-export type ChunkDraft = Omit<Chunk, "id" | "fileId">;
+/**
+ * A chunk before it has ids: what `Chunk` holds besides `id` and `fileId`, and whether it is text
+ * an email quotes, which is stored beside it (`ChunkContext`).
+ */
+export type ChunkDraft = Omit<Chunk, "id" | "fileId"> & { readonly quoted?: true };
 
 /**
  * A token as the chunker counts it: a run of letters, digits and underscores, or any other
@@ -57,7 +61,7 @@ function lineCounter(text: string) {
  * no more than its pieces.
  */
 function piecesOf(segment: ParsedSegment): Piece[] {
-  const { confidence: _confidence, ...fields } = segment;
+  const { confidence: _confidence, label: _label, ...fields } = segment;
   const { text, lineStart } = segment;
   const total = countTokens(text);
   if (total === 0) return [];
@@ -114,6 +118,7 @@ function draftOf(pieces: readonly Piece[], entryPath: EntryPath | undefined): Ch
   const ends = pieces.flatMap((piece) => (piece.lineEnd === undefined ? [] : [piece.lineEnd]));
   const cellRange = boundingRange(pieces.flatMap((piece) => piece.cellRange ?? []));
   const page = pieces[0]?.page;
+  const quoted = pieces[0]?.quoted;
   return {
     ...(entryPath === undefined ? {} : { entryPath }),
     text,
@@ -121,6 +126,7 @@ function draftOf(pieces: readonly Piece[], entryPath: EntryPath | undefined): Ch
     ...(starts.length === 0 ? {} : { lineStart: Math.min(...starts) }),
     ...(ends.length === 0 ? {} : { lineEnd: Math.max(...ends) }),
     ...(cellRange === undefined ? {} : { cellRange }),
+    ...(quoted === undefined ? {} : { quoted }),
     tokens: pieces.reduce((sum, piece) => sum + piece.tokens, 0),
   };
 }
@@ -155,7 +161,9 @@ export function chunkSegments(
   };
   for (const piece of segments.flatMap(piecesOf)) {
     const first = current[0];
-    const newPage = first !== undefined && first.page !== piece.page;
+    // A page, or a switch between an email's own text and what it quotes, starts a new chunk.
+    const newPage =
+      first !== undefined && (first.page !== piece.page || first.quoted !== piece.quoted);
     const heading = isHeading(piece) && tokens >= HEADING_BREAK_TOKENS;
     const full = tokens + piece.tokens > CHUNK_TOKENS;
     if (first !== undefined && (newPage || heading || full)) {

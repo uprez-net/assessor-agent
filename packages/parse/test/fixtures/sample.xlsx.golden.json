@@ -3,7 +3,8 @@
   "segments": [
     {
       "text": "Patching register",
-      "page": 1
+      "page": 1,
+      "label": "Sheet Patching register · columns: Asset | Patched | Days late | Compliant"
     },
     {
       "text": "Asset\tPatched\tDays late\tCompliant",
@@ -27,11 +28,13 @@
     },
     {
       "text": "Empty",
-      "page": 2
+      "page": 2,
+      "label": "Sheet Empty"
     },
     {
       "text": "Notes",
-      "page": 3
+      "page": 3,
+      "label": "Sheet Notes"
     },
     {
       "text": "\tReviewed by the system owner.",

@@ -21,6 +21,7 @@ import {
 } from "@aa/crypto";
 import { CHUNKS_TABLE, type EngagementStore, type IndexEntry } from "@aa/store";
 import { type KeywordQuery, queryTokens } from "#src/query.ts";
+import { quotedBelow } from "#src/quoted.ts";
 import { matchText } from "#src/spans.ts";
 import { tokenise } from "#src/tokenise.ts";
 
@@ -177,7 +178,7 @@ async function search(
     }
     if (ranked.value.length < page) break;
   }
-  return ok(hits);
+  return quotedBelow(store, hits);
 }
 
 /** The keyword index of `store`, whose engagement `session` has unlocked. */

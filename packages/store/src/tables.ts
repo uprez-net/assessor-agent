@@ -2,6 +2,7 @@ import {
   AuditEntry,
   aaError,
   Chunk,
+  ChunkContext,
   ControlDetails,
   Decision,
   Engagement,
@@ -51,6 +52,8 @@ export const PROPOSALS_TABLE = defineTable("proposals", 1, Proposal);
 export const DECISIONS_TABLE = defineTable("decisions", 1, Decision);
 /** Schema version 12: assessors' control details (#172, #173), only added. Only the id is in clear. */
 export const CONTROL_DETAILS_TABLE = defineTable("control_details", 1, ControlDetails);
+/** Schema version 13: a chunk's context header and quoted flag (#271, #272), gone with it. */
+export const CHUNK_CONTEXTS_TABLE = defineTable("chunk_contexts", 1, ChunkContext);
 
 export const TABLES = [
   ENGAGEMENT_TABLE,
@@ -66,6 +69,7 @@ export const TABLES = [
   PROPOSALS_TABLE,
   DECISIONS_TABLE,
   CONTROL_DETAILS_TABLE,
+  CHUNK_CONTEXTS_TABLE,
 ] as const;
 
 export const NOT_OUR_TABLE = aaError(

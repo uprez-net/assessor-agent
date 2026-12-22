@@ -1,0 +1,18 @@
+From: Synthetic Newsletter <news@example.test>
+To: assessor@example.test
+Subject: =?UTF-8?B?UGF0Y2hpbmcgcmVwb3J0IOKAkyBOb3ZlbWJlcg==?=
+Date: Tue, 3 Nov 2026 09:15:00 +1100
+Message-ID: <news-1@example.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="alt"
+
+--alt
+Content-Type: text/plain; charset=utf-8
+
+View this email in your browser.
+--alt
+Content-Type: text/html; charset=utf-8
+
+<html><body><h1>Patching report</h1><p>Critical patches were applied within 48 hours on all synthetic servers.</p><p>Two workstations remain out of date and are tracked in ticket SYN-42.</p></body></html>
+--alt--
+

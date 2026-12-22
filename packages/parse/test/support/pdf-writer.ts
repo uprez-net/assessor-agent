@@ -38,6 +38,11 @@ export function simplePdf(pages: readonly (readonly string[])[]): Uint8Array {
     objects.set(pageId + 1, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   });
 
+  return writePdf(objects);
+}
+
+/** The objects as a PDF file with a cross-reference table; `info`, an Info dictionary. */
+function writePdf(objects: ReadonlyMap<number, string>, info?: number): Uint8Array {
   let body = "%PDF-1.4\n";
   const offsets: number[] = [];
   for (const [id, object] of [...objects].sort(([a], [b]) => a - b)) {
@@ -48,6 +53,30 @@ export function simplePdf(pages: readonly (readonly string[])[]): Uint8Array {
   const size = objects.size + 1;
   const rows = offsets.slice(1).map((at) => `${String(at).padStart(10, "0")} 00000 n \n`);
   body += `xref\n0 ${size}\n0000000000 65535 f \n${rows.join("")}`;
-  body += `trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  const infoRef = info === undefined ? "" : ` /Info ${info} 0 R`;
+  body += `trailer\n<< /Size ${size} /Root 1 0 R${infoRef} >>\nstartxref\n${xrefAt}\n%%EOF\n`;
   return new TextEncoder().encode(body);
+}
+
+/**
+ * A one-page PDF whose page is only an image (a scan, with no text): `grey` is its pixels, one
+ * ASCII byte each so the file stays text, `width` by `height`. `title` goes in its Info.
+ */
+export function imagePdf(width: number, height: number, grey: string, title?: string): Uint8Array {
+  const objects = new Map<number, string>([
+    [1, "<< /Type /Catalog /Pages 2 0 R >>"],
+    [2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"],
+    [
+      3,
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>",
+    ],
+  ]);
+  const content = `q ${width} 0 0 ${height} 72 600 cm /Im1 Do Q`;
+  objects.set(4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  objects.set(
+    5,
+    `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${grey.length} >>\nstream\n${grey}\nendstream`,
+  );
+  if (title !== undefined) objects.set(6, `<< /Title ${pdfString(title)} >>`);
+  return writePdf(objects, title === undefined ? undefined : 6);
 }

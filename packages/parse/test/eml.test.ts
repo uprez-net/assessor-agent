@@ -18,8 +18,16 @@ const htmlOnly = (html: string) =>
     ].join("\r\n"),
   );
 
+/** The text of every segment, as one string: the header lines, then the body. */
+const allText = (bytes: Uint8Array) =>
+  parseBytes(bytes).then((parsed) =>
+    expectOk(parsed)
+      .segments.map((segment) => segment.text)
+      .join("\n\n"),
+  );
+
 describe(".eml", () => {
-  test("returns the headers people cite and the body as one segment", async () => {
+  test("returns the headers people cite as one segment, then the body, labelled for context", async () => {
     expect(expectOk(await parseBytes(sampleEml(), MEDIA.eml))).toEqual({
       mediaType: MEDIA.eml,
       segments: [
@@ -27,14 +35,15 @@ describe(".eml", () => {
           text: [
             "From: Synthetic Sender <sender@example.test>",
             "To: Assessor <assessor@example.test>, team@example.test",
-            "Date: 2026-12-14T23:00:00.000Z",
+            "Date: 2026-12-14T23:00:00Z (sent as: Tue, 15 Dec 2026 09:00:00 +1000)",
             "Subject: Synthetic evidence",
-            "",
-            "Synthetic body line.",
           ].join("\n"),
           lineStart: 1,
-          lineEnd: 6,
+          lineEnd: 4,
+          label:
+            'Email "Synthetic evidence" from Synthetic Sender <sender@example.test> on 2026-12-14T23:00:00Z',
         },
+        { text: "Synthetic body line.", lineStart: 6, lineEnd: 6 },
       ],
       entries: [],
     });
@@ -43,10 +52,9 @@ describe(".eml", () => {
   test("turns an HTML-only body into text without its scripts, styles or comments", async () => {
     const html =
       "<style>p{color:red}</style><p>Firewall &amp; <b>MFA</b> on</p><!-- hidden --><script>steal()</script>";
-    const [segment] = expectOk(await parseBytes(htmlOnly(html))).segments;
-    expect(segment?.text).toContain("Firewall & MFA on");
-    for (const hidden of ["steal", "color", "hidden", "<"])
-      expect(segment?.text).not.toContain(hidden);
+    const text = await allText(htmlOnly(html));
+    expect(text).toContain("Firewall & MFA on");
+    for (const hidden of ["steal", "color", "hidden", "<"]) expect(text).not.toContain(hidden);
   });
 
   test("drops data: and javascript: link targets and template text, keeps what a client shows", async () => {
@@ -56,7 +64,7 @@ describe(".eml", () => {
       '<a href="https://example.test/policy">policy</a></p>',
       "<template>never shown</template><noscript>shown without scripts</noscript>",
     ].join(" ");
-    const text = expectOk(await parseBytes(htmlOnly(html))).segments[0]?.text ?? "";
+    const text = await allText(htmlOnly(html));
     expect(text).toContain("(https://example.test/policy) policy");
     expect(text).toContain("shown without scripts");
     for (const dropped of ["data:", "base64", "JavaScript", "go(1)", "never shown"]) {
@@ -72,13 +80,13 @@ describe(".eml", () => {
       "<a/href='javascript&colon;go(2)'>d</a>",
       '<a href="https://example.test/x(data:QUFB)">e</a>',
     ].join(" ");
-    const text = expectOk(await parseBytes(htmlOnly(html))).segments[0]?.text ?? "";
+    const text = await allText(htmlOnly(html));
     expect(text.endsWith("\n\na b c d (https://example.test/x(data:QUFB)) e")).toBe(true);
   });
 
   test("unclosed templates drop the rest of the text", async () => {
     const html = `<p>kept</p>${"<template>qz".repeat(20_000)}`;
-    const text = expectOk(await parseBytes(htmlOnly(html))).segments[0]?.text ?? "";
+    const text = await allText(htmlOnly(html));
     expect(text).toContain("kept");
     expect(text).not.toContain("qz");
   });
@@ -97,7 +105,7 @@ describe(".eml", () => {
     const eml = sampleEml({ name: "fwd.eml", type: "message/rfc822", bytes: sampleEml() });
     const [entry] = expectOk(await parseBytes(eml)).entries ?? [];
     expect(entry).toMatchObject({ path: ["fwd.eml"], mediaType: MEDIA.eml, status: "parsed" });
-    expect(entry?.segments[0]?.text).toContain("Synthetic body line.");
+    expect(entry?.segments.map((segment) => segment.text)).toContain("Synthetic body line.");
   });
 
   test("withholds an attachment name that climbs out of its folder, and reads the file", async () => {

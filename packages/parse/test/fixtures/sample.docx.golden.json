@@ -17,23 +17,13 @@
       "lineEnd": 4
     },
     {
-      "text": "Severity",
+      "text": "Severity | Response time",
       "lineStart": 5,
-      "lineEnd": 5
-    },
-    {
-      "text": "Response time",
-      "lineStart": 6,
       "lineEnd": 6
     },
     {
-      "text": "High",
+      "text": "Severity: High | Response time: 1 hour",
       "lineStart": 7,
-      "lineEnd": 7
-    },
-    {
-      "text": "1 hour",
-      "lineStart": 8,
       "lineEnd": 8
     },
     {

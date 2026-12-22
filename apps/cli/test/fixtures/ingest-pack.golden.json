@@ -6,10 +6,10 @@
     "entries": 1,
     "chunks": [
       {
-        "text": "From: Synthetic Sender <sender@example.test>\nTo: Assessor <assessor@example.test>, team@example.test\nDate: 2026-12-14T23:00:00.000Z\nSubject: Synthetic evidence\n\nSynthetic body line.",
+        "text": "From: Synthetic Sender <sender@example.test>\nTo: Assessor <assessor@example.test>, team@example.test\nDate: 2026-12-14T23:00:00Z (sent as: Tue, 15 Dec 2026 09:00:00 +1000)\nSubject: Synthetic evidence\nAttachments: note.txt (52 B)\n\nSynthetic body line.",
         "lineStart": 1,
-        "lineEnd": 6,
-        "tokens": 48
+        "lineEnd": 7,
+        "tokens": 72
       },
       {
         "entryPath": [
@@ -29,10 +29,10 @@
     "entries": 1,
     "chunks": [
       {
-        "text": "From: Synthetic Sender <sender@example.test>\nSubject: Synthetic msg subject\n\nSynthetic msg body",
+        "text": "From: Synthetic Sender <sender@example.test>\nSubject: Synthetic msg subject\nAttachments: note.txt (52 B)\n\nSynthetic msg body",
         "lineStart": 1,
-        "lineEnd": 4,
-        "tokens": 19
+        "lineEnd": 5,
+        "tokens": 28
       },
       {
         "entryPath": [
@@ -51,10 +51,10 @@
     "parseStatus": "parsed",
     "chunks": [
       {
-        "text": "Example Agency incident response plan\n\nIncidents are reported to the security team within one hour.\n\nContact:\tsecurity@example.invalid\n\nSeverity\n\nResponse time\n\nHigh\n\n1 hour\n\nReviewed annually.",
+        "text": "Example Agency incident response plan\n\nIncidents are reported to the security team within one hour.\n\nContact:\tsecurity@example.invalid\n\nSeverity | Response time\n\nSeverity: High | Response time: 1 hour\n\nReviewed annually.",
         "lineStart": 1,
         "lineEnd": 9,
-        "tokens": 32
+        "tokens": 39
       }
     ]
   },
@@ -162,10 +162,10 @@
         "entryPath": [
           "mail/evidence.msg"
         ],
-        "text": "From: Synthetic Sender <sender@example.test>\nSubject: Synthetic msg subject\n\nSynthetic msg body",
+        "text": "From: Synthetic Sender <sender@example.test>\nSubject: Synthetic msg subject\nAttachments: note.txt (52 B)\n\nSynthetic msg body",
         "lineStart": 1,
-        "lineEnd": 4,
-        "tokens": 19
+        "lineEnd": 5,
+        "tokens": 28
       },
       {
         "entryPath": [
@@ -181,10 +181,10 @@
         "entryPath": [
           "mail/forward.eml"
         ],
-        "text": "From: Synthetic Sender <sender@example.test>\nTo: Assessor <assessor@example.test>, team@example.test\nDate: 2026-12-14T23:00:00.000Z\nSubject: Synthetic evidence\n\nSynthetic body line.",
+        "text": "From: Synthetic Sender <sender@example.test>\nTo: Assessor <assessor@example.test>, team@example.test\nDate: 2026-12-14T23:00:00Z (sent as: Tue, 15 Dec 2026 09:00:00 +1000)\nSubject: Synthetic evidence\n\nSynthetic body line.",
         "lineStart": 1,
         "lineEnd": 6,
-        "tokens": 48
+        "tokens": 63
       },
       {
         "entryPath": [

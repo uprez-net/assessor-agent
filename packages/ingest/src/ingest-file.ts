@@ -1,7 +1,6 @@
 import type { AuditLog } from "@aa/audit";
 import {
   BlobId,
-  ChunkId,
   type Classification,
   type ClockPort,
   type EvidenceFile,
@@ -20,13 +19,13 @@ import {
 } from "@aa/core";
 import { SANDBOX_ERRORS } from "@aa/sandbox";
 import {
-  CHUNKS_TABLE,
   type EngagementStore,
   EVIDENCE_FILES_TABLE,
   INGEST_ATTEMPTS_TABLE,
   tableRecord,
 } from "@aa/store";
 import { type ChunkDraft, chunkSegments } from "#src/chunk.ts";
+import { chunkRows } from "#src/chunk-rows.ts";
 import { type EvidenceParser, failureOf, type MediaTypeClaim, NO_CLAIM } from "#src/parser.ts";
 import {
   copyStream,
@@ -236,9 +235,8 @@ async function record(
     ...(failure === undefined ? {} : { parseFailure: failure }),
     ...(entries === undefined ? {} : { entries }),
   };
-  const chunks = drafts.map((draft) => ({ id: ChunkId.generate(), fileId: evidence.id, ...draft }));
   const { ingestedAt: _ingestedAt, entries: _entries, ...fields } = evidence;
-  const payload = { ...fields, chunks: chunks.length, entries: entries?.length ?? 0 };
+  const payload = { ...fields, chunks: drafts.length, entries: entries?.length ?? 0 };
   const audited = await ctx.log.append("assessor", { action: "evidence.ingested", payload });
   if (!audited.ok) {
     await ctx.store.removeEvidence(taken.blobId);
@@ -246,14 +244,14 @@ async function record(
   }
   const committed = await ctx.store.insertAll([
     tableRecord(EVIDENCE_FILES_TABLE, evidence),
-    ...chunks.map((chunk) => tableRecord(CHUNKS_TABLE, chunk)),
+    ...chunkRows(evidence.id, drafts),
   ]);
   if (!committed.ok) {
     const discarded = await discardCopy(ctx, taken.blobId);
     return discarded.ok ? committed : discarded;
   }
   ctx.known.add(knownKey(evidence));
-  return ok({ kind: "stored", status, failure, chunks: chunks.length, sizeBytes: taken.sizeBytes });
+  return ok({ kind: "stored", status, failure, chunks: drafts.length, sizeBytes: taken.sizeBytes });
 }
 
 /**

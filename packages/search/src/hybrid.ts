@@ -10,6 +10,7 @@ import {
 import { CHUNKS_TABLE, type EngagementStore } from "@aa/store";
 import type { KeywordHit, KeywordIndex, KeywordSearchOptions } from "#src/keyword-index.ts";
 import type { KeywordQuery } from "#src/query.ts";
+import { quotedBelow } from "#src/quoted.ts";
 import { fuseRanks } from "#src/rrf.ts";
 import { matchText } from "#src/spans.ts";
 import type { ReadyVectorLeg } from "#src/vector-leg.ts";
@@ -53,7 +54,7 @@ export async function hybridSearch(
     if (!hit.ok) return hit;
     if (hit.value !== null) hits.push({ ...hit.value, score });
   }
-  return ok(hits);
+  return quotedBelow(store, hits);
 }
 
 /**
