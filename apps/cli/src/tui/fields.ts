@@ -1,7 +1,8 @@
 import { aaError, err, type IsmId, ok, type Result } from "@aa/core";
 import type { FieldSpec, FieldValues } from "@aa/ui";
 import { InvalidArgumentError } from "@commander-js/extra-typings";
-import { addIsmId } from "#src/options.ts";
+import { addIsmId, PARALLEL_HELP, parseParallel } from "#src/options.ts";
+import type { CommandDeps } from "#src/program.ts";
 import { textOf } from "#src/tui/action.ts";
 
 /**
@@ -53,6 +54,21 @@ export const controlsField = (label: string, hint: string): FieldSpec => ({
   placeholder: "ISM-1234, ISM-1690",
   hint,
 });
+
+/** The `--parallel` field of every form whose work calls a model (BUILD-SPEC, Concurrency). */
+export const parallelField: FieldSpec = {
+  kind: "text",
+  name: "parallel",
+  label: "Model requests at once",
+  placeholder: "1",
+  hint: PARALLEL_HELP,
+};
+
+/** `deps` for one run with the form's `--parallel`, or why the field was refused. */
+export function withParallel(deps: CommandDeps, values: FieldValues): Result<CommandDeps> {
+  const parallel = parsedField(values, "parallel", parallelField.label, parseParallel);
+  return parallel.ok ? ok({ ...deps, parallel: parallel.value }) : parallel;
+}
 
 /** The field of a file the CLI writes: its extension picks the format. */
 export const outField = (label: string, hint: string, required = false): FieldSpec => ({

@@ -43,10 +43,15 @@ import {
   SCHEMA_REQUEST_REFUSED,
 } from "#src/failure.ts";
 import { createLimiter } from "#src/limiter.ts";
-import { checkEmbeddingsProvider, providerProfile } from "#src/provider-registry.ts";
+import {
+  checkEmbeddingsProvider,
+  providerProfile,
+  type RequestShape,
+  requestShape,
+} from "#src/provider-registry.ts";
 import { streamAttempt } from "#src/stream.ts";
 import { unfenced } from "#src/structured.ts";
-import { chatParams, chatReply, type RequestShape, serverReport, WireReply } from "#src/wire.ts";
+import { chatParams, chatReply, serverReport, WireReply } from "#src/wire.ts";
 
 export interface LlmClientOptions {
   /** The endpoint of `role` from the engagement's `ProviderConfig`. */
@@ -139,7 +144,8 @@ const repairTurn = (content: string | null, issue: string): LlmMessage[] => [
  * instruction (A1-T3); a `json_schema` request the server refuses with HTTP 400 is asked once
  * more with the instruction (#120). Either way the reply is checked with its zod schema and
  * repaired once. Requests take the shape the endpoint's provider row in `PROVIDER_REGISTRY`
- * gives. The endpoint is copied and frozen here, so a caller that changes its own object mid-call
+ * gives, narrowed by the model's own recorded facts (`requestShape`), and the reply's length is
+ * never asked above the model's own output cap (#266). The endpoint is copied and frozen here, so a caller that changes its own object mid-call
  * changes neither the request nor its audit entry. Nothing is thrown across the port. Refused
  * here: an endpoint `ModelEndpoint` does not accept, a retry policy outside 1 to
  * `MAX_MODEL_CALL_ATTEMPTS` tries (the audit entry could not record them) and a timeout outside
@@ -164,6 +170,8 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     retry,
     limiter: createLimiter(options.parallel),
   };
+  /** The model's request shape: the provider's row with the model's own recorded facts. */
+  const modelShape = requestShape(endpoint);
   /** `request` with its context fixed by `fixContext`, once per `chat` or `stream`. */
   const fixed = <R extends StreamRequest>(request: R): Result<R> => {
     const context = fixContext(request.context);
@@ -181,7 +189,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     request: ChatRequest,
     schema: z.ZodType | undefined,
     repair: boolean,
-    shape: RequestShape = settings.profile,
+    shape: RequestShape = modelShape,
   ): Promise<Result<Completion>> {
     const params = paramsOf(request, settings.endpoint.model, schema, shape);
     if (!params.ok) return params;
@@ -237,9 +245,9 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     schema: z.ZodType,
   ): Promise<Result<{ completion: Completion; shape: RequestShape }>> {
     const asked = await complete(request, schema, false);
-    if (asked.ok) return ok({ completion: asked.value, shape: settings.profile });
-    if (!settings.profile.jsonSchema || asked.error !== REQUEST_REFUSED) return asked;
-    const shape: RequestShape = { ...settings.profile, jsonSchema: false };
+    if (asked.ok) return ok({ completion: asked.value, shape: modelShape });
+    if (!modelShape.jsonSchema || asked.error !== REQUEST_REFUSED) return asked;
+    const shape: RequestShape = { ...modelShape, jsonSchema: false };
     const instructed = await complete(request, schema, false, shape);
     if (instructed.ok) return ok({ completion: instructed.value, shape });
     return instructed.error === REQUEST_REFUSED ? err(SCHEMA_REQUEST_REFUSED) : instructed;
@@ -252,7 +260,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
       return;
     }
     const request = fixedRequest.value;
-    const params = paramsOf(request, settings.endpoint.model, undefined, settings.profile);
+    const params = paramsOf(request, settings.endpoint.model, undefined, modelShape);
     if (!params.ok) {
       yield { type: "error", error: params.error };
       return;

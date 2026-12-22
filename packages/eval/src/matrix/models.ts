@@ -12,6 +12,7 @@ import {
   memoryKeyStore,
   ok,
   type ProposalDraft,
+  parallelOf,
   type Result,
   type StructuredChatRequest,
 } from "@aa/core";
@@ -29,6 +30,8 @@ export interface ModelDeps {
   readonly env: Environment;
   readonly log: AuditLog;
   readonly dryRun: boolean;
+  /** Model requests in flight at once (`--parallel N`); 1 by default. */
+  readonly parallel?: number;
 }
 
 /** The endpoints an entry calls: its chat model and, when it has one, its embedding model. */
@@ -130,6 +133,7 @@ export async function entryModels(
       policy: deps.policy,
       audit,
       env: deps.env,
+      parallel: parallelOf(deps.parallel),
     });
     if (!client.ok) return client;
     const port = client.value;

@@ -1,4 +1,4 @@
-import { ok, type Result } from "@aa/core";
+import { mapInOrder, ok, type Result } from "@aa/core";
 import { count, entriesOf, type Fields, record, strings, text } from "#src/catalogue/fields.ts";
 import { type Draft, type DraftModel, openAiModels } from "#src/catalogue/openai-list.ts";
 import type { CatalogueReader } from "#src/catalogue/reader.ts";
@@ -60,14 +60,6 @@ function showDetails(model: DraftModel, show: Fields | undefined): DraftModel {
   };
 }
 
-async function inBatches<T, R>(items: readonly T[], size: number, run: (item: T) => Promise<R>) {
-  const out: R[] = [];
-  for (let at = 0; at < items.length; at += size) {
-    out.push(...(await Promise.all(items.slice(at, at + size).map(run))));
-  }
-  return out;
-}
-
 /**
  * Ollama: the OpenAI-compatible `/v1/models`, then its native `/api/tags` (family, parameter
  * size, quantisation, size on disk), `/api/ps` (which models are in memory now) and `/api/show`
@@ -91,7 +83,7 @@ export async function readOllama(reader: CatalogueReader): Promise<Result<Draft>
       ...(known && { loaded: loaded.has(model.id) }),
     };
   });
-  const shown = await inBatches(base.slice(0, MAX_SHOWN), SHOW_AT_ONCE, async (model) =>
+  const shown = await mapInOrder(base.slice(0, MAX_SHOWN), SHOW_AT_ONCE, async (model) =>
     showDetails(model, record(await reader.extra("/api/show", { body: { model: model.id } }))),
   );
   return ok({ models: [...shown, ...base.slice(MAX_SHOWN)] });

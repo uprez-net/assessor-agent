@@ -9,6 +9,7 @@ import {
   exitCodeFor,
   IsmId,
   ok,
+  parallelOf,
   parseJson,
   type Result,
 } from "@aa/core";
@@ -31,7 +32,7 @@ import {
  */
 
 export const USAGE =
-  "usage: bun run eval:matrix --matrix <matrix.json> --out <dir> [--controls subset|all|ISM-0041,ISM-0043] [--questions] [--dry-run] [--pack <dir>]\n";
+  "usage: bun run eval:matrix --matrix <matrix.json> --out <dir> [--controls subset|all|ISM-0041,ISM-0043] [--questions] [--parallel N] [--dry-run] [--pack <dir>]\n";
 
 const BAD_ARGS = aaError("USER_INVALID_ARGUMENT", USAGE.trim());
 const BAD_MATRIX = aaError("USER_INVALID_ARGUMENT", "The matrix file is not a valid EvalMatrix");
@@ -43,6 +44,8 @@ export interface MatrixArgs {
   readonly dryRun: boolean;
   readonly pack: string | undefined;
   readonly questions?: true;
+  /** `--parallel N`: controls proposed at once and model requests in flight (1 to 16). */
+  readonly parallel?: number;
 }
 
 function controlChoice(text: string, bad: AaError): Result<ControlChoice> {
@@ -63,12 +66,17 @@ export function readArgs(argv: readonly string[], bad = BAD_ARGS): Result<Matrix
         "dry-run": { type: "boolean", default: false },
         pack: { type: "string" },
         questions: { type: "boolean" },
+        parallel: { type: "string" },
       },
       strict: true,
       allowPositionals: false,
     });
     const controls = controlChoice(values.controls, bad);
-    if (values.matrix === undefined || values.out === undefined || !controls.ok) {
+    const parallel = values.parallel === undefined ? undefined : Number(values.parallel);
+    const badParallel =
+      parallel !== undefined &&
+      (parallelOf(parallel) !== parallel || values.parallel?.trim() === "");
+    if (values.matrix === undefined || values.out === undefined || !controls.ok || badParallel) {
       return err(bad);
     }
     const { matrix, out, pack } = values;
@@ -79,6 +87,7 @@ export function readArgs(argv: readonly string[], bad = BAD_ARGS): Result<Matrix
       dryRun: values["dry-run"],
       pack,
       ...(values.questions && { questions: true }),
+      ...(parallel !== undefined && { parallel }),
     });
   } catch {
     return err(bad);
@@ -124,6 +133,7 @@ export const matrixOptions = (
   env,
   ...(args.pack !== undefined && { packDir: args.pack }),
   ...(args.questions === true && { questions: true }),
+  ...(args.parallel !== undefined && { parallel: args.parallel }),
 });
 
 export interface CliIo {

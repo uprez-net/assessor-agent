@@ -1,6 +1,7 @@
 import {
   aaError,
   err,
+  type ModelEndpoint,
   type ModelProvider,
   ok,
   PROVIDER_BASES,
@@ -86,7 +87,9 @@ const localServer = (provider: ModelProvider): ProviderProfile => ({
  * - `gemini`: supports `json_schema` structured output and `/embeddings` on its OpenAI
  *   endpoint; `seed` is not documented there, so not sent.
  * - `openrouter`: `json_schema` and `seed` depend on the model it routes to, so neither is
- *   assumed; it has no embeddings endpoint.
+ *   assumed unless the model's own `supported_parameters` say so (recorded as the endpoint's
+ *   `facts` when it is picked from the list, #266); it serves `/embeddings` (checked on
+ *   22 December 2026, with its embedding models at `/embeddings/models`).
  * - `vercel-gateway` (checked 22 December 2026 against its public `GET /models`): bearer auth
  *   with `AI_GATEWAY_API_KEY`; `/embeddings` (with `dimensions`); `response_format: json_schema`
  *   on most language models (each lists `structured_outputs` in `supported_parameters`, so a
@@ -135,7 +138,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     base: PROVIDER_BASES.openrouter,
     keyVariable: "OPENROUTER_API_KEY",
     auth: "bearer",
-    embeddings: "no",
+    embeddings: "yes",
     jsonSchema: false,
     maxTokensField: "max_tokens",
     seed: false,
@@ -167,6 +170,30 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
 export const providerProfile = (provider: ModelProvider): ProviderProfile =>
   PROVIDER_REGISTRY[provider];
 
+/** The request options one model's calls take, and its own cap on the reply's length. */
+export interface RequestShape
+  extends Pick<ProviderProfile, "jsonSchema" | "maxTokensField" | "seed" | "temperature"> {
+  readonly maxOutputTokens?: number;
+}
+
+/**
+ * The shape of `endpoint`'s requests: the provider's row, with what the model's own list entry
+ * said where it was recorded (`facts`, #266). A model that is known to refuse `json_schema`,
+ * `seed` or `temperature` does not get it; a provider row that does not send one is never
+ * overridden into sending it unless the model says it takes it.
+ */
+export function requestShape(endpoint: Pick<ModelEndpoint, "provider" | "facts">): RequestShape {
+  const row = providerProfile(endpoint.provider);
+  const facts = endpoint.facts ?? {};
+  return {
+    jsonSchema: facts.supportsJsonSchema ?? row.jsonSchema,
+    maxTokensField: row.maxTokensField,
+    seed: facts.supportsSeed ?? row.seed,
+    temperature: facts.supportsTemperature ?? row.temperature,
+    ...(facts.maxOutputTokens !== undefined && { maxOutputTokens: facts.maxOutputTokens }),
+  };
+}
+
 /** The request headers that carry `key` in `style`. */
 export function authHeaders(style: AuthStyle, key: string): Readonly<Record<string, string>> {
   switch (style) {
@@ -183,7 +210,7 @@ const NO_EMBEDDINGS = aaError(
 );
 
 /**
- * Refuses a provider with no embeddings endpoint (`anthropic`, `openrouter`) for the embeddings
+ * Refuses a provider with no embeddings endpoint (`anthropic`) for the embeddings
  * role; the chat and embeddings providers are configured separately, so a hosted chat model can
  * pair with local embeddings. `if_offered` passes: the server decides.
  */

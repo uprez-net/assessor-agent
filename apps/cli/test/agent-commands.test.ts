@@ -3,6 +3,7 @@ import { AskReport, aaError, err, MapReport, ModelEndpoint, ok } from "@aa/core"
 import { throwingLlm } from "@aa/core/testing";
 import {
   completion,
+  type Handler,
   MADE_UP_QUOTE,
   type MockModelServer,
   mockModelServer,
@@ -13,6 +14,7 @@ import type { ProgramDeps } from "#src/program.ts";
 import { contradictoryPolicyReply } from "./ask-support.ts";
 import { auditTrail, jsonErrorCode, newWorld } from "./engagement-support.ts";
 import { gapsReport, rulesWorld } from "./rules-support.ts";
+import { runAa } from "./run-aa.ts";
 
 /**
  * `aa map`, `aa gaps` with the model and `aa ask` (P5-T4) on the rules commands' synthetic
@@ -61,6 +63,38 @@ describe("aa map", () => {
     answer(1);
     const text = await setup.aa("map", "--control", "ISM-9001");
     expect(text.stdout).toContain("for the assessor to decide");
+  }, 60_000);
+
+  test("--parallel runs controls at once, in order; a value outside 1 to 16 is refused", async () => {
+    const setup = await modelWorld();
+    // Slow replies, so the two controls' calls overlap only if --parallel reached the client.
+    const slow =
+      (handler: Handler): Handler =>
+      async (request) => {
+        await Bun.sleep(150);
+        return handler(request);
+      };
+    server.script(slow(syntheticModel(true)), slow(syntheticModel(true)));
+    const run = await setup.aa(
+      "map",
+      "--control",
+      "ISM-9001",
+      "--control",
+      "ISM-9002",
+      "--parallel",
+      "2",
+      "--json",
+    );
+    expect(run.code).toBe(0);
+    const report = MapReport.parse(JSON.parse(run.stdout));
+    expect(report.proposals.map((p) => p.ismId)).toEqual(["ISM-9001", "ISM-9002"]);
+    expect(server.peakConcurrency()).toBe(2);
+    // Commander refuses a bad value before anything runs (in a child: it exits).
+    for (const bad of ["0", "17", "two"]) {
+      const refused = await runAa(["map", "--engagement", setup.id, "--parallel", bad]);
+      expect(refused.code).toBe(1);
+      expect(refused.stderr).toContain("expected a whole number from 1 to 16");
+    }
   }, 60_000);
 
   test("exits with the model's error when every control's model call failed", async () => {

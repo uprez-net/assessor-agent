@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Answer, type AnswerDraft, aaError, type Chunk, ChunkId, ok } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
-import { answerQuestion } from "#src/index.ts";
+import { ASK_REPLY_TOKENS, answerQuestion } from "#src/index.ts";
 import { CONFIG, FILE, fixtureSources, POLICY, scriptedModel, type Turn } from "./support.ts";
 
 /** `aa ask` (P5-T4, FR-26): answers over the fixture evidence, every citation verified. */
@@ -45,8 +45,10 @@ describe("answerQuestion", () => {
     ]);
     expect(searches).toEqual([QUESTION]);
     expect(requests).toHaveLength(1);
-    // Room for a reasoning model's thinking before its JSON reply.
-    expect(requests[0]?.maxTokens).toBe(32_768);
+    // A proposal's budget, room for a reasoning model's thinking before its JSON reply (A4); the
+    // client lowers it further to the model's own output cap when its list gave one.
+    expect(requests[0]?.maxTokens).toBe(ASK_REPLY_TOKENS);
+    expect(ASK_REPLY_TOKENS).toBe(8192);
     expect(requests[0]?.context).toEqual({
       promptVersion: "ask@3",
       chunkIds: [CONFIG.id, POLICY.id],

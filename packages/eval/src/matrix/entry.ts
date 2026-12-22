@@ -1,4 +1,4 @@
-import type { VersionedPrompt } from "@aa/agent";
+import { SPANS_PER_CONTROL, type VersionedPrompt } from "@aa/agent";
 import {
   type ControlLabel,
   type ControlRunResult,
@@ -11,7 +11,9 @@ import {
   type LlmPort,
   type ModelName,
   type ModelProvider,
+  mapInOrder,
   ok,
+  parallelOf,
   type Result,
 } from "@aa/core";
 import { storeEvidence } from "@aa/guards";
@@ -42,10 +44,9 @@ export interface EntryRun {
   /** The controls asked for, when they are not all the labelled ones. */
   readonly scope: readonly IsmId[] | undefined;
   readonly questions?: boolean;
+  /** Controls proposed at once (`--parallel N`); 1 by default. */
+  readonly parallel?: number;
 }
-
-/** Evidence spans shown to the model per control. */
-const SPANS_PER_CONTROL = 8;
 
 /** Each evidence file's pack path, and its kind as the labels file it (for the quality caps). */
 async function packFiles(engagement: PackEngagement, labels: EvalLabels) {
@@ -92,10 +93,11 @@ export async function runEntry(
   };
   const search = evidenceSearch(engagement.store, engagement.session, keyword.value, embedding);
   const results: ControlRunResult[] = [];
-  for (const control of run.controls) {
+  const proposed = await mapInOrder(run.controls, parallelOf(run.parallel), async (control) => {
     const hits = await search(control.topic, SPANS_PER_CONTROL);
-    if (!hits.ok) return hits;
-    const result = await proposeControl(context, control, hits.value);
+    return hits.ok ? proposeControl(context, control, hits.value) : hits;
+  });
+  for (const result of proposed) {
     if (!result.ok) return result;
     results.push(result.value);
   }

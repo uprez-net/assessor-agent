@@ -95,6 +95,7 @@ export async function engagementAgent(
             record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
             clock: deps.clock,
             model: endpoint.model,
+            ...(deps.parallel !== undefined && { parallel: deps.parallel }),
           },
           pick(rules),
         ),

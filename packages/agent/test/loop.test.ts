@@ -149,6 +149,18 @@ describe("assessControl: gather, propose, verify, record", () => {
     expect(result.ok && result.value.map((p) => p.status)).toEqual(["failed", "proposed"]);
   });
 
+  test("assessControls with --parallel keeps the controls' order (BUILD-SPEC Concurrency)", async () => {
+    const replies = Array.from({ length: 3 }, () => ({ draft: GOOD }));
+    const { loop, recorded } = fixtureLoop(replies, { tools: false, parallel: 3 });
+    const result = await assessControls(loop, [ISM, ISM, ISM]);
+    expect(result.ok && result.value.map((p) => [p.ismId, p.status])).toEqual([
+      [ISM, "proposed"],
+      [ISM, "proposed"],
+      [ISM, "proposed"],
+    ]);
+    expect(recorded).toHaveLength(3);
+  });
+
   test("assessControls runs each control in turn", async () => {
     const { loop, recorded } = fixtureLoop([{ draft: GOOD }, { draft: GOOD }], { tools: false });
     const result = await assessControls(loop, [ISM, ISM]);

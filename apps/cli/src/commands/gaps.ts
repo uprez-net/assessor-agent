@@ -11,7 +11,14 @@ import type { Command } from "@commander-js/extra-typings";
 import { engagementAgent } from "#src/agent/engagement.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
-import { ENGAGEMENT_HELP, JSON_HELP, parseDate, parseLimit } from "#src/options.ts";
+import {
+  ENGAGEMENT_HELP,
+  JSON_HELP,
+  PARALLEL_HELP,
+  parseDate,
+  parseLimit,
+  parseParallel,
+} from "#src/options.ts";
 import { writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
 import { type ExportTarget, exportOutputs, OUT_HELP, parseOut } from "#src/rules/export.ts";
@@ -90,13 +97,15 @@ export function registerGaps(program: Command, deps: CommandDeps): void {
     .option("--as-of <date>", "the day of the RFI chase list (default: today)", parseDate)
     .option("--out <file>", OUT_HELP, parseOut)
     .option("--data-dir <path>", DATA_DIR_HELP)
+    .option("--parallel <n>", PARALLEL_HELP, parseParallel)
     .option("--json", JSON_HELP)
     .action(async (options) => {
       const dataRoot = dataRootFrom(options.dataDir, deps.env);
       const asOf = options.asOf ?? today(deps.clock);
       const limit = options.rulesOnly === true ? undefined : options.limit;
-      const result = await withEngagement(dataRoot, options.engagement, deps, (opened) =>
-        findGaps(opened, deps, { asOf, out: options.out, limit }),
+      const runDeps = { ...deps, parallel: options.parallel };
+      const result = await withEngagement(dataRoot, options.engagement, runDeps, (opened) =>
+        findGaps(opened, runDeps, { asOf, out: options.out, limit }),
       );
       writeResult(result, options, renderGapsText);
     });

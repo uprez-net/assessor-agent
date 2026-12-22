@@ -7,7 +7,9 @@ import {
   checkEmbeddingsProvider,
   PROVIDER_REGISTRY,
   providerProfile,
+  requestShape,
 } from "#src/provider-registry.ts";
+import { replyCap } from "#src/wire.ts";
 
 describe("PROVIDER_REGISTRY", () => {
   test("has one row for every provider id", () => {
@@ -64,7 +66,7 @@ describe("PROVIDER_REGISTRY", () => {
       openai: ["max_completion_tokens", true, true, "yes", true],
       anthropic: ["max_tokens", false, false, "no", false],
       gemini: ["max_tokens", false, true, "yes", true],
-      openrouter: ["max_tokens", false, false, "no", true],
+      openrouter: ["max_tokens", false, false, "yes", true],
       "vercel-gateway": ["max_tokens", false, true, "yes", true],
       "openai-compatible": ["max_tokens", false, false, "if_offered", true],
     });
@@ -97,7 +99,7 @@ describe("endpointIsPinnedBase", () => {
 
 describe("checkEmbeddingsProvider", () => {
   test("refuses a provider with no embeddings endpoint", () => {
-    for (const id of ["anthropic", "openrouter"] as const) {
+    for (const id of ["anthropic"] as const) {
       expect(checkEmbeddingsProvider(id)).toMatchObject({
         ok: false,
         error: { code: "USER_INVALID_ARGUMENT" },
@@ -112,5 +114,48 @@ describe("checkEmbeddingsProvider", () => {
     ] as const) {
       expect(checkEmbeddingsProvider(id).ok).toBe(true);
     }
+  });
+});
+
+describe("requestShape (#266)", () => {
+  test("is the provider's row when the model's facts are unknown", () => {
+    expect(requestShape({ provider: "openrouter" })).toEqual({
+      jsonSchema: false,
+      maxTokensField: "max_tokens",
+      seed: false,
+      temperature: true,
+    });
+  });
+
+  test("takes the model's own json_schema, seed, temperature and output cap when recorded", () => {
+    const facts = {
+      supportsJsonSchema: true,
+      supportsSeed: true,
+      supportsTemperature: false,
+      maxOutputTokens: 16384,
+    };
+    expect(requestShape({ provider: "openrouter", facts })).toEqual({
+      jsonSchema: true,
+      maxTokensField: "max_tokens",
+      seed: true,
+      temperature: false,
+      maxOutputTokens: 16384,
+    });
+    expect(requestShape({ provider: "openai", facts: { supportsSeed: false } }).seed).toBe(false);
+  });
+});
+
+describe("replyCap (A4)", () => {
+  const shape = requestShape({ provider: "gemini" });
+  test.each([
+    [undefined, undefined, 4096],
+    [32768, undefined, 32768],
+    [32768, 8192, 8192],
+    [1024, 8192, 1024],
+    [undefined, 2048, 2048],
+  ])("asked %p with a model cap of %p sends %p", (asked, cap, sent) => {
+    expect(replyCap(asked, { ...shape, ...(cap !== undefined && { maxOutputTokens: cap }) })).toBe(
+      sent,
+    );
   });
 });

@@ -20,7 +20,7 @@ import { checkCitations, type GuardEvidence, screenText, supporting } from "@aa/
 import { SPANS_PER_CONTROL } from "#src/loop.ts";
 import { assessmentCutoff, checkPolicyReview } from "#src/policy-review.ts";
 import { ASK_PROMPT, type VersionedPrompt } from "#src/prompts.ts";
-import { isSecurity } from "#src/propose.ts";
+import { isSecurity, MAX_REPLY_TOKENS } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
 import { type AgentSources, spanData } from "#src/sources.ts";
 
@@ -40,13 +40,17 @@ export interface AskInput {
   readonly model: ModelName;
   readonly asOf?: PlainDate;
   readonly prompt?: VersionedPrompt;
+  /** The reply budget; `ASK_REPLY_TOKENS` by default. */
+  readonly replyTokens?: number;
 }
 
 /**
- * The reply budget of a question. A reasoning model counts its thinking against it, and a long
- * question over eight spans can spend a proposal's budget before the JSON reply starts.
+ * The default reply budget of a question (A4, #266): a proposal's, which leaves a reasoning model
+ * room to think before the JSON reply starts. The client never asks above the model's own output
+ * cap when its list gave one, so a hosted model with a lower cap is not sent a budget it refuses
+ * (HTTP 400), as the 32,768 of ask@3 was.
  */
-export const ASK_REPLY_TOKENS = 32_768;
+export const ASK_REPLY_TOKENS = MAX_REPLY_TOKENS;
 
 const RETRY: Record<AskWithheldReason, string> = {
   "missing-citation": "Cite at least one evidence span for a substantive answer.",
@@ -160,7 +164,7 @@ export async function answerQuestion(input: AskInput, question: string): Promise
     const reply = await llm.chat({
       messages,
       schema: AnswerDraft,
-      maxTokens: ASK_REPLY_TOKENS,
+      maxTokens: input.replyTokens ?? ASK_REPLY_TOKENS,
       context: sent.context(),
     });
     if (!reply.ok) {

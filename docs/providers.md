@@ -41,7 +41,7 @@ table that says how each is called:
 | `openai` | `https://api.openai.com/v1/` (fixed) | `OPENAI_API_KEY` | yes | yes | yes | yes |
 | `anthropic` | `https://api.anthropic.com/v1/` (fixed) | `ANTHROPIC_API_KEY` | no | no | no | no |
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai/` (fixed) | `GEMINI_API_KEY` | yes | yes | no | yes |
-| `openrouter` | `https://openrouter.ai/api/v1/` (fixed) | `OPENROUTER_API_KEY` | no | no | no | yes |
+| `openrouter` | `https://openrouter.ai/api/v1/` (fixed) | `OPENROUTER_API_KEY` | yes | no | no | yes |
 | `vercel-gateway` | `https://ai-gateway.vercel.sh/v1/` (fixed) | `AI_GATEWAY_API_KEY` | yes | yes | no | yes |
 | `openai-compatible` | yours, given with `--base-url` | none (name one with `--key-env`) | if the server offers it | no | no | yes |
 
@@ -123,7 +123,7 @@ provider and refused on OS, P, S and TS engagements.
 - **You choose the model.** Pass `--model` as the provider spells it (for example
   `gpt-4.1-mini`, or `anthropic/claude-sonnet-4` on OpenRouter). `aa` does not pick one.
 - Chat and embeddings are separate, so a hosted chat model can pair with local embeddings.
-  `anthropic` and `openrouter` have no embeddings endpoint and are refused for that role (exit 1).
+  `anthropic` has no embeddings endpoint and is refused for that role (exit 1).
 
 ### Where the API key is kept
 

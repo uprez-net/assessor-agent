@@ -3,6 +3,7 @@ export * from "#src/api-key.ts";
 export * from "#src/at-rest.ts";
 export * from "#src/base32.ts";
 export * from "#src/base64.ts";
+export * from "#src/concurrency.ts";
 export * from "#src/constants.ts";
 export * from "#src/entry-path.ts";
 export * from "#src/errors.ts";

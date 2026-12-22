@@ -25,7 +25,10 @@ import type { ProviderProfile } from "#src/provider-registry.ts";
 import { type CallMeter, guardedFetch, newMeter } from "#src/transport.ts";
 import type { ServerReport } from "#src/wire.ts";
 
-/** Our own retry (BUILD-SPEC): 3 tries with full jitter, for connection errors and 5xx only. */
+/**
+ * Our own retry (BUILD-SPEC): 3 tries with full jitter, for connection errors and 5xx, and for
+ * 429 no sooner than its `Retry-After` (#266).
+ */
 export interface RetryPolicy {
   readonly tries: number;
   readonly baseDelayMs: number;
@@ -160,7 +163,8 @@ async function attemptAll<T>(
     const result = await once(client, settings, spec.signal, meter, attempt);
     const again = !result.ok && result.error.retryable && attempts < tries && !spec.signal?.aborted;
     if (!again) return { result, attempts };
-    await sleep(random() * baseDelayMs * 2 ** (attempts - 1), spec.signal);
+    const backoff = random() * baseDelayMs * 2 ** (attempts - 1);
+    await sleep(Math.max(backoff, result.error.retryAfterMs ?? 0), spec.signal);
     if (spec.signal?.aborted) return { result: err(failure(CANCELLED, "cancelled")), attempts };
   }
 }

@@ -5,7 +5,13 @@ import { engagementAgent } from "#src/agent/engagement.ts";
 import { renderAskText } from "#src/agent/render.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
-import { ENGAGEMENT_HELP, JSON_HELP, parseDate } from "#src/options.ts";
+import {
+  ENGAGEMENT_HELP,
+  JSON_HELP,
+  PARALLEL_HELP,
+  parseDate,
+  parseParallel,
+} from "#src/options.ts";
 import { reportError, writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
 
@@ -52,6 +58,7 @@ export function registerAsk(program: Command, deps: CommandDeps): void {
     .requiredOption("--engagement <id>", ENGAGEMENT_HELP)
     .option("--data-dir <path>", DATA_DIR_HELP)
     .option("--as-of <date>", "assessment cutoff (YYYY-MM-DD)", parseDate)
+    .option("--parallel <n>", PARALLEL_HELP, parseParallel)
     .option("--json", JSON_HELP)
     .action(async (words, options) => {
       const question = words.join(" ").trim();
@@ -61,8 +68,9 @@ export function registerAsk(program: Command, deps: CommandDeps): void {
         return;
       }
       const dataRoot = dataRootFrom(options.dataDir, deps.env);
-      const result = await withEngagement(dataRoot, options.engagement, deps, (opened) =>
-        askQuestion(opened, deps, question, options.asOf),
+      const runDeps = { ...deps, parallel: options.parallel };
+      const result = await withEngagement(dataRoot, options.engagement, runDeps, (opened) =>
+        askQuestion(opened, runDeps, question, options.asOf),
       );
       writeResult(result, options, renderAskText);
       // A failed model call is shown with its reason and exits as that error does.
