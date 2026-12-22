@@ -84,9 +84,22 @@ interface Parts {
   readonly insufficient: boolean;
 }
 
+/** True when no part cites anything: nothing could be shown, whatever `insufficient` says. */
+const citesNothing = (parts: readonly AnswerPartDraft[]) =>
+  parts.every((part) => part.citations.length === 0);
+
+/**
+ * The draft in parts. Under ask@4 a draft that cites nothing at all is insufficient evidence,
+ * whether or not the model set `insufficient` (some models only say so in words): no part of it
+ * could be shown, so it is not reported as a citation that failed (#273).
+ */
 const inParts = (draft: AnswerDraft | PartsDraft): Parts =>
   "parts" in draft
-    ? { parts: draft.parts, notShown: draft.notShown, insufficient: draft.insufficient === true }
+    ? {
+        parts: draft.parts,
+        notShown: draft.notShown,
+        insufficient: draft.insufficient === true || citesNothing(draft.parts),
+      }
     : {
         parts: [{ text: draft.answer, citations: draft.citations, claims: draft.claims }],
         insufficient: draft.insufficient === true,

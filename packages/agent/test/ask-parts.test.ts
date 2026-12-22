@@ -106,6 +106,24 @@ describe("answerQuestion under ask@4", () => {
     expect(requests).toHaveLength(1);
   });
 
+  test("a draft that cites nothing is insufficient evidence, even without the flag", async () => {
+    const draft: PartsDraft = {
+      parts: [{ text: "The evidence does not say how many people work there.", citations: [] }],
+      notShown: ["the size of the marketing team"],
+    };
+    const { answer, requests } = await ask([{ draft }]);
+    expect(answer).toMatchObject({ status: "insufficient-evidence", citations: [] });
+    expect(answer).not.toHaveProperty("parts");
+    expect(requests).toHaveLength(1);
+  });
+
+  test("an uncited part beside a cited one is still withheld on its own (A2)", async () => {
+    const uncited = { text: "Its budget is not stated.", citations: [] };
+    const draft: PartsDraft = { parts: [LOCKS, uncited] };
+    const { answer } = await ask([{ draft }, { draft }]);
+    expect(answer).toMatchObject({ status: "partial", dropped: 1, answer: LOCKS.text });
+  });
+
   test("a follow-up is sent with the last two turns and searched with the question before it", async () => {
     const previous = [1, 2, 3].map((n) => ({ question: `Question ${n}?`, answer: `Answer ${n}.` }));
     const { sent, searches } = await ask([{ draft: { parts: [LOCKS] } }], {
