@@ -37,11 +37,23 @@ describe("a structured reply that cannot be used says why", () => {
     expect(server.requests).toHaveLength(2);
   });
 
-  test("two replies off the schema are named as such", async () => {
+  test("two replies off the schema are named as such, with the field that was wrong", async () => {
     const { server, client } = setup({}, "openai-compatible");
     server.script(completion("not json"), completion('{"outcome":"Effective"}'));
     const reply = await client.chat({ messages: USER, schema: Verdict });
-    expect(reply).toEqual({ ok: false, error: REPLY_OFF_SCHEMA });
+    if (reply.ok) throw new Error("expected a failure");
+    expect(reply.error.code).toBe(REPLY_OFF_SCHEMA.code);
+    expect(reply.error.message.startsWith(REPLY_OFF_SCHEMA.message)).toBe(true);
+    expect(reply.error.message).toContain("spans:");
+    expect(reply.error.message).not.toContain("Effective");
+  });
+
+  test("a second reply that is not JSON at all keeps the plain reason", async () => {
+    const { server, client } = setup({}, "openai-compatible");
+    server.script(completion("not json"), completion("still not json"));
+    const reply = await client.chat({ messages: USER, schema: Verdict });
+    expect(reply).toMatchObject({ ok: false, error: { code: REPLY_OFF_SCHEMA.code } });
+    if (!reply.ok) expect(reply.error.message).not.toContain("still");
   });
 
   test("no reason holds the model's words", () => {

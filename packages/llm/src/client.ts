@@ -40,6 +40,7 @@ import {
   REPLY_EMPTY,
   REPLY_OFF_SCHEMA,
   REQUEST_REFUSED,
+  replyProblem,
   SCHEMA_REQUEST_REFUSED,
 } from "#src/failure.ts";
 import { createLimiter } from "#src/limiter.ts";
@@ -75,6 +76,8 @@ interface Completion extends Observed {
   readonly output: unknown;
   /** Why the content did not parse with the schema, for the repair turn; null when it did. */
   readonly issue: string | null;
+  /** The same by field path and kind of problem only, never the reply's words, for the error. */
+  readonly problem: string | null;
 }
 
 const UNREPRESENTABLE = aaError(
@@ -84,15 +87,16 @@ const UNREPRESENTABLE = aaError(
 
 /** The content parsed with `schema`, or the issue to send back in the repair turn. */
 function checkOutput(schema: z.ZodType | undefined, content: string | null) {
-  if (schema === undefined) return { output: undefined, issue: null };
+  if (schema === undefined) return { output: undefined, issue: null, problem: null };
   const parsed = parseJson(schema, unfenced(content ?? ""), (cause) =>
     aaError("INTERNAL_MODEL_REPLY_INVALID", "", cause),
   );
-  if (parsed.ok) return { output: parsed.value, issue: null };
+  if (parsed.ok) return { output: parsed.value, issue: null, problem: null };
   const cause = parsed.error.cause;
   return {
     output: undefined,
     issue: cause instanceof z.ZodError ? z.prettifyError(cause) : "The reply was not JSON.",
+    problem: replyProblem(cause),
   };
 }
 
@@ -123,10 +127,16 @@ function frozenEndpoint(endpoint: ModelEndpoint): Readonly<ModelEndpoint> | null
 const isIntIn = (value: number, min: number, max: number) =>
   Number.isSafeInteger(value) && value >= min && value <= max;
 
-/** Why a structured reply that did not parse is unusable. */
-function unusable(reply: ChatReply) {
+/**
+ * Why a structured reply that did not parse is unusable; off the schema, which fields were wrong
+ * (by path and kind of problem only, as `replyProblem` gives them), so a run says what to fix.
+ */
+function unusable(reply: ChatReply, problem: string | null) {
   if (reply.finishReason === "length") return REPLY_CUT_OFF;
-  return (reply.content ?? "").trim() === "" ? REPLY_EMPTY : REPLY_OFF_SCHEMA;
+  if ((reply.content ?? "").trim() === "") return REPLY_EMPTY;
+  return problem === null
+    ? REPLY_OFF_SCHEMA
+    : { ...REPLY_OFF_SCHEMA, message: `${REPLY_OFF_SCHEMA.message} (${problem})` };
 }
 
 const repairTurn = (content: string | null, issue: string): LlmMessage[] => [
@@ -231,7 +241,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     ];
     const second = await complete({ ...request, messages }, schema, true, shape);
     if (!second.ok) return second;
-    if (second.value.issue !== null) return err(unusable(second.value.reply));
+    if (second.value.issue !== null) return err(unusable(second.value.reply, second.value.problem));
     return ok({ ...second.value.reply, output: second.value.output });
   }
 
