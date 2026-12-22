@@ -30,8 +30,11 @@ a step. The rail along the top marks each step done, current or to do.
 
 - **Model server** shows a card for each provider in two groups: *On this computer or your
   network* (llama.cpp, Ollama, vLLM and any other OpenAI-compatible server) and *Hosted services,
-  NC engagements only* (OpenAI, Anthropic, Gemini, OpenRouter). A local server is asked for its
-  address, with the usual one filled in; another OpenAI-compatible server for its base URL. A
+  NC engagements only* (OpenAI, Anthropic, Gemini, OpenRouter, Vercel AI Gateway). A local server
+  is asked for its address, with the usual one filled in; another OpenAI-compatible server for its
+  base URL. **Models** then offers the server's chat and embeddings models from its own list, with
+  a filter box and badges for kind and "loaded"; the app only reads the list and never loads or
+  unloads a model. A
   hosted service needs no address and setup never contacts it: setup holds no key, and you
   choose it when you create an NC engagement.
 - **Each check** says **Passed**, **Needs attention**, **Failed** or **Not contacted**, in words,
@@ -56,13 +59,13 @@ the idle countdown are under its details button. With nothing open, Home shows *
 |---|---|---|
 | Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one. The form asks the name, the classification, the provider, then only the address that provider needs: a local server's address, an OpenAI-compatible service's base URL, or nothing for a hosted service | `aa init`, unlock, `aa destroy` |
 | Ask | Questions with verified source citations, plus keyword and semantic search. Up and Down recall earlier questions | `aa ask`, `aa search` |
-| Evidence | Add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
+| Evidence | Add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), with the parse workers and model requests at once; the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
 | Analysis | Mapping, gaps, controls in scope and their changes, scope changes | `aa map`, `aa gaps`, `aa controls` |
 | Review | Accept, edit or reject each proposal, with a justification for each edit and reject, and record a control's details | `aa review` |
 | RFIs | The RFI log: add, answer, close, list | `aa rfi` |
 | Memory | Notes the engagement keeps: add, search, edit, remove | `aa memory` |
 | Outputs | Exports, the sealed pack and audit checks; Reveal in folder for anything written | `aa export`, `aa seal`, `aa audit verify` |
-| Models | A card for the chat model and one for embeddings, each with Change and Forget key; the chat card also has Test | `aa model` |
+| Models | A card for the chat model and one for embeddings, each with Change and Forget key; the chat card also has Test. Change asks for the provider, the key, then the model from the provider's list for that role, filtered as you type | `aa model` |
 | Settings | Theme, text size, idle lock, data folder, your name, rule settings, setup again | `aa rules`, `aa setup` |
 | System | Checks of this machine, a support report with no client data, help and About | `aa doctor`, `aa support` |
 
@@ -88,7 +91,7 @@ index, map, gaps, proposal, outcome, RFI, scope, seal, audit log, recovery key a
 provider. Icon-only buttons, badges and header facts have tooltips, shown on hover or keyboard
 focus and closed with Esc. Statuses are never shown by colour alone: each has words and an icon.
 
-Ask shows verified quotes with source coordinates such as attachment paths, pages, lines and cells. Enter an **Assessment cutoff** for a policy review or specify an unambiguous ISO date in the question. If the retrieved evidence is insufficient, search by exact identifier, rephrase the question or add evidence. When the engine withholds a draft, the screen displays the guard reason and directs you to the source. If the provider fails, check the model configuration.
+Ask shows the answer in parts, each with its verified quotes and their source coordinates such as attachment paths, pages, lines and cells. A part that fails its check is left out, and the answer is marked partial with how many parts were left out and why. What the evidence does not show is listed under **Not shown in the evidence**, and a correction from the policy review check sits under its part, labelled, without changing the model's text. A question asked right after an answer is a follow-up that carries the last two answered turns. Enter an **Assessment cutoff** for a policy review or specify an unambiguous ISO date in the question; otherwise the engagement's assessment date, else today, is used, and the answer says which. If the retrieved evidence is insufficient, search by exact identifier, rephrase the question or add evidence. When the engine withholds a draft, the screen displays the guard reason and directs you to the source. If the provider fails, check the model configuration.
 
 ## Shortcuts
 

@@ -19,9 +19,13 @@ aa tui --data-dir ./data # use another data folder
 
 Answers are not streamed word by word. The model's answer is shown only after every quote in it has been checked against its source (FR-21), so the footer shows each stage instead: "Searching the evidence", "Asking <model>", "Checking every quote against its source".
 
+An answer comes in parts, each with its own quotes, checked one by one. A part whose quote or claim fails its check, even after one retry, is left out and the answer says how many parts were left out and why ("partial"); the parts that passed are still shown. What the evidence does not show is listed apart, under "Not shown in the evidence". If the policy review check finds a part's dates wrong, the correction appears under that part as "Correction (checked against the cited fields)"; the model's own text stays as it wrote it. Search hits next to each other in a file are shown as one passage.
+
+A question asked right after an answer is a follow-up: the app sends the last two answered questions and answers with it, so "and when is it due?" knows what "it" is. Ctrl-L clears them with the conversation. When search ran by keyword alone (no embeddings model, or a vector index to rebuild), the answer says so in one line, with the reason.
+
 Verified citations show source coordinates when available, including nested attachments and cells. When the retrieved evidence cannot answer the question, search with an exact identifier, rephrase the question or ingest more evidence. A withheld draft shows the failed check and directs you to review the source. A provider failure points to the model configuration.
 
-Use **Assessment cutoff** in `/ask` for a policy review. Enter `YYYY-MM-DD`. With the field empty, Ask uses an unambiguous ISO date from the question. The CLI equivalent is `aa ask --as-of YYYY-MM-DD`.
+Use **Assessment cutoff** in `/ask` for a policy review. Enter `YYYY-MM-DD`. With the field empty, Ask uses an unambiguous ISO date from the question, else the engagement's assessment date (`/settings` → Rules), else today. Every answer ends with the date it was judged as of. The CLI equivalent is `aa ask --as-of YYYY-MM-DD`.
 
 ## Opening an engagement
 
@@ -56,7 +60,7 @@ Each command runs the same code as its `aa` command, with the same checks, the s
 
 ## Choosing a model
 
-Ctrl-O opens the model dropdown. Choose the role (chat or embeddings), then the provider, then the model from the list the server gives (or type its name). Hosted providers are refused for any engagement classified OFFICIAL: Sensitive or above, exactly as `aa model set` refuses them. For a non-classified engagement the app asks first, as `--allow-hosted` would, and records the choice in the audit trail (see [providers](providers.md)). An API key is read from your OS keychain or from an environment variable you name; the app never shows or stores it anywhere else. The change is audited and the header updates at once.
+Ctrl-O opens the model dropdown. Choose the role (chat or embeddings), then the provider and its key, then the model from the list the provider gives for that role (or **Other…** to type its name). Type to filter a long list. Each entry shows its kind and, on a local server, whether it is loaded, with its context window, size and quantisation as a hint. The app only reads a local server's list: it never loads or unloads a model. Hosted providers are refused for any engagement classified OFFICIAL: Sensitive or above, exactly as `aa model set` refuses them. For a non-classified engagement the app asks first, as `--allow-hosted` would, and records the choice in the audit trail (see [providers](providers.md)). An API key is read from your OS keychain or from an environment variable you name; the app never shows or stores it anywhere else. The change is audited and the header updates at once.
 
 ## Keys
 
