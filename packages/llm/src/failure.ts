@@ -88,7 +88,7 @@ export const SCHEMA_REQUEST_REFUSED = aaError(
 /**
  * What an HTTP error status means, as hosted providers use it on their OpenAI-compatible
  * endpoints: 400 a request the server refused, 401 and 403 a key the provider refused (the
- * assessor fixes the key), 404 a model or path it does not serve (the assessor fixes the model
+ * assessor fixes the key), 402 an account with no credit left (the Vercel AI Gateway), 404 a model or path it does not serve (the assessor fixes the model
  * name), 429 a rate limit or spent quota, and anything else the server's own failure. Only 5xx is
  * retried (BUILD-SPEC).
  */
@@ -98,6 +98,12 @@ function httpError(status: number): AaError {
     return aaError(
       "USER_INVALID_ARGUMENT",
       `The model provider refused the API key (HTTP ${status}); check the key and its permissions`,
+    );
+  }
+  if (status === 402) {
+    return aaError(
+      "USER_INVALID_ARGUMENT",
+      "The model provider refused the call because the account has no credit left (HTTP 402); add credit or use another key",
     );
   }
   if (status === 404) {

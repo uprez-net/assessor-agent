@@ -24,6 +24,7 @@ export const PROVIDER_BASES: Readonly<Record<ModelProvider, ProviderBase>> = Obj
   anthropic: { kind: "pinned", url: "https://api.anthropic.com/v1/" },
   gemini: { kind: "pinned", url: "https://generativelanguage.googleapis.com/v1beta/openai/" },
   openrouter: { kind: "pinned", url: "https://openrouter.ai/api/v1/" },
+  "vercel-gateway": { kind: "pinned", url: "https://ai-gateway.vercel.sh/v1/" },
   "openai-compatible": { kind: "user" },
 });
 
@@ -47,7 +48,8 @@ export const HOSTED_PROVIDERS: readonly ModelProvider[] = ModelProvider.options.
 );
 
 /**
- * The hosted services served only from their own host (OpenAI, Anthropic, Gemini, OpenRouter).
+ * The hosted services served only from their own host (OpenAI, Anthropic, Gemini, OpenRouter,
+ * the Vercel AI Gateway).
  * Setup lists them apart from the servers on this computer or the network, which include any
  * other OpenAI-compatible server at the address the assessor gives (#260).
  */

@@ -131,7 +131,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     id: "hosted-provider",
     term: "Hosted provider",
     means:
-      "An AI service on the internet, such as OpenAI, Anthropic, Gemini or OpenRouter. Allowed only for NC engagements, after you agree; the agreement is recorded in the audit log.",
+      "An AI service on the internet, such as OpenAI, Anthropic, Gemini, OpenRouter or the Vercel AI Gateway. Allowed only for NC engagements, after you agree; the agreement is recorded in the audit log.",
   },
 ];
 

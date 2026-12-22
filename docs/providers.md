@@ -19,7 +19,8 @@ Each of them unlocks the engagement for that one command. The configuration is r
 `engagement.toml`. `aa init` takes the same `--provider`, `--model`, `--base-url`, `--key-env` and
 `--allow-hosted` options for the chat model.
 
-With `--provider` naming a hosted service (`openai`, `anthropic`, `gemini`, `openrouter`) or
+With `--provider` naming a hosted service (`openai`, `anthropic`, `gemini`, `openrouter`,
+`vercel-gateway`) or
 `openai-compatible`, `aa init` no longer asks for a model server's base URL: a hosted service is
 served only from its own host, and an OpenAI-compatible service is reached at its `--base-url`.
 Search embeddings stay on this machine at the usual local address unless `--endpoint` is given.
@@ -41,6 +42,7 @@ table that says how each is called:
 | `anthropic` | `https://api.anthropic.com/v1/` (fixed) | `ANTHROPIC_API_KEY` | no | no | no | no |
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai/` (fixed) | `GEMINI_API_KEY` | yes | yes | no | yes |
 | `openrouter` | `https://openrouter.ai/api/v1/` (fixed) | `OPENROUTER_API_KEY` | no | no | no | yes |
+| `vercel-gateway` | `https://ai-gateway.vercel.sh/v1/` (fixed) | `AI_GATEWAY_API_KEY` | yes | yes | no | yes |
 | `openai-compatible` | yours, given with `--base-url` | none (name one with `--key-env`) | if the server offers it | no | no | yes |
 
 Where `temperature` is sent it is 0, so replies repeat as closely as the model allows; where it

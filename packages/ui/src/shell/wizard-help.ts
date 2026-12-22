@@ -91,6 +91,10 @@ export const PROVIDER_CARDS: Readonly<
     name: "OpenRouter",
     description: "Hosted models from many companies through OpenRouter, on the internet.",
   },
+  "vercel-gateway": {
+    name: "Vercel AI Gateway",
+    description: "Hosted models from many companies through Vercel's AI Gateway, on the internet.",
+  },
 };
 
 /** What setup does with a hosted service (#260): nothing is contacted and no key is held. */

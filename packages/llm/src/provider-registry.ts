@@ -85,6 +85,11 @@ const localServer = (provider: ModelProvider): ProviderProfile => ({
  *   endpoint; `seed` is not documented there, so not sent.
  * - `openrouter`: `json_schema` and `seed` depend on the model it routes to, so neither is
  *   assumed; it has no embeddings endpoint.
+ * - `vercel-gateway` (checked 22 December 2026 against its public `GET /models`): bearer auth
+ *   with `AI_GATEWAY_API_KEY`; `/embeddings` (with `dimensions`); `response_format: json_schema`
+ *   on most language models (each lists `structured_outputs` in `supported_parameters`, so a
+ *   model's own entry decides when it is known); `max_tokens`; no model lists `seed`, so it is
+ *   not sent; `temperature` on most, and a model marked otherwise has it left out.
  * - `openai-compatible` (Groq, Mistral, Together, Azure OpenAI, ...): only the common core of the
  *   request is assumed, so neither `json_schema` nor `seed` is sent.
  * A server that refuses `json_schema` with HTTP 400 anyway is asked once more with the
@@ -130,6 +135,16 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     auth: "bearer",
     embeddings: "no",
     jsonSchema: false,
+    maxTokensField: "max_tokens",
+    seed: false,
+    temperature: true,
+  },
+  "vercel-gateway": {
+    base: PROVIDER_BASES["vercel-gateway"],
+    keyVariable: "AI_GATEWAY_API_KEY",
+    auth: "bearer",
+    embeddings: "yes",
+    jsonSchema: true,
     maxTokensField: "max_tokens",
     seed: false,
     temperature: true,

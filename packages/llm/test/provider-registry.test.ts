@@ -23,12 +23,14 @@ describe("PROVIDER_REGISTRY", () => {
       ["anthropic", "https://api.anthropic.com/v1/", "ANTHROPIC_API_KEY"],
       ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"],
       ["openrouter", "https://openrouter.ai/api/v1/", "OPENROUTER_API_KEY"],
+      ["vercel-gateway", "https://ai-gateway.vercel.sh/v1/", "AI_GATEWAY_API_KEY"],
     ]);
     expect(PROVIDER_HOSTS).toEqual({
       openai: "api.openai.com",
       anthropic: "api.anthropic.com",
       gemini: "generativelanguage.googleapis.com",
       openrouter: "openrouter.ai",
+      "vercel-gateway": "ai-gateway.vercel.sh",
     });
   });
 
@@ -63,6 +65,7 @@ describe("PROVIDER_REGISTRY", () => {
       anthropic: ["max_tokens", false, false, "no", false],
       gemini: ["max_tokens", false, true, "yes", true],
       openrouter: ["max_tokens", false, false, "no", true],
+      "vercel-gateway": ["max_tokens", false, true, "yes", true],
       "openai-compatible": ["max_tokens", false, false, "if_offered", true],
     });
   });
@@ -83,6 +86,8 @@ describe("endpointIsPinnedBase", () => {
     ["gemini", "https://generativelanguage.googleapis.com/v1beta", false],
     ["openrouter", "https://openrouter.ai/api/v1", true],
     ["openrouter", "https://openrouter.ai:8443/api/v1", false],
+    ["vercel-gateway", "https://ai-gateway.vercel.sh/v1", true],
+    ["vercel-gateway", "https://ai-gateway.vercel.sh/v2", false],
     ["openai-compatible", "https://api.groq.com/openai/v1", true],
     ["llama-cpp", "http://127.0.0.1:9999/anything", true],
   ] as const)("%s at %s: %p", (provider, url, expected) => {
@@ -98,7 +103,13 @@ describe("checkEmbeddingsProvider", () => {
         error: { code: "USER_INVALID_ARGUMENT" },
       });
     }
-    for (const id of ["llama-cpp", "openai", "gemini", "openai-compatible"] as const) {
+    for (const id of [
+      "llama-cpp",
+      "openai",
+      "gemini",
+      "vercel-gateway",
+      "openai-compatible",
+    ] as const) {
       expect(checkEmbeddingsProvider(id).ok).toBe(true);
     }
   });

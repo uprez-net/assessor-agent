@@ -21,7 +21,8 @@ export const chooseModel: TuiAction = {
   group: GROUP,
   slash: "model",
   shortcut: "Ctrl-O",
-  keywords: "aa model set provider switch swap dropdown ollama openai anthropic gemini",
+  keywords:
+    "aa model set provider switch swap dropdown ollama openai anthropic gemini openrouter vercel gateway",
   fields: [],
   run: (context) => pickModel(context, opened(context)),
 };

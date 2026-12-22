@@ -187,6 +187,7 @@ describe("retries and failures", () => {
   test.each([
     [400, "INTERNAL_MODEL_UNAVAILABLE"],
     [401, "USER_INVALID_ARGUMENT"],
+    [402, "USER_INVALID_ARGUMENT"],
     [403, "USER_INVALID_ARGUMENT"],
     [404, "USER_NOT_FOUND"],
     [429, "INTERNAL_MODEL_UNAVAILABLE"],
