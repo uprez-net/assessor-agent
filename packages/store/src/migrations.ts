@@ -327,6 +327,21 @@ export const MIGRATIONS: readonly Migration[] = [
     ],
     down: ["DROP TABLE control_details"],
   },
+  {
+    version: 13,
+    // What a chunk keeps beside its text (#271, #272): its context header and whether it is
+    // quoted email text. A table of its own, so chunks ingested before stay as they are and the
+    // text quotes are verified against is never touched; gone with its chunk. Only the id is in
+    // clear.
+    up: [
+      `CREATE TABLE chunk_contexts (
+        id TEXT PRIMARY KEY REFERENCES chunks (id) ON DELETE CASCADE,
+        context BLOB NOT NULL,
+        quoted BLOB NOT NULL
+      ) STRICT`,
+    ],
+    down: ["DROP TABLE chunk_contexts"],
+  },
 ];
 
 /** Schema version 5's keyword index tables, which hold no record of a core schema. */

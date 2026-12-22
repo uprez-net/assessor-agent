@@ -37,6 +37,8 @@ export interface VectorIndexStore {
   header(): Result<Uint8Array<ArrayBuffer> | null>;
   /** Up to `limit` ids of chunks with no vector yet, in id order, after `after` when given. */
   unembeddedChunks(after: ChunkId | null, limit: number): Result<ChunkId[]>;
+  /** How many chunks have no vector yet: the total a progress line counts up to. */
+  unembeddedCount(): Result<number>;
   /** Every shard's sealed sign codes, in shard order. */
   signCodes(): Result<StoredSignCodes[]>;
   /** The sealed vectors of `shard`, or null when there is no such shard. */
@@ -123,6 +125,11 @@ export function vectorIndexStore(db: Database, usable: () => Result<void>): Vect
           .values({ after: after ?? "", limit })
           .map(([id]) => ChunkId.parse(id)),
       );
+    }),
+    unembeddedCount: guarded(() => {
+      const sql = `SELECT count(*) FROM chunks c LEFT JOIN vector_entries e ON e.chunk_id = c.id
+        WHERE e.chunk_id IS NULL`;
+      return run(() => Number(db.query(sql).values()[0]?.[0] ?? 0));
     }),
     signCodes: guarded(() =>
       run(() =>

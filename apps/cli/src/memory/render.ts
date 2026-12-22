@@ -1,13 +1,13 @@
-import type {
-  MemoryDeleteReport,
-  MemoryItem,
-  MemoryItemReport,
-  MemoryListReport,
-  MemorySearchReport,
-  TextSpan,
+import {
+  KEYWORD_ONLY,
+  type MemoryDeleteReport,
+  type MemoryItem,
+  type MemoryItemReport,
+  type MemoryListReport,
+  type MemorySearchReport,
+  type TextSpan,
 } from "@aa/core";
 import { excerptOf } from "@aa/search";
-import { KEYWORD_ONLY } from "#src/search/render.ts";
 
 /**
  * One item: its id, kind, controls and when it last changed, then a one-line excerpt of its text

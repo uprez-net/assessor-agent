@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { Chunk, ChunkId, EvidenceFileId, type ParsedSegment } from "@aa/core";
+import { Chunk, ChunkContext, EvidenceFileId, type ParsedSegment } from "@aa/core";
+import { CHUNKS_TABLE } from "@aa/store";
 import fc from "fast-check";
 import { boundingRange } from "#src/cells.ts";
+import { chunkRows } from "#src/chunk-rows.ts";
 import { CHUNK_TOKENS, chunkSegments, countTokens, OVERLAP_TOKENS } from "#src/index.ts";
 import { CHUNK_INPUTS, chunkGoldenPath } from "./support/chunk-inputs.ts";
 
@@ -41,6 +43,7 @@ describe("chunkSegments", () => {
         lineStart: 1,
         lineEnd: 4,
         cellRange: "A1:B2",
+        context: "",
         tokens: 10,
       },
     ]);
@@ -49,7 +52,7 @@ describe("chunkSegments", () => {
   test("gives no chunk for empty text, and tags chunks of an inner file", () => {
     expect(chunkSegments([{ text: "" }, { text: " \n\t" }])).toEqual([]);
     expect(chunkSegments([{ text: "x" }], ["a.zip", "b.txt"])).toEqual([
-      { entryPath: ["a.zip", "b.txt"], text: "x", tokens: 1 },
+      { entryPath: ["a.zip", "b.txt"], text: "x", context: "File: a.zip > b.txt", tokens: 1 },
     ]);
   });
 
@@ -115,8 +118,11 @@ describe("chunkSegments: properties", () => {
         const chunks = chunkSegments(segments);
         const all = chunks.map((chunk) => chunk.text).join("\n");
         for (const [i, chunk] of chunks.entries()) {
-          const record = { id: ChunkId.generate(), fileId: EvidenceFileId.generate(), ...chunk };
-          expect(Chunk.safeParse(record).success).toBe(true);
+          // Stored as `chunkRows` stores it: the chunk, and its context row when it has one.
+          for (const { table, record } of chunkRows(EvidenceFileId.generate(), [chunk])) {
+            const schema = table === CHUNKS_TABLE ? Chunk : ChunkContext;
+            expect(schema.safeParse(record).success).toBe(true);
+          }
           expect(chunk.tokens).toBe(countTokens(chunk.text));
           expect(chunk.tokens).toBeGreaterThan(0);
           expect(chunk.tokens ?? 0).toBeLessThanOrEqual(CHUNK_TOKENS);

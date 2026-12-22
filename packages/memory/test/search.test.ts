@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aaError, err, type MemoryItem, ModelName } from "@aa/core";
-import { parseQuery, QUERY_INSTRUCTION } from "@aa/search";
+import { parseQuery } from "@aa/search";
 import { wordEmbedder } from "@aa/search/testing";
 import { MEMORY_VECTORS_TABLE } from "@aa/store";
 import { errorCode, scanForCanaries, unwrap } from "@aa/store/testing";
@@ -82,7 +82,8 @@ describe("memory search", () => {
     expect(first.keywordOnly).toBeUndefined();
     expect(first.hits[0]?.item.id).toBe(items[2]?.id);
     expect(first.hits[0]?.spans.length).toBeGreaterThan(0);
-    expect(requests[0]?.texts).toEqual([`${QUERY_INSTRUCTION}restore log`]);
+    // A model of no known family takes no query prefix (decision 0011).
+    expect(requests[0]?.texts).toEqual(["restore log"]);
     expect(requests[1]?.texts).toEqual(NOTES);
     // The audit entry of the embedding call names the items it sent, never their text.
     expect(requests[1]?.context).toEqual({ memoryItemIds: items.map((item) => item.id) });

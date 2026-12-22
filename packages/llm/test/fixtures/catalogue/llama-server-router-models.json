@@ -1,0 +1,5 @@
+{"object":"list","data":[
+{"id":"qwen3-30b-a3b","object":"model","created":1766400000,"owned_by":"llamacpp","status":{"value":"loaded","args":["--ctx-size","16384"]},"context_length":16384,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},
+{"id":"qwen3-embedding-0.6b","object":"model","created":1766400000,"owned_by":"llamacpp","status":{"value":"unloaded"},"context_length":32768,"architecture":{"input_modalities":["text"],"output_modalities":["embedding"]}},
+{"id":"gemma-4-12b","object":"model","created":1766300000,"owned_by":"llamacpp","status":{"value":"sleeping"},"context_length":131072}
+]}

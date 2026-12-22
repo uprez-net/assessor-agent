@@ -1,0 +1,10 @@
+From: Synthetic Facilities <facilities@example.test>
+To: Synthetic Assessor <assessor@example.test>
+Subject: Badge audit results
+Date: Wed, 18 Nov 2026 10:00:00 +1100
+Message-ID: <badge-1@example.test>
+MIME-Version: 1.0
+Content-Type: text/html; charset=windows-1252
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>SYNTHETIC TEST DATA =96 not real.</p><p>The quarter=92s badge audit found 3 inactive badges; all were revoked on 17 November.</p></body></html>

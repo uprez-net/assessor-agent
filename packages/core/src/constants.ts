@@ -35,6 +35,7 @@ export const ModelProvider = z.enum([
   "anthropic",
   "gemini",
   "openrouter",
+  "vercel-gateway",
   "openai-compatible",
 ]);
 export type ModelProvider = z.infer<typeof ModelProvider>;

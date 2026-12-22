@@ -59,7 +59,7 @@ async function parseLeaf(
   bytes: Uint8Array,
   walk: Walk,
   ctx: ContainerContext,
-): Promise<Result<ParsedSegment[]>> {
+): Promise<Result<Pick<ParsedFile, "status" | "segments">>> {
   let input = bytes;
   if (ZIP_FAMILY.has(leaf.mediaType) || hasZipMagic(bytes)) {
     const verified = verifyZipContainer(bytes, walk.budget);
@@ -76,7 +76,10 @@ async function parseLeaf(
     input = verified.value.bytes;
   }
   const output = await leaf.parse(input, walk.leafContext);
-  return output.ok ? ok(output.value.segments) : output;
+  if (!output.ok) return output;
+  // A leaf that read nothing because only OCR could (a PDF of scans, #274) says so.
+  const status = output.value.status === "needs_ocr" ? "needs_ocr" : "parsed";
+  return ok({ status, segments: output.value.segments });
 }
 
 /**
@@ -105,12 +108,15 @@ export async function parseResolved(
   if (container !== undefined && atDepthLimit) return err(PARSE_ERRORS.limit);
   const entries: ParsedEntry[] = [];
   const ctx = containerContext(walk, path, entries);
-  const segments = await guarded(async () => {
-    if (container !== undefined) return container(bytes, ctx);
-    return parseLeaf(leaf as LeafParser, bytes, walk, atDepthLimit ? depthLimited(ctx) : ctx);
+  const read = await guarded(async (): Promise<Result<Pick<ParsedFile, "status" | "segments">>> => {
+    if (container === undefined) {
+      return parseLeaf(leaf as LeafParser, bytes, walk, atDepthLimit ? depthLimited(ctx) : ctx);
+    }
+    const segments = await container(bytes, ctx);
+    return segments.ok ? ok({ status: "parsed", segments: segments.value }) : segments;
   });
-  if (!segments.ok) return segments;
-  return ok({ ...resolved, status: "parsed", segments: segments.value, entries });
+  if (!read.ok) return read;
+  return ok({ ...resolved, ...read.value, entries });
 }
 
 /** `ctx` for a document at the nesting limit, where recording a file inside breaks the limit. */

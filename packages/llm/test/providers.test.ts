@@ -21,13 +21,14 @@ const PROVIDERS: readonly (readonly [ModelProvider, string])[] = [
   ["anthropic", "https://api.anthropic.com/v1/"],
   ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai/"],
   ["openrouter", "https://openrouter.ai/api/v1"],
+  ["vercel-gateway", "https://ai-gateway.vercel.sh/v1"],
   ["openai-compatible", "https://api.groq.com/openai/v1"],
 ];
 
 const hostedEndpoint = (provider: ModelProvider, baseUrl: string): ModelEndpoint => ({
   provider,
   baseUrl,
-  model: "synthetic-model",
+  model: provider === "vercel-gateway" ? "synthetic/model-1.5" : "synthetic-model",
   apiKey: { from: "env", variable: "SYNTHETIC_KEY" as never },
 });
 

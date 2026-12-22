@@ -16,6 +16,10 @@ export function providerHint(provider: ModelProvider): string {
   return `hosted${key}`;
 }
 
+/** The one line said when a hosted chat provider serves no embeddings models (Anthropic). */
+export const noEmbeddings = (provider: ModelProvider): string =>
+  `aa: ${provider} serves no embeddings models, so search embeddings stay on the local model server (or matching words when it is not running); aa model set embeddings changes this\n`;
+
 /**
  * The assessor's yes to a hosted endpoint, as `--allow-hosted` gives it: what leaves the machine,
  * to whom, and that the choice is audited. No is the default. The classification gate is the
@@ -32,7 +36,7 @@ export const askHostedConsent = (prompter: Prompter, baseUrl: string): Promise<R
 };
 
 /** The model name and base URL questions' help: one copy in `@aa/ui`, shared with the app. */
-export { BASE_URL_HELP, MODEL_HELP } from "@aa/ui/pure";
+export { BASE_URL_HELP, MODEL_HELP, MODEL_LIST_HELP } from "@aa/ui/pure";
 
 /** Why the key question is asked, and what each answer means. */
 export const KEY_HELP =

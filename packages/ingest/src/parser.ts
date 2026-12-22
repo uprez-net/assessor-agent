@@ -1,5 +1,7 @@
+import { availableParallelism } from "node:os";
 import {
   type AaError,
+  MB,
   type MediaType,
   MiB,
   type ParseFailure,
@@ -45,6 +47,25 @@ export const NO_CLAIM: MediaType = "application/octet-stream";
  * `output_limit` and is recorded as failed; its encrypted copy is kept.
  */
 export const INGEST_OUTPUT_BYTES = 32 * MiB;
+
+/** Ingest's memory budget with its parse children (principle P6). */
+export const INGEST_MEMORY_BYTES = 600 * MB;
+/** One file's peak with its parse child, as measured for `INGEST_OUTPUT_BYTES` above. */
+export const FILE_PEAK_BYTES = 350 * MB;
+/** The most files read and parsed at once (#270). */
+export const MAX_PARSE_WORKERS = 8;
+
+/**
+ * How many files ingest reads and parses at once (#270): `n` when given, else as many as the
+ * memory budget holds; never more than the machine's CPUs or `MAX_PARSE_WORKERS`, never fewer
+ * than one. At today's figures the budget holds one file, so parsing in parallel is asked for with
+ * `--parse-workers`, each worker past the first adding up to `FILE_PEAK_BYTES` (decision 0011).
+ */
+export function parseWorkersOf(n: number | undefined, cpus = availableParallelism()): number {
+  const fits = Math.floor(INGEST_MEMORY_BYTES / FILE_PEAK_BYTES);
+  const wanted = n !== undefined && Number.isSafeInteger(n) ? n : fits;
+  return Math.max(1, Math.min(wanted, cpus, MAX_PARSE_WORKERS));
+}
 
 /**
  * The parser ingest uses: each file in its own sandbox child, with ingest's output cap. Its input

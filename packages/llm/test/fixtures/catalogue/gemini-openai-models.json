@@ -1,0 +1,13 @@
+{"object":"list","data":[
+{"id":"models/gemini-2.5-flash-preview-tts","object":"model","owned_by":"google","display_name":"Gemini 2.5 Flash Preview TTS"},
+{"id":"models/gemma-4-31b-it","object":"model","owned_by":"google","display_name":"Gemma 4 31B IT"},
+{"id":"models/gemini-2.5-pro","object":"model","owned_by":"google","display_name":"Gemini 2.5 Pro"},
+{"id":"models/gemini-3.1-flash-lite","object":"model","owned_by":"google","display_name":"Gemini 3.1 Flash Lite"},
+{"id":"models/gemini-3.1-flash-image","object":"model","owned_by":"google","display_name":"Nano Banana 2"},
+{"id":"models/gemini-3.5-flash","object":"model","owned_by":"google","display_name":"Gemini 3.5 Flash"},
+{"id":"models/gemini-2.5-computer-use-preview-10-2025","object":"model","owned_by":"google","display_name":"Gemini 2.5 Computer Use Preview 10-2025"},
+{"id":"models/gemini-embedding-001","object":"model","owned_by":"google","display_name":"Gemini Embedding 001"},
+{"id":"models/gemini-embedding-2","object":"model","owned_by":"google","display_name":"Gemini Embedding 2"},
+{"id":"models/aqa","object":"model","owned_by":"google","display_name":"Model that performs Attributed Question Answering."},
+{"id":"models/gemini-2.5-flash-native-audio-latest","object":"model","owned_by":"google","display_name":"Gemini 2.5 Flash Native Audio Latest"}
+]}

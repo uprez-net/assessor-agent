@@ -12,6 +12,8 @@ export interface GuardEvidence {
   chunk(id: ChunkId): Promise<Result<Chunk | null>>;
   /** The chunk of the same file stored just before `chunk`, decrypted; null for the first. */
   before(chunk: Chunk): Promise<Result<Chunk | null>>;
+  /** The chunk of the same file stored just after `chunk`, decrypted; null for the last (#273). */
+  after(chunk: Chunk): Promise<Result<Chunk | null>>;
   /** The file's kind of evidence, or undefined when the register does not know it (not capped). */
   kindOf(fileId: EvidenceFileId): EvidenceKind | undefined;
 }
@@ -21,34 +23,44 @@ export interface GuardEvidence {
  * register gives them. `kinds` is required, so a caller cannot leave the FR-23 caps off by
  * forgetting it; a file the register gives no kind is not capped (decision 0008).
  */
+interface Neighbours {
+  readonly before: Map<string, ChunkId>;
+  readonly after: Map<string, ChunkId>;
+}
+
 export function storeEvidence(
   store: EngagementStore,
   kinds: ReadonlyMap<EvidenceFileId, EvidenceKind>,
 ): GuardEvidence {
-  let previous: Map<string, ChunkId> | null = null;
-  /** Each chunk's id to the id of the chunk before it in its file, read once from clear columns. */
-  async function previousIds(): Promise<Result<Map<string, ChunkId>>> {
-    if (previous !== null) return ok(previous);
+  let neighbours: Neighbours | null = null;
+  /** Each chunk's id to the ids of the chunks before and after it in its file, read once from clear columns. */
+  async function neighbourIds(): Promise<Result<Neighbours>> {
+    if (neighbours !== null) return ok(neighbours);
     const rows = await store.listFields(CHUNKS_TABLE, ["id", "fileId"]);
     if (!rows.ok) return rows;
     const last = new Map<string, ChunkId>();
-    const map = new Map<string, ChunkId>();
+    const found: Neighbours = { before: new Map(), after: new Map() };
     for (const { id, fileId } of rows.value) {
       const before = last.get(fileId);
-      if (before !== undefined) map.set(id, before);
+      if (before !== undefined) {
+        found.before.set(id, before);
+        found.after.set(before, id);
+      }
       last.set(fileId, id);
     }
-    previous = map;
-    return ok(map);
+    neighbours = found;
+    return ok(found);
   }
+  const beside = async (chunk: Chunk, side: keyof Neighbours) => {
+    const ids = await neighbourIds();
+    if (!ids.ok) return ids;
+    const id = ids.value[side].get(chunk.id);
+    return id === undefined ? ok(null) : store.get(CHUNKS_TABLE, id);
+  };
   return {
     chunk: (id) => store.get(CHUNKS_TABLE, id),
-    async before(chunk) {
-      const ids = await previousIds();
-      if (!ids.ok) return ids;
-      const id = ids.value.get(chunk.id);
-      return id === undefined ? ok(null) : store.get(CHUNKS_TABLE, id);
-    },
+    before: (chunk) => beside(chunk, "before"),
+    after: (chunk) => beside(chunk, "after"),
     kindOf: (fileId) => kinds.get(fileId),
   };
 }

@@ -27,6 +27,7 @@ const evidenceOf = (text: string, kind: EvidenceKind | undefined): GuardEvidence
   return {
     chunk: async (id) => ok(id === CHUNK_ID ? chunk : null),
     before: async () => ok(null),
+    after: async () => ok(null),
     kindOf: () => kind,
   };
 };

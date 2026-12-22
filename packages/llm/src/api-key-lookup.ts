@@ -136,7 +136,7 @@ async function readKeychain(keyStore: KeyStorePort, binding: KeyBinding): Promis
   return andThen(stored, (key) => (key === null ? err(NO_STORED_KEY) : ok(key)));
 }
 
-function readEnvironment(env: Environment, variable: string): Result<ApiKey> {
+export function readEnvironment(env: Environment, variable: string): Result<ApiKey> {
   const value = Object.hasOwn(env, variable) ? env[variable] : undefined;
   return value === undefined || value === "" ? err(NO_ENV_KEY) : ApiKey.from(value);
 }

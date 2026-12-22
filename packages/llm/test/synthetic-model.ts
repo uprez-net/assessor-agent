@@ -18,14 +18,37 @@ const QUOTE_CHARS = 40;
 
 export const MADE_UP_QUOTE = "A synthetic sentence that is in no evidence span.";
 
-async function spansOf(request: Request): Promise<{ spans: Span[]; question: boolean }> {
+async function spansOf(
+  request: Request,
+): Promise<{ spans: Span[]; question: boolean; inParts: boolean }> {
   const body = (await request.json()) as { messages: { role: string; content: string }[] };
   const data = JSON.parse(body.messages.find((m) => m.role === "user")?.content ?? "{}") as {
     evidence?: Span[];
     question?: string;
   };
-  return { spans: data.evidence ?? [], question: data.question !== undefined };
+  const system = body.messages.find((m) => m.role === "system")?.content ?? "";
+  return {
+    spans: data.evidence ?? [],
+    question: data.question !== undefined,
+    inParts: system.includes("Answer in parts"),
+  };
 }
+
+/**
+ * An answer as the request's prompt asks for it: in parts for ask@4 on (#273), else as one
+ * answer (ask@1, ask@3).
+ */
+export const answerReply = (
+  inParts: boolean,
+  text: string,
+  citations: readonly { chunkId: string; quote: string }[],
+  extra: { insufficient?: true; claims?: readonly unknown[] } = {},
+) => {
+  const { insufficient, claims } = extra;
+  const flag = insufficient === undefined ? {} : { insufficient };
+  if (!inParts) return { answer: text, citations, ...flag, ...(claims && { claims }) };
+  return { parts: [{ text, citations, ...(claims && { claims }) }], ...flag };
+};
 
 const citationOf = (span: Span, faithful: boolean) => ({
   chunkId: span.spanId,
@@ -36,11 +59,15 @@ const citationOf = (span: Span, faithful: boolean) => ({
 export const syntheticModel =
   (faithful = true): Handler =>
   async (request) => {
-    const { spans, question } = await spansOf(request);
+    const { spans, question, inParts } = await spansOf(request);
     const first = spans[0];
     const citations = first === undefined ? [] : [citationOf(first, faithful)];
     if (question) {
-      const answer = { answer: "The synthetic evidence answers the question.", citations };
+      const answer = answerReply(
+        inParts,
+        "The synthetic evidence answers the question.",
+        citations,
+      );
       return completion(JSON.stringify(answer))(request);
     }
     const draft: ProposalDraft =

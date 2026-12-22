@@ -13,15 +13,17 @@ import {
   type LlmPort,
   MAX_MEMORY_LINKS,
   type ModelName,
+  mapInOrder,
   ok,
   Proposal,
   ProposalId,
+  parallelOf,
   type Result,
 } from "@aa/core";
 import { PROPOSE_PROMPT } from "#src/prompts.ts";
 import { type Proposed, proposeAndVerify } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
-import { type AgentSources, findingsFor, spanData } from "#src/sources.ts";
+import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts";
 import { memoryData, toolBox } from "#src/tools.ts";
 
 /**
@@ -43,6 +45,11 @@ export interface AgentLoop {
   readonly model: ModelName;
   /** Whether the model is offered the read-only tools; true by default. */
   readonly tools?: boolean;
+  /**
+   * Controls assessed at once (`--parallel N`, BUILD-SPEC Concurrency); 1 by default. The
+   * proposals come back in the controls' order whatever order they finish in.
+   */
+  readonly parallel?: number;
 }
 
 /** Evidence spans put in the prompt per control (BUILD-SPEC, model-facing context budget). */
@@ -153,7 +160,7 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
         detail,
       })),
       memory: memoryData(memory.value),
-      evidence: chunks.map((chunk) => spanData(chunk, paths)),
+      evidence: hits.value.map((hit) => placedSpanData(hit, paths)),
     }),
   );
   if (!proposed.ok) return proposed;
@@ -192,11 +199,13 @@ export async function assessControls(
 ): Promise<Result<Proposal[]>> {
   const proposals: Proposal[] = [];
   const modelErrors: AaError[] = [];
-  for (const ismId of ismIds) {
-    const assessed = await assessOne(loop, ismId);
-    if (!assessed.ok) return assessed;
-    proposals.push(assessed.value.proposal);
-    if (assessed.value.modelError !== undefined) modelErrors.push(assessed.value.modelError);
+  const assessed = await mapInOrder(ismIds, parallelOf(loop.parallel), (ismId) =>
+    assessOne(loop, ismId),
+  );
+  for (const one of assessed) {
+    if (!one.ok) return one;
+    proposals.push(one.value.proposal);
+    if (one.value.modelError !== undefined) modelErrors.push(one.value.modelError);
   }
   const [first] = modelErrors;
   if (first !== undefined && modelErrors.length === ismIds.length) return err(first);

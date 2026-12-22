@@ -3,10 +3,11 @@ import { EditorLine } from "#src/shell/EditorLine.tsx";
 import type { SelectState } from "#src/shell/select.ts";
 import { selectedStyle, styleOf } from "#src/shell/theme.tsx";
 
-/** What a list row shows: a label and, dimmer beside it, a hint. */
+/** What a list row shows: a label, its badges in brackets and, dimmer beside it, a hint. */
 export interface Row {
   readonly label: string;
   readonly hint?: string | undefined;
+  readonly badges?: readonly string[] | undefined;
 }
 
 export interface SelectViewProps<T> {
@@ -59,6 +60,9 @@ export function SelectView<T>({
           <Text key={`${state.top + i}:${row.label}`} wrap="truncate-end">
             <Text {...styleOf(color, on ? "accent" : undefined, { bold: on })}>{marker}</Text>
             <Text {...selectedStyle(color, on)}>{row.label}</Text>
+            {row.badges?.map((badge) => (
+              <Text key={badge} {...styleOf(color, "info")}>{` [${badge}]`}</Text>
+            ))}
             {row.hint !== undefined && <Text {...styleOf(color, "muted")}>{`  ${row.hint}`}</Text>}
           </Text>
         );

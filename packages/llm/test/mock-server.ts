@@ -1,7 +1,7 @@
 import { type AuditEvent, checkAuditEvent, type ModelEndpoint, ok, type Result } from "@aa/core";
 
 export { type HostedRoute, routeHostedTo } from "./hosted-route.ts";
-export { MADE_UP_QUOTE, syntheticModel } from "./synthetic-model.ts";
+export { answerReply, MADE_UP_QUOTE, syntheticModel } from "./synthetic-model.ts";
 
 /**
  * `@aa/llm/testing`: a scripted OpenAI-compatible chat server on 127.0.0.1 for contract tests

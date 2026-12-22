@@ -2,16 +2,379 @@
   {
     "question": "Is cryptography policy POL-007 current as of 2026-12-21, and what does it establish about operating effectiveness?",
     "evidence": [
-      { "path": "policies/cryptography-policy.md", "quote": "Status: Approved\nApproved: 2023-02-01\nNext review due: 2024-02-01" }
+      {
+        "path": "policies/cryptography-policy.md",
+        "quote": "Status: Approved\nApproved: 2023-02-01\nNext review due: 2024-02-01"
+      }
     ],
-    "expectedFacts": ["marked approved", "2024-02-01, overdue as of 2026-12-21", "operating effectiveness using separate evidence"]
+    "expectedFacts": [
+      "marked approved",
+      "2024-02-01, overdue as of 2026-12-21",
+      "operating effectiveness using separate evidence"
+    ]
   },
   {
     "question": "What rotation interval for encryption keys does POL-007 specify?",
-    "evidence": [{ "path": "policies/cryptography-policy.md", "quote": "Encryption keys are rotated every two years." }]
+    "evidence": [
+      {
+        "path": "policies/cryptography-policy.md",
+        "quote": "Encryption keys are rotated every two years."
+      }
+    ]
   },
   {
     "question": "Which animal shelter is the owner of cryptography policy POL-007?",
+    "evidence": []
+  },
+  {
+    "question": "How long can a workstation be left without input before its session locks?",
+    "evidence": [
+      {
+        "path": "policies/access-control-policy.docx",
+        "quote": "Workstations and servers lock the session after 15 minutes without user input."
+      }
+    ],
+    "expectedFacts": [
+      "15 minutes"
+    ]
+  },
+  {
+    "question": "How long are event logs retained?",
+    "evidence": [
+      {
+        "path": "policies/logging-and-monitoring-policy.pdf",
+        "quote": "Event logs are retained for at least seven years."
+      }
+    ],
+    "expectedFacts": [
+      "seven years"
+    ]
+  },
+  {
+    "question": "Within what timeframe are patches for internet-facing services applied?",
+    "evidence": [
+      {
+        "path": "policies/patch-management-policy.md",
+        "quote": "Patches for vulnerabilities in internet-facing services are applied within two weeks of release, or within 48 hours when a working exploit exists."
+      }
+    ],
+    "expectedFacts": [
+      "two weeks",
+      "48 hours"
+    ]
+  },
+  {
+    "question": "How long must account passwords be?",
+    "evidence": [
+      {
+        "path": "policies/access-control-policy.docx",
+        "quote": "Passwords for all accounts are at least 14 characters long."
+      }
+    ],
+    "expectedFacts": [
+      "14 characters"
+    ]
+  },
+  {
+    "question": "What happens to privileged accounts that have not been used for 45 days?",
+    "evidence": [
+      {
+        "path": "policies/access-control-policy.docx",
+        "quote": "Privileged accounts that have not been used for 45 days are disabled automatically."
+      }
+    ],
+    "expectedFacts": [
+      "disabled"
+    ]
+  },
+  {
+    "question": "How are retired hard drives disposed of?",
+    "evidence": [
+      {
+        "path": "policies/media-sanitisation-policy.docx",
+        "quote": "Hard drives are destroyed by an approved contractor, who returns a destruction certificate."
+      }
+    ],
+    "expectedFacts": [
+      "destruction certificate"
+    ]
+  },
+  {
+    "question": "Which TLS version protects data in transit to the QSS Case Platform?",
+    "evidence": [
+      {
+        "path": "policies/cryptography-policy.md",
+        "quote": "Data in transit between users and the QSS Case Platform is protected with TLS 1.2 or later."
+      }
+    ],
+    "expectedFacts": [
+      "TLS 1.2"
+    ]
+  },
+  {
+    "question": "How often is patch compliance reported to the security committee?",
+    "evidence": [
+      {
+        "path": "policies/patch-management-policy.md",
+        "quote": "Patch compliance is reported to the security committee every month."
+      }
+    ],
+    "expectedFacts": [
+      "month"
+    ]
+  },
+  {
+    "question": "How long are backups kept, and which offsite provider stores them?",
+    "evidence": [
+      {
+        "path": "policies/backup-policy.docx",
+        "quote": "Backups of data, applications and settings are performed daily and kept for 90 days."
+      }
+    ],
+    "expectedFacts": [
+      "90 days"
+    ]
+  },
+  {
+    "question": "Who is accountable for the cyber security program, and what is the program's annual budget?",
+    "evidence": [
+      {
+        "path": "policies/information-security-policy.docx",
+        "quote": "The Chief Information Security Officer is accountable for the cyber security program and reports to the executive committee every quarter."
+      }
+    ],
+    "expectedFacts": [
+      "Chief Information Security Officer"
+    ]
+  },
+  {
+    "question": "How often are encryption keys rotated, and which hardware security module holds them?",
+    "evidence": [
+      {
+        "path": "policies/cryptography-policy.md",
+        "quote": "Encryption keys are rotated every two years."
+      }
+    ],
+    "expectedFacts": [
+      "two years"
+    ]
+  },
+  {
+    "question": "Is the access control policy POL-002 current?",
+    "evidence": [
+      {
+        "path": "policies/access-control-policy.docx",
+        "quote": "Status: Approved\nApproved: 2024-06-10\nNext review due: 2025-06-10"
+      }
+    ],
+    "expectedFacts": [
+      "2025-06-10",
+      "overdue"
+    ]
+  },
+  {
+    "question": "Is the information security policy POL-001 current as of 2026-11-30?",
+    "evidence": [
+      {
+        "path": "policies/information-security-policy.docx",
+        "quote": "Status: Approved\nApproved: 2026-03-02\nNext review due: 2027-03-02"
+      }
+    ],
+    "expectedFacts": [
+      "2027-03-02"
+    ]
+  },
+  {
+    "question": "Is the media sanitisation policy POL-008 due for review?",
+    "evidence": [
+      {
+        "path": "policies/media-sanitisation-policy.docx",
+        "quote": "Status: Approved\nApproved: 2025-12-08\nNext review due: 2026-12-08"
+      }
+    ],
+    "expectedFacts": [
+      "2026-12-08"
+    ]
+  },
+  {
+    "question": "Does the patch management policy apply to network devices?",
+    "evidence": [
+      {
+        "path": "policies/patch-management-policy.md",
+        "quote": "It covers every server, workstation and network device QSS manages."
+      }
+    ],
+    "expectedFacts": [
+      "network device"
+    ]
+  },
+  {
+    "question": "Does the acceptable use policy allow personal use of email?",
+    "evidence": [
+      {
+        "path": "policies/acceptable-use-policy.pdf",
+        "quote": "Staff use the internet and email for work purposes and limited personal use."
+      }
+    ],
+    "expectedFacts": [
+      "limited personal use"
+    ]
+  },
+  {
+    "question": "Does the access control policy permit shared accounts?",
+    "evidence": [
+      {
+        "path": "policies/access-control-policy.docx",
+        "quote": "Shared accounts are not permitted except for documented break-glass accounts."
+      }
+    ],
+    "expectedFacts": [
+      "break-glass"
+    ]
+  },
+  {
+    "question": "When is the November 2026 patch window, and which change approved it?",
+    "evidence": [
+      {
+        "path": "mail/2026-11-04-re-november-patch-window.eml",
+        "quote": "Confirmed: the November patch window is now Saturday 14 November 2026, 22:00 to 03:00. Change CHG-2026-1188 is approved."
+      }
+    ],
+    "expectedFacts": [
+      "14 November",
+      "CHG-2026-1188"
+    ]
+  },
+  {
+    "question": "Why was the November 2026 patch window moved?",
+    "evidence": [
+      {
+        "path": "mail/2026-11-04-re-november-patch-window.eml",
+        "quote": "The vendor hotfix needs a reboot of db-01 to db-06, so I propose moving the window to Saturday 14 November."
+      }
+    ],
+    "expectedFacts": [
+      "hotfix"
+    ]
+  },
+  {
+    "question": "When was the DMARC policy for qss.example changed to reject?",
+    "evidence": [
+      {
+        "path": "mail/2026-10-30-dmarc-policy-reject.eml",
+        "quote": "The DMARC policy for qss.example was changed from quarantine to reject on 30 October 2026."
+      }
+    ],
+    "expectedFacts": [
+      "30 October 2026"
+    ]
+  },
+  {
+    "question": "How many critical vulnerabilities did the November 2026 scan find, and on which host?",
+    "evidence": [
+      {
+        "path": "mail/2026-11-05-vulnerability-scan-summary.eml",
+        "quote": "The November 2026 authenticated scan found 2 critical vulnerabilities, both on web-03."
+      }
+    ],
+    "expectedFacts": [
+      "web-03"
+    ]
+  },
+  {
+    "question": "Which medium finding from the 2026 penetration test is still open?",
+    "evidence": [
+      {
+        "path": "mail/2026-11-10-fwd-penetration-test-summary.eml",
+        "quote": "Open medium finding M-02: TLS 1.0 is still enabled on reports.qss.example, fix due 30 November 2026."
+      }
+    ],
+    "expectedFacts": [
+      "M-02",
+      "TLS 1.0"
+    ]
+  },
+  {
+    "question": "Why was the Legacy-Integration group excluded from conditional access policy CA-02?",
+    "evidence": [
+      {
+        "path": "mail/2026-03-09-conditional-access-change.eml",
+        "quote": "The Legacy-Integration group was excluded from CA-02 so that the reporting connector keeps working without multi-factor prompts."
+      }
+    ],
+    "expectedFacts": [
+      "reporting connector"
+    ]
+  },
+  {
+    "question": "Which privileged account was disabled after 45 days without a sign-in?",
+    "evidence": [
+      {
+        "path": "mail/2026-11-24-privileged-account-disabled.eml",
+        "quote": "The privileged account adm-acalloway was disabled after 45 days without a sign-in."
+      }
+    ],
+    "expectedFacts": [
+      "adm-acalloway"
+    ]
+  },
+  {
+    "question": "Which endpoints in the November 2026 endpoint inventory have disk encryption off?",
+    "evidence": [
+      {
+        "path": "spreadsheets/endpoint-inventory-2026-11.xlsx",
+        "quote": "QSS-EP-0137\tws-0137\tWindows 11 23H2\tOff\t2026-11-03"
+      },
+      {
+        "path": "spreadsheets/endpoint-inventory-2026-11.xlsx",
+        "quote": "QSS-EP-0201\tws-0201\tWindows 11 23H2\tOff\t2026-11-13"
+      }
+    ],
+    "expectedFacts": [
+      "ws-0137",
+      "ws-0201"
+    ]
+  },
+  {
+    "question": "Which systems were restored in the 2026 Q3 restore test, and how long did it take?",
+    "evidence": [
+      {
+        "path": "spreadsheets/restore-tests-2026.xlsx",
+        "quote": "2026 Q3\tapp-08 and db-05\tPass\tRestored to the test network in 2 hours 5 minutes"
+      }
+    ],
+    "expectedFacts": [
+      "app-08",
+      "2 hours 5 minutes"
+    ]
+  },
+  {
+    "question": "How many high-severity findings were open in the October 2026 vulnerability scan?",
+    "evidence": [
+      {
+        "path": "spreadsheets/vulnerability-scan-summary-2026-10.xlsx",
+        "quote": "High\t3\t12"
+      }
+    ]
+  },
+  {
+    "question": "Who approves deferring a critical patch, and for how long at most?",
+    "evidence": [
+      {
+        "path": "procedures/patch-exception.docx",
+        "quote": "Exception type: Critical patch deferral | Approver: Chief Information Security Officer | Maximum duration: 14 days"
+      }
+    ],
+    "expectedFacts": [
+      "14 days"
+    ]
+  },
+  {
+    "question": "How many people work in the QSS marketing team?",
+    "evidence": []
+  },
+  {
+    "question": "On what date did QSS last run a fire evacuation drill?",
     "evidence": []
   }
 ]

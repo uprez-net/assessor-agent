@@ -40,13 +40,19 @@ import {
   REPLY_EMPTY,
   REPLY_OFF_SCHEMA,
   REQUEST_REFUSED,
+  replyProblem,
   SCHEMA_REQUEST_REFUSED,
 } from "#src/failure.ts";
 import { createLimiter } from "#src/limiter.ts";
-import { checkEmbeddingsProvider, providerProfile } from "#src/provider-registry.ts";
+import {
+  checkEmbeddingsProvider,
+  providerProfile,
+  type RequestShape,
+  requestShape,
+} from "#src/provider-registry.ts";
 import { streamAttempt } from "#src/stream.ts";
 import { unfenced } from "#src/structured.ts";
-import { chatParams, chatReply, type RequestShape, serverReport, WireReply } from "#src/wire.ts";
+import { chatParams, chatReply, serverReport, WireReply } from "#src/wire.ts";
 
 export interface LlmClientOptions {
   /** The endpoint of `role` from the engagement's `ProviderConfig`. */
@@ -70,6 +76,8 @@ interface Completion extends Observed {
   readonly output: unknown;
   /** Why the content did not parse with the schema, for the repair turn; null when it did. */
   readonly issue: string | null;
+  /** The same by field path and kind of problem only, never the reply's words, for the error. */
+  readonly problem: string | null;
 }
 
 const UNREPRESENTABLE = aaError(
@@ -79,15 +87,16 @@ const UNREPRESENTABLE = aaError(
 
 /** The content parsed with `schema`, or the issue to send back in the repair turn. */
 function checkOutput(schema: z.ZodType | undefined, content: string | null) {
-  if (schema === undefined) return { output: undefined, issue: null };
+  if (schema === undefined) return { output: undefined, issue: null, problem: null };
   const parsed = parseJson(schema, unfenced(content ?? ""), (cause) =>
     aaError("INTERNAL_MODEL_REPLY_INVALID", "", cause),
   );
-  if (parsed.ok) return { output: parsed.value, issue: null };
+  if (parsed.ok) return { output: parsed.value, issue: null, problem: null };
   const cause = parsed.error.cause;
   return {
     output: undefined,
     issue: cause instanceof z.ZodError ? z.prettifyError(cause) : "The reply was not JSON.",
+    problem: replyProblem(cause),
   };
 }
 
@@ -118,10 +127,16 @@ function frozenEndpoint(endpoint: ModelEndpoint): Readonly<ModelEndpoint> | null
 const isIntIn = (value: number, min: number, max: number) =>
   Number.isSafeInteger(value) && value >= min && value <= max;
 
-/** Why a structured reply that did not parse is unusable. */
-function unusable(reply: ChatReply) {
+/**
+ * Why a structured reply that did not parse is unusable; off the schema, which fields were wrong
+ * (by path and kind of problem only, as `replyProblem` gives them), so a run says what to fix.
+ */
+function unusable(reply: ChatReply, problem: string | null) {
   if (reply.finishReason === "length") return REPLY_CUT_OFF;
-  return (reply.content ?? "").trim() === "" ? REPLY_EMPTY : REPLY_OFF_SCHEMA;
+  if ((reply.content ?? "").trim() === "") return REPLY_EMPTY;
+  return problem === null
+    ? REPLY_OFF_SCHEMA
+    : { ...REPLY_OFF_SCHEMA, message: `${REPLY_OFF_SCHEMA.message} (${problem})` };
 }
 
 const repairTurn = (content: string | null, issue: string): LlmMessage[] => [
@@ -139,7 +154,8 @@ const repairTurn = (content: string | null, issue: string): LlmMessage[] => [
  * instruction (A1-T3); a `json_schema` request the server refuses with HTTP 400 is asked once
  * more with the instruction (#120). Either way the reply is checked with its zod schema and
  * repaired once. Requests take the shape the endpoint's provider row in `PROVIDER_REGISTRY`
- * gives. The endpoint is copied and frozen here, so a caller that changes its own object mid-call
+ * gives, narrowed by the model's own recorded facts (`requestShape`), and the reply's length is
+ * never asked above the model's own output cap (#266). The endpoint is copied and frozen here, so a caller that changes its own object mid-call
  * changes neither the request nor its audit entry. Nothing is thrown across the port. Refused
  * here: an endpoint `ModelEndpoint` does not accept, a retry policy outside 1 to
  * `MAX_MODEL_CALL_ATTEMPTS` tries (the audit entry could not record them) and a timeout outside
@@ -164,6 +180,8 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     retry,
     limiter: createLimiter(options.parallel),
   };
+  /** The model's request shape: the provider's row with the model's own recorded facts. */
+  const modelShape = requestShape(endpoint);
   /** `request` with its context fixed by `fixContext`, once per `chat` or `stream`. */
   const fixed = <R extends StreamRequest>(request: R): Result<R> => {
     const context = fixContext(request.context);
@@ -181,7 +199,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     request: ChatRequest,
     schema: z.ZodType | undefined,
     repair: boolean,
-    shape: RequestShape = settings.profile,
+    shape: RequestShape = modelShape,
   ): Promise<Result<Completion>> {
     const params = paramsOf(request, settings.endpoint.model, schema, shape);
     if (!params.ok) return params;
@@ -223,7 +241,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     ];
     const second = await complete({ ...request, messages }, schema, true, shape);
     if (!second.ok) return second;
-    if (second.value.issue !== null) return err(unusable(second.value.reply));
+    if (second.value.issue !== null) return err(unusable(second.value.reply, second.value.problem));
     return ok({ ...second.value.reply, output: second.value.output });
   }
 
@@ -237,9 +255,9 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     schema: z.ZodType,
   ): Promise<Result<{ completion: Completion; shape: RequestShape }>> {
     const asked = await complete(request, schema, false);
-    if (asked.ok) return ok({ completion: asked.value, shape: settings.profile });
-    if (!settings.profile.jsonSchema || asked.error !== REQUEST_REFUSED) return asked;
-    const shape: RequestShape = { ...settings.profile, jsonSchema: false };
+    if (asked.ok) return ok({ completion: asked.value, shape: modelShape });
+    if (!modelShape.jsonSchema || asked.error !== REQUEST_REFUSED) return asked;
+    const shape: RequestShape = { ...modelShape, jsonSchema: false };
     const instructed = await complete(request, schema, false, shape);
     if (instructed.ok) return ok({ completion: instructed.value, shape });
     return instructed.error === REQUEST_REFUSED ? err(SCHEMA_REQUEST_REFUSED) : instructed;
@@ -252,7 +270,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
       return;
     }
     const request = fixedRequest.value;
-    const params = paramsOf(request, settings.endpoint.model, undefined, settings.profile);
+    const params = paramsOf(request, settings.endpoint.model, undefined, modelShape);
     if (!params.ok) {
       yield { type: "error", error: params.error };
       return;
@@ -304,7 +322,7 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     const texts = Object.freeze([...request.texts]);
     const spec = { operation: "embed", repair: false, context: context.value } as const;
     const done = await runCall(settings, { ...spec, signal: request.signal }, (client, signal) =>
-      embedAttempt(client, settings.endpoint.model, texts, signal),
+      embedAttempt(client, settings.endpoint, texts, signal),
     );
     return done.ok ? ok(done.value.reply) : done;
   }

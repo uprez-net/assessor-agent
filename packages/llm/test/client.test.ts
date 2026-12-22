@@ -187,9 +187,9 @@ describe("retries and failures", () => {
   test.each([
     [400, "INTERNAL_MODEL_UNAVAILABLE"],
     [401, "USER_INVALID_ARGUMENT"],
+    [402, "USER_INVALID_ARGUMENT"],
     [403, "USER_INVALID_ARGUMENT"],
     [404, "USER_NOT_FOUND"],
-    [429, "INTERNAL_MODEL_UNAVAILABLE"],
   ])("does not retry HTTP %d, reported as %s", async (code, expected) => {
     const { server, client, outcomes } = setup();
     server.script(status(code), completion("never"));
@@ -197,6 +197,42 @@ describe("retries and failures", () => {
     expect(reply).toMatchObject({ ok: false, error: { code: expected } });
     expect(reply.ok || reply.error.message.includes(String(code))).toBe(true);
     expect(server.requests).toHaveLength(1);
+    expect(outcomes()).toEqual(["http_error"]);
+  });
+
+  test("retries HTTP 429 no sooner than its Retry-After in seconds (#266)", async () => {
+    const { server, client, retry, audit } = setup();
+    server.script(status(429, { "retry-after": "2" }), completion("ok"));
+    expect((await client.chat({ messages: USER })).ok).toBe(true);
+    expect(retry.waits).toEqual([2000]);
+    expect(audit.events[0]?.payload).toMatchObject({ attempts: 2, outcome: "ok" });
+  });
+
+  test("reads Retry-After as an HTTP date, and backs off as usual without one", async () => {
+    const { server, client, retry } = setup();
+    const soon = new Date(Date.now() + 5_000).toUTCString();
+    server.script(status(429, { "retry-after": soon }), status(429), completion("ok"));
+    expect((await client.chat({ messages: USER })).ok).toBe(true);
+    expect(retry.waits[0]).toBeGreaterThan(3_000);
+    expect(retry.waits[0]).toBeLessThanOrEqual(5_000);
+    expect(retry.waits[1]).toBe(100);
+  });
+
+  test("a 429 that asks to wait over a minute fails at once, saying how long", async () => {
+    const { server, client } = setup();
+    server.script(status(429, { "retry-after": "600" }), completion("never"));
+    const reply = await client.chat({ messages: USER });
+    expect(reply).toMatchObject({ ok: false, error: { code: "INTERNAL_MODEL_UNAVAILABLE" } });
+    expect(!reply.ok && reply.error.message).toContain("600 s");
+    expect(server.requests).toHaveLength(1);
+  });
+
+  test("gives up on a 429 that persists after 3 tries", async () => {
+    const { server, client, outcomes } = setup();
+    server.script(status(429), status(429), status(429), completion("never"));
+    const reply = await client.chat({ messages: USER });
+    expect(!reply.ok && reply.error.message).toContain("HTTP 429");
+    expect(server.requests).toHaveLength(3);
     expect(outcomes()).toEqual(["http_error"]);
   });
 
@@ -243,6 +279,29 @@ describe("retries and failures", () => {
     const replies = await Promise.all([1, 2, 3].map(() => client.chat({ messages: USER })));
     expect(replies.every((reply) => reply.ok)).toBe(true);
     expect(server.peakConcurrency()).toBe(1);
+  });
+
+  test("a model's recorded facts cap the reply and drop what it does not take (A4, #266)", async () => {
+    const { server } = setup();
+    const facts = { maxOutputTokens: 1000, supportsSeed: false, supportsTemperature: false };
+    const { client } = setup({ endpoint: { ...localEndpoint(server.baseUrl), facts } });
+    server.script(completion("ok"), completion("ok"));
+    expect((await client.chat({ messages: USER, maxTokens: 32_768 })).ok).toBe(true);
+    expect((await client.chat({ messages: USER, maxTokens: 500 })).ok).toBe(true);
+    const [first, second] = server.requests.map((r) => r.body as Record<string, unknown>);
+    expect(first).toMatchObject({ max_tokens: 1000 });
+    expect(second).toMatchObject({ max_tokens: 500 });
+    expect(first).not.toHaveProperty("seed");
+    expect(first).not.toHaveProperty("temperature");
+  });
+
+  test("--parallel N lets N model requests run at once, and no more (P9)", async () => {
+    const { server, client } = setup({ parallel: 2 });
+    const slow = () => Bun.sleep(40).then(() => completion("ok")(new Request("http://x")));
+    server.script(slow, slow, slow, slow);
+    const replies = await Promise.all([1, 2, 3, 4].map(() => client.chat({ messages: USER })));
+    expect(replies.every((reply) => reply.ok)).toBe(true);
+    expect(server.peakConcurrency()).toBe(2);
   });
 });
 

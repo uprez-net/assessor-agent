@@ -4,6 +4,12 @@
  * runs score higher, so "rfa" finds "RFI: add a request" before "Rules: ... file a".
  */
 
+import type { FieldChoice } from "@aa/core";
+
+/** What a filter over a choice matches, in the terminal and the app alike: label, badges, hint. */
+export const choiceText = (choice: FieldChoice): string =>
+  [choice.label, ...(choice.badges ?? []), choice.hint ?? ""].join(" ");
+
 /** A match: its score (higher is better) and the matched positions, for highlighting. */
 export interface FuzzyMatch {
   readonly score: number;

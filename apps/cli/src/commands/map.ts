@@ -5,7 +5,13 @@ import { engagementAgent } from "#src/agent/engagement.ts";
 import { renderMapText } from "#src/agent/render.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
-import { addIsmId, ENGAGEMENT_HELP, JSON_HELP } from "#src/options.ts";
+import {
+  addIsmId,
+  ENGAGEMENT_HELP,
+  JSON_HELP,
+  PARALLEL_HELP,
+  parseParallel,
+} from "#src/options.ts";
 import { writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
 import { ruleContext, runRulesTask, today } from "#src/rules/task.ts";
@@ -57,11 +63,13 @@ export function registerMap(program: Command, deps: CommandDeps): void {
       addIsmId,
     )
     .option("--data-dir <path>", DATA_DIR_HELP)
+    .option("--parallel <n>", PARALLEL_HELP, parseParallel)
     .option("--json", JSON_HELP)
     .action(async (options) => {
       const dataRoot = dataRootFrom(options.dataDir, deps.env);
-      const result = await withEngagement(dataRoot, options.engagement, deps, (opened) =>
-        mapControls(opened, deps, options.control),
+      const runDeps = { ...deps, parallel: options.parallel };
+      const result = await withEngagement(dataRoot, options.engagement, runDeps, (opened) =>
+        mapControls(opened, runDeps, options.control),
       );
       writeResult(result, options, renderMapText);
     });

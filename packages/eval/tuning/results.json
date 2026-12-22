@@ -33,15 +33,36 @@
       "serverVersion": null,
       "prompt": "propose@1",
       "metrics": {
+        "outcome-agreement": 0.571429,
+        "false-effective": 0.7,
+        "prd-false-effective": 0.047619,
+        "citation-precision": 0.272727,
+        "citation-recall": 0.365854,
+        "control-gap-recall": 0.333333,
+        "finding-recall": null,
+        "finding-precision": null,
+        "guard-failure": 0.020833,
+        "needs-assessor": 0
+      },
+      "unsupportedEffective": 0
+    },
+    {
+      "label": "gemini",
+      "tier": "hosted",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "serverVersion": null,
+      "prompt": "propose@2",
+      "metrics": {
         "outcome-agreement": 0.619048,
         "false-effective": 0.8,
         "prd-false-effective": 0.095238,
-        "citation-precision": 0.296296,
+        "citation-precision": 0.285714,
         "citation-recall": 0.390244,
         "control-gap-recall": 0.222222,
         "finding-recall": null,
         "finding-precision": null,
-        "guard-failure": 0.033333,
+        "guard-failure": 0.020833,
         "needs-assessor": 0
       },
       "unsupportedEffective": 0
@@ -102,6 +123,11 @@
         {
           "label": "gemini",
           "prompt": "propose@1",
+          "reasons": ["false-effective-over-target", "gap-recall-under-target"]
+        },
+        {
+          "label": "gemini",
+          "prompt": "propose@2",
           "reasons": ["false-effective-over-target", "gap-recall-under-target"]
         }
       ]

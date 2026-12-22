@@ -3,6 +3,14 @@ export const PACKAGE = "@aa/llm";
 export * from "#src/allow-list.ts";
 export * from "#src/api-key-lookup.ts";
 export { DEFAULT_RETRY, DEFAULT_TIMEOUT_MS, type RetryPolicy } from "#src/call.ts";
+export {
+  catalogueOf,
+  compareModels,
+  type ListModelsOptions,
+  listModelInfo,
+  MAX_LISTED_MODELS,
+} from "#src/catalogue/catalogue.ts";
+export { kindFromId } from "#src/catalogue/classify.ts";
 export { createLlmClient, type LlmClientOptions } from "#src/client.ts";
 export * from "#src/endpoint-host.ts";
 export * from "#src/hosted-policy.ts";

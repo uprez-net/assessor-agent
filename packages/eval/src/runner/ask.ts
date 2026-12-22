@@ -9,6 +9,7 @@ import {
   ok,
   parseJson,
   type Result,
+  shownAnswerText,
 } from "@aa/core";
 import { answerCitations, answerMetrics, type ScoredAnswer } from "#src/metrics/answers.ts";
 import { FIXTURES_DIR } from "#src/pack.ts";
@@ -38,17 +39,11 @@ export async function runAnswerEvaluation(
         {
           ...input,
           prompt,
-          sources: {
-            ...input.sources,
-            search: async (...args) => {
-              const hits = await input.sources.search(...args);
-              if (hits.ok)
-                for (const { chunk } of hits.value) {
-                  const path = paths.get(chunk.fileId);
-                  if (path !== undefined) retrieved.push({ path, quote: chunk.text });
-                }
-              return hits;
-            },
+          onSent: (chunks) => {
+            for (const chunk of chunks) {
+              const path = paths.get(chunk.fileId);
+              if (path !== undefined) retrieved.push({ path, quote: chunk.text });
+            }
           },
         },
         label.question,
@@ -56,7 +51,12 @@ export async function runAnswerEvaluation(
       if (!answer.ok) return answer;
       const item = {
         label,
-        result: { ...answer.value, citations: answerCitations(answer.value.citations), retrieved },
+        result: {
+          ...answer.value,
+          answer: shownAnswerText(answer.value),
+          citations: answerCitations(answer.value.citations),
+          retrieved,
+        },
       };
       scored.push(item);
       cases.push({

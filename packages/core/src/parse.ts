@@ -24,6 +24,9 @@ export const SegmentFields = {
   cellRange: CellRange.optional(),
 };
 
+/** The longest `label` a parser may give a segment. */
+export const MAX_SEGMENT_LABEL_CHARS = 300;
+
 type SegmentLines = {
   readonly lineStart?: number | undefined;
   readonly lineEnd?: number | undefined;
@@ -39,11 +42,22 @@ export const LINES_IN_ORDER = [
 /**
  * One piece of text a parser extracted, with where it came from (BUILD-SPEC Appendix A, `Chunk`).
  * Lines and pages count from 1. `confidence` is given only for text read by OCR: the OCR
- * engine's mean confidence in the segment's words, from 0 to 100. The text is client evidence:
- * it never reaches a log or disk unencrypted.
+ * engine's mean confidence in the segment's words, from 0 to 100. `quoted` marks text an email
+ * quotes or forwards from an earlier message (#271): chunked apart from the message's own text
+ * and ranked below it. `label` is the context the
+ * parser read for this and every later segment of the same file until the next label (#271):
+ * an email's subject, sender, date and thread, a sheet's name and header row, a PDF's title.
+ * Built by code from the file, never by a model; a chunk's context header starts from it
+ * (#272). The text and the label are client evidence: they never reach a log or disk
+ * unencrypted.
  */
 export const ParsedSegment = z
-  .strictObject({ ...SegmentFields, confidence: z.number().min(0).max(100).optional() })
+  .strictObject({
+    ...SegmentFields,
+    confidence: z.number().min(0).max(100).optional(),
+    quoted: z.literal(true).optional(),
+    label: z.string().min(1).max(MAX_SEGMENT_LABEL_CHARS).optional(),
+  })
   .refine(...LINES_IN_ORDER);
 export type ParsedSegment = z.infer<typeof ParsedSegment>;
 

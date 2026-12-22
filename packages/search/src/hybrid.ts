@@ -8,6 +8,7 @@ import {
   type Result,
 } from "@aa/core";
 import { CHUNKS_TABLE, type EngagementStore } from "@aa/store";
+import { withContexts } from "#src/contexts.ts";
 import type { KeywordHit, KeywordIndex, KeywordSearchOptions } from "#src/keyword-index.ts";
 import type { KeywordQuery } from "#src/query.ts";
 import { fuseRanks } from "#src/rrf.ts";
@@ -53,7 +54,7 @@ export async function hybridSearch(
     if (!hit.ok) return hit;
     if (hit.value !== null) hits.push({ ...hit.value, score });
   }
-  return ok(hits);
+  return withContexts(store, hits);
 }
 
 /**

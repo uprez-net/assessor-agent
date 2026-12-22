@@ -1,6 +1,6 @@
 {
   "name": "@aa/cli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "commander commands, wiring, config, logger",

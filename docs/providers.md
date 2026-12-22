@@ -2,8 +2,8 @@
 
 Each engagement has two models, configured separately: a **chat** model (proposals, `aa ask`)
 and an **embeddings** model (search). By default both are a model server you run yourself.
-Hosted providers (OpenAI, Anthropic, Google Gemini, OpenRouter and other OpenAI-compatible
-services) are an opt-in trial mode for **non-classified (NC) engagements only**
+Hosted providers (OpenAI, Anthropic, Google Gemini, OpenRouter, the Vercel AI Gateway and
+other OpenAI-compatible services) are an opt-in trial mode for **non-classified (NC) engagements only**
 ([Amendment A1](BUILD-SPEC.md#amendment-a1-15-december-2026-code-style-and-hosted-model-providers),
 [decision 0002](decisions/0002-hosted-model-providers.md)).
 
@@ -19,7 +19,8 @@ Each of them unlocks the engagement for that one command. The configuration is r
 `engagement.toml`. `aa init` takes the same `--provider`, `--model`, `--base-url`, `--key-env` and
 `--allow-hosted` options for the chat model.
 
-With `--provider` naming a hosted service (`openai`, `anthropic`, `gemini`, `openrouter`) or
+With `--provider` naming a hosted service (`openai`, `anthropic`, `gemini`, `openrouter`,
+`vercel-gateway`) or
 `openai-compatible`, `aa init` no longer asks for a model server's base URL: a hosted service is
 served only from its own host, and an OpenAI-compatible service is reached at its `--base-url`.
 Search embeddings stay on this machine at the usual local address unless `--endpoint` is given.
@@ -40,11 +41,38 @@ table that says how each is called:
 | `openai` | `https://api.openai.com/v1/` (fixed) | `OPENAI_API_KEY` | yes | yes | yes | yes |
 | `anthropic` | `https://api.anthropic.com/v1/` (fixed) | `ANTHROPIC_API_KEY` | no | no | no | no |
 | `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai/` (fixed) | `GEMINI_API_KEY` | yes | yes | no | yes |
-| `openrouter` | `https://openrouter.ai/api/v1/` (fixed) | `OPENROUTER_API_KEY` | no | no | no | yes |
+| `openrouter` | `https://openrouter.ai/api/v1/` (fixed) | `OPENROUTER_API_KEY` | yes | no | no | yes |
+| `vercel-gateway` | `https://ai-gateway.vercel.sh/v1/` (fixed) | `AI_GATEWAY_API_KEY` | yes | yes | no | yes |
 | `openai-compatible` | yours, given with `--base-url` | none (name one with `--key-env`) | if the server offers it | no | no | yes |
 
 Where `temperature` is sent it is 0, so replies repeat as closely as the model allows; where it
 is not, the provider's own default applies.
+
+### Picking a model, limits and rate limits
+
+- **From the provider's list.** `aa init`, `aa model set` without `--model`, `aa setup`, the
+  terminal app (Ctrl-O) and the desktop app ask for the provider, then the key, then the model,
+  picked from the provider's own list with the key just given. The list shows only the models that
+  fit the role (chat and reasoning models for chat, embedding models for embeddings), each with
+  its kind, whether it is loaded (local servers), and its context window, parameters,
+  quantisation and size where the provider says. Lists over 10 entries are searchable. Other…
+  takes any name; a name the list lacks is kept, with a warning. If the list cannot be read, `aa`
+  says why and asks for the name.
+- **Hosted lists are model calls.** Reading a hosted provider's list sends the key to it, so it
+  goes through the same gate as a model call: on OS, P, S and TS engagements it exits 2 before
+  any request is sent.
+- **Local servers are only read.** `aa` never loads, unloads or pulls a model on llama-server,
+  Ollama or vLLM.
+- **Limits.** A model picked from the list keeps its facts with the endpoint. Every request then
+  stays within the model's own output cap, and `json_schema`, `seed` and `temperature` go only to
+  a model that takes them, even where the provider column above says yes.
+- **HTTP 429.** A rate-limited request is retried within the usual three tries, waiting at least
+  as long as its `Retry-After` says. If that is more than 60 seconds, the call fails at once and
+  says how long. 401, 402 and 403 still fail at once.
+- **`--parallel N`.** `aa ask`, `aa map`, `aa gaps`, `aa ingest`, `aa index rebuild` and
+  `bun run eval:matrix` take `--parallel N` (1 to 16): how many model requests run at once. **The
+  default is 1** (SR-9), and a llama-server's `total_slots` caps it. Results come back in the same
+  order whatever N is.
 
 "Fixed" means the provider id is served only from that base URL: `aa model set --provider openai
 --base-url https://example.com/v1` is refused (exit 2). For any other host, use
@@ -121,7 +149,7 @@ provider and refused on OS, P, S and TS engagements.
 - **You choose the model.** Pass `--model` as the provider spells it (for example
   `gpt-4.1-mini`, or `anthropic/claude-sonnet-4` on OpenRouter). `aa` does not pick one.
 - Chat and embeddings are separate, so a hosted chat model can pair with local embeddings.
-  `anthropic` and `openrouter` have no embeddings endpoint and are refused for that role (exit 1).
+  `anthropic` has no embeddings endpoint and is refused for that role (exit 1).
 
 ### Where the API key is kept
 
@@ -216,8 +244,26 @@ export OPENROUTER_API_KEY=...
 aa model set --engagement <id> --provider openrouter --model <vendor>/<model> --allow-hosted
 ```
 
-OpenRouter routes to many models whose support differs, so `aa` sends neither `seed` nor
-`json_schema`. It has no embeddings endpoint.
+OpenRouter routes to many models whose support differs, so `aa` sends `seed` and `json_schema`
+only to a model picked from its list whose `supported_parameters` name them; a model typed by name
+gets neither. It serves embeddings (`/embeddings`), listed at `/embeddings/models`.
+
+### Vercel AI Gateway
+
+Create an API key in the gateway section of your Vercel dashboard, as
+[the AI Gateway documentation](https://vercel.com/docs/ai-gateway) describes.
+
+```sh
+export AI_GATEWAY_API_KEY=...
+aa model set --engagement <id> --provider vercel-gateway --model <creator>/<model> --allow-hosted
+aa model set --engagement <id> --provider vercel-gateway --role embeddings \
+  --model openai/text-embedding-3-small --allow-hosted
+```
+
+Model ids are `creator/model` (`google/gemini-3-flash`, `alibaba/qwen3.6-35b-a3b`). The gateway's
+model list gives each model's kind, context window and output cap, and tags the ones that take
+`json_schema` (`structured_outputs`); no model takes `seed`, so it is never sent. HTTP 402 means
+the gateway account has no credit left, and says so.
 
 ### Other OpenAI-compatible services
 

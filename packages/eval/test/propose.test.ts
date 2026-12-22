@@ -23,6 +23,7 @@ const chunk: Chunk = {
 const evidence: GuardEvidence = {
   chunk: async (id) => ok(id === chunk.id ? chunk : null),
   before: async () => ok(null),
+  after: async () => ok(null),
   kindOf: () => undefined,
 };
 

@@ -140,3 +140,21 @@ export const Chunk = z
   })
   .refine(...LINES_IN_ORDER);
 export type Chunk = z.infer<typeof Chunk>;
+
+/** The longest context header a chunk keeps (#272). */
+export const MAX_CHUNK_CONTEXT_CHARS = 600;
+
+/**
+ * What a chunk keeps beside its text, in a table of its own (#271, #272), so the text that quotes
+ * are verified against is never touched: the one-line context header code built for it (file,
+ * document title, heading path, sheet and header row, or an email's subject, sender, date and
+ * thread), which search and embeddings read with the text but no quote is checked against; and
+ * whether the chunk is text an email quotes from an earlier message, which search ranks below
+ * the message's own. A chunk with neither has no row; one ingested before v0.5.0 never has one.
+ */
+export const ChunkContext = z.strictObject({
+  id: plaintextAtRest(ChunkId),
+  context: z.string().max(MAX_CHUNK_CONTEXT_CHARS),
+  quoted: z.boolean(),
+});
+export type ChunkContext = z.infer<typeof ChunkContext>;

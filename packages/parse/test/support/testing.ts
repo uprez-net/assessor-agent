@@ -17,7 +17,7 @@ export {
   readFixture,
 } from "./fixtures.ts";
 export { fuzzInputs } from "./mutate.ts";
-export { simplePdf } from "./pdf-writer.ts";
-export { drawText, encodePng, encodeTiff } from "./text-image.ts";
+export { imagePdf, simplePdf } from "./pdf-writer.ts";
+export { type Bitmap, drawText, encodePng, encodeTiff } from "./text-image.ts";
 export { type UnzippedEntry, unzipEntries } from "./unzip.ts";
 export { buildZip, storedZip } from "./zip-builder.ts";

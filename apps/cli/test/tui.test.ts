@@ -108,10 +108,11 @@ describe("aa tui", () => {
       await a.choose("Which model", "chat");
       await a.choose("Provider", "openai-compatible");
       await a.choose("Base URL", "http://127.0.0.1:9/v1");
-      await a.choose("Model name", "synthetic-model");
+      // The key first, then the model from the provider's list (#267); this one cannot list.
       await a.choose("Where is the API key?", "none");
+      await a.choose("Model name", "synthetic-model");
       await a.idle();
-      expect(a.transcript()).toContain("The models could not be listed");
+      expect(a.transcript()).toContain("the models could not be listed");
       const chat = a.store.get().header.segments.find((s) => s.label === "chat");
       expect(chat?.value).toContain("synthetic-model");
       a.controller.quit();

@@ -190,14 +190,20 @@ describe("setup in its own pane, step by step (#260)", () => {
       "Hosted services, NC engagements only",
     ]);
     expect(groups[0]?.providers).toEqual(["llama-cpp", "ollama", "vllm", "openai-compatible"]);
-    expect(groups[1]?.providers).toEqual(["openai", "anthropic", "gemini", "openrouter"]);
+    expect(groups[1]?.providers).toEqual([
+      "openai",
+      "anthropic",
+      "gemini",
+      "openrouter",
+      "vercel-gateway",
+    ]);
     const html = draw(providers);
     for (const provider of ModelProvider.options) {
       expect(html).toContain(`data-provider="${provider}"`);
       expect(html).toContain(PROVIDER_CARDS[provider].name);
       expect(html).toContain(PROVIDER_CARDS[provider].description.replaceAll("'", "&#x27;"));
     }
-    expect(html.split(HOSTED_SETUP_NOTE).length - 1).toBe(4);
+    expect(html.split(HOSTED_SETUP_NOTE).length - 1).toBe(5);
     expect(html).not.toContain("Base URL");
     // Only the providers the flow offers are drawn: the terminal's list without --allow-hosted.
     const local = providerGroups(["llama-cpp", "ollama"]);

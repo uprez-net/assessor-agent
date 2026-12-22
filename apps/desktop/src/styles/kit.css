@@ -69,6 +69,15 @@
 .choice-hint {
   color: var(--text-muted);
 }
+/* A long list's filter box, and room to scroll the choices it leaves (issue 265). */
+.choice-filter {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+.choice-filter ~ .choices {
+  max-height: 22rem;
+  overflow-y: auto;
+}
 
 /* Dialogs and the palette. */
 .dialog {

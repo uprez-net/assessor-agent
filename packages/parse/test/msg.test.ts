@@ -13,15 +13,17 @@ import { buildZip } from "./support/zip-builder.ts";
 const encode = (text: string) => new TextEncoder().encode(text);
 
 describe(".msg", () => {
-  test("returns sender, subject and body as one segment, attachments as entries", async () => {
+  test("returns sender and subject, then the body, labelled for context; attachments as entries", async () => {
     expect(expectOk(await parseBytes(sampleMsg(), MEDIA.msg))).toEqual({
       mediaType: MEDIA.msg,
       segments: [
         {
-          text: "From: Synthetic Sender <sender@example.test>\nSubject: Synthetic msg subject\n\nSynthetic msg body",
+          text: `From: Synthetic Sender <sender@example.test>\nSubject: Synthetic msg subject\nAttachments: note.txt (${SAMPLE_TEXT.length} B)`,
           lineStart: 1,
-          lineEnd: 4,
+          lineEnd: 3,
+          label: 'Email "Synthetic msg subject" from Synthetic Sender <sender@example.test>',
         },
+        { text: "Synthetic msg body", lineStart: 5, lineEnd: 5 },
       ],
       entries: [
         {

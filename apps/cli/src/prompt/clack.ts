@@ -1,6 +1,11 @@
 import { err, ok, type Result } from "@aa/core";
-import { confirm, isCancel, password, select, text } from "@clack/prompts";
-import { CANCELLED, nonInteractivePrompter, type Prompter } from "#src/prompt/prompter.ts";
+import { autocomplete, confirm, isCancel, password, select, text } from "@clack/prompts";
+import {
+  CANCELLED,
+  type Choice,
+  nonInteractivePrompter,
+  type Prompter,
+} from "#src/prompt/prompter.ts";
 
 /** Prompts draw on stderr, so `--json` output on stdout stays one document. */
 const io = { input: process.stdin, output: process.stderr } as const;
@@ -8,6 +13,15 @@ const io = { input: process.stdin, output: process.stderr } as const;
 /** The question, with its help on the lines under it. */
 const asked = (message: string, help: string | undefined): string =>
   help === undefined ? message : `${message}\n${help}`;
+
+/** Lists longer than this are searched as the assessor types, ten rows shown at a time. */
+const SEARCH_FROM = 10;
+
+/** A choice as clack draws it: its badges in brackets before the hint, so they filter too. */
+function clackOption({ value, label, hint, badges }: Choice<string>) {
+  const note = [...(badges ?? []).map((badge) => `[${badge}]`), ...(hint ? [hint] : [])].join(" ");
+  return { value, label, ...(note === "" ? {} : { hint: note }) };
+}
 
 const settle = <T>(answer: T): Result<Exclude<T, symbol>> =>
   isCancel(answer) ? err(CANCELLED) : ok(answer as Exclude<T, symbol>);
@@ -34,17 +48,17 @@ export function clackPrompter(isTerminal: boolean): Prompter {
         }),
       ),
     async select(options) {
+      const shown = {
+        ...io,
+        message: asked(options.message, options.help),
+        options: options.choices.map(clackOption),
+        ...(options.initialValue === undefined ? {} : { initialValue: options.initialValue }),
+      };
+      // A long list, such as the models a provider offers, is filtered by typing.
       const picked = settle(
-        await select<string>({
-          ...io,
-          message: asked(options.message, options.help),
-          options: options.choices.map(({ value, label, hint }) => ({
-            value,
-            label,
-            ...(hint === undefined ? {} : { hint }),
-          })),
-          ...(options.initialValue === undefined ? {} : { initialValue: options.initialValue }),
-        }),
+        options.choices.length > SEARCH_FROM
+          ? await autocomplete<string>({ ...shown, maxItems: SEARCH_FROM })
+          : await select<string>(shown),
       );
       if (!picked.ok) return picked;
       const choice = options.choices.find(({ value }) => value === picked.value);

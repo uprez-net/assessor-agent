@@ -6,6 +6,7 @@ import {
   MAX_EMBED_TEXTS,
   MemoryItemId,
 } from "@aa/core";
+import { dimensionsFor } from "#src/embed.ts";
 import { connect, otherServer, PLANTED_KEY, plantedKey, setup } from "./client-fixture.ts";
 import { routeHostedTo } from "./hosted-route.ts";
 import { embeddings, localEndpoint, status } from "./mock-server.ts";
@@ -45,6 +46,19 @@ describe("embed", () => {
     });
     // Audited by size and chunk ids, never content.
     expect(JSON.stringify(audit.events)).not.toContain("Synthetic passage");
+  });
+
+  test("asks for dimensions: 512 only for a Matryoshka model at a provider that forwards it", () => {
+    expect(dimensionsFor({ provider: "openai", model: "text-embedding-3-small" })).toBe(512);
+    expect(dimensionsFor({ provider: "openrouter", model: "qwen/qwen3-embedding-8b" })).toBe(512);
+    expect(
+      dimensionsFor({ provider: "vercel-gateway", model: "google/gemini-embedding-001" }),
+    ).toBe(512);
+    // Gemini's OpenAI-compatible endpoint documents no `dimensions`: shortened when stored.
+    expect(dimensionsFor({ provider: "gemini", model: "gemini-embedding-001" })).toBeUndefined();
+    // A model not known to be Matryoshka-trained is never asked to shorten.
+    expect(dimensionsFor({ provider: "openai", model: "text-embedding-ada-002" })).toBeUndefined();
+    expect(dimensionsFor({ provider: "llama-cpp", model: "qwen3-embedding-0.6b" })).toBeUndefined();
   });
 
   test("names the memory items whose text it embeds, only when the caller gives them", async () => {

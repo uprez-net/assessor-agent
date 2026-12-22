@@ -1,0 +1,29 @@
+From: Riley Tanaka-Brooks <riley.tanakabrooks@qss.example>
+To: Morgan Ashdown <morgan.ashdown@qss.example>
+Subject: Fwd: Penetration test summary 2026
+Date: Tue, 10 Nov 2026 09:15:00 +1100
+Message-ID: <pentest-1110@qss.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mix-1110"
+
+--mix-1110
+Content-Type: text/plain; charset=us-ascii
+
+SYNTHETIC EVALUATION DATA - fictional organisation, not real client information
+
+Forwarding the testers' summary for the assessors; their summary is attached.
+
+---------- Forwarded message ---------
+From: Lead Tester <lead.tester@redteam.example>
+Date: Mon, 9 Nov 2026 at 10:00
+Subject: Penetration test summary 2026
+To: Riley Tanaka-Brooks <riley.tanakabrooks@qss.example>
+
+The external penetration test ran from 26 October to 6 November 2026. No critical findings were raised; three medium findings were raised and two are already fixed.
+--mix-1110
+Content-Type: text/plain; charset=us-ascii; name="penetration-test-summary.txt"
+Content-Disposition: attachment; filename="penetration-test-summary.txt"
+Content-Transfer-Encoding: base64
+
+U1lOVEhFVElDIEVWQUxVQVRJT04gREFUQSAtIGZpY3Rpb25hbCBvcmdhbmlzYXRpb24sIG5vdCByZWFsIGNsaWVudCBpbmZvcm1hdGlvbgpQZW5ldHJhdGlvbiB0ZXN0IHN1bW1hcnkgMjAyNgpPcGVuIG1lZGl1bSBmaW5kaW5nIE0tMDI6IFRMUyAxLjAgaXMgc3RpbGwgZW5hYmxlZCBvbiByZXBvcnRzLnFzcy5leGFtcGxlLCBmaXggZHVlIDMwIE5vdmVtYmVyIDIwMjYuCg==
+--mix-1110--

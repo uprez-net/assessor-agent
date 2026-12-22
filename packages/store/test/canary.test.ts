@@ -20,6 +20,7 @@ import {
 import { sha256Of } from "@aa/crypto";
 import { AUDIT_TABLE } from "#src/audit.ts";
 import {
+  CHUNK_CONTEXTS_TABLE,
   CHUNKS_TABLE,
   CONTROL_DETAILS_TABLE,
   DECISIONS_TABLE,
@@ -136,8 +137,12 @@ const CANARY = {
   businessDecision: "CANARY-business-decision-legacy-app-6e0f",
   remediation: "CANARY-remediation-patch-monthly-93ab",
   remediationDue: "2045-09-17",
+  /** A chunk's context header (#272); whether it is quoted email text is a flag, not scanned for. */
+  context: "CANARY-context-header-Backup-policy-5d1f",
+  quoted: true,
 } as const;
 const UNSCANNED: ReadonlySet<string> = new Set([
+  "quoted",
   "label",
   "inScope",
   "kind",
@@ -244,6 +249,8 @@ async function plantedStore() {
   unwrap(await store.insert(ENGAGEMENT_TABLE, engagement));
   unwrap(await store.insert(EVIDENCE_FILES_TABLE, evidence));
   unwrap(await store.insert(CHUNKS_TABLE, chunk));
+  const context = { id: chunk.id, context: CANARY.context, quoted: CANARY.quoted };
+  unwrap(await store.insert(CHUNK_CONTEXTS_TABLE, context));
   const { at, actor, action } = CANARY;
   const audit = { ...auditRecord(CANARY.payload), at, actor, action };
   unwrap(await store.insert(AUDIT_TABLE, audit));
@@ -289,6 +296,7 @@ async function plantedStore() {
     engagement,
     evidence,
     chunk,
+    context,
     audit,
     scope,
     memory,
@@ -317,6 +325,7 @@ describe("canary scan of the engagement folder", () => {
     expect(unwrap(await store.get(ENGAGEMENT_TABLE, rows.engagement.id))).toEqual(rows.engagement);
     expect(unwrap(await store.get(EVIDENCE_FILES_TABLE, rows.evidence.id))).toEqual(rows.evidence);
     expect(unwrap(await store.get(CHUNKS_TABLE, rows.chunk.id))).toEqual(rows.chunk);
+    expect(unwrap(await store.get(CHUNK_CONTEXTS_TABLE, rows.context.id))).toEqual(rows.context);
     expect(unwrap(await store.get(AUDIT_TABLE, rows.audit.id))).toEqual(rows.audit);
     expect(unwrap(await store.get(SCOPE_MARKS_TABLE, rows.scope.id))).toEqual(rows.scope);
     expect(unwrap(await store.get(RULE_SETTINGS_TABLE, rows.settings.id))).toEqual(rows.settings);

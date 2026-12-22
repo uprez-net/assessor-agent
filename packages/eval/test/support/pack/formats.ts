@@ -15,11 +15,11 @@ export interface PackFile {
   readonly build: () => Uint8Array | Promise<Uint8Array>;
 }
 
-type Meta = Omit<FileLabel, "draft"> & { readonly draft?: boolean };
+export type Meta = Omit<FileLabel, "draft"> & { readonly draft?: boolean };
 
 const encoder = new TextEncoder();
 const encode = (text: string) => encoder.encode(text);
-const labelOf = (meta: Meta): FileLabel => ({ ...meta, draft: meta.draft ?? false });
+export const labelOf = (meta: Meta): FileLabel => ({ ...meta, draft: meta.draft ?? false });
 
 /** A plain text or Markdown file. */
 export function textFile(meta: Meta, lines: readonly string[]): PackFile {
@@ -66,11 +66,11 @@ function paragraphs(doc: DocSpec): string[] {
 }
 
 const XML_ESCAPES: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
-const xmlText = (text: string) => text.replace(/[&<>]/g, (c) => XML_ESCAPES[c] ?? c);
+export const xmlText = (text: string) => text.replace(/[&<>]/g, (c) => XML_ESCAPES[c] ?? c);
 
-const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+export const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
-const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+export const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
 
 /** A minimal DOCX: one paragraph per entry. */
@@ -200,7 +200,7 @@ export interface Mail {
  * An RFC 5322 date at Sydney's offset on that day: +1000 in winter, +1100 in daylight saving
  * (a May email said +1100 before #125).
  */
-function mailDate(local: string): string {
+export function mailDate(local: string): string {
   const time = Temporal.PlainDateTime.from(local).toZonedDateTime("Australia/Sydney");
   const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][time.dayOfWeek - 1];
   const month = [

@@ -11,12 +11,34 @@ const floats = (length: number) =>
   });
 
 describe("quantise", () => {
-  test("stores the first 512 dimensions, or all of a shorter embedding, in whole bytes", () => {
-    expect(storedDimensions(1024)).toBe(512);
-    expect(storedDimensions(896)).toBe(512);
-    expect(storedDimensions(384)).toBe(384);
-    expect(storedDimensions(390)).toBe(384);
-    expect(storedDimensions(7)).toBe(0);
+  test("a Matryoshka model keeps its first 512 dimensions, or all of a shorter one, in whole bytes", () => {
+    expect(storedDimensions(1024, true)).toBe(512);
+    expect(storedDimensions(896, true)).toBe(512);
+    expect(storedDimensions(384, true)).toBe(384);
+    expect(storedDimensions(390, true)).toBe(384);
+    expect(storedDimensions(7, true)).toBe(0);
+  });
+
+  test("any other model is stored whole, padded to a whole byte, never cut (decision 0011)", () => {
+    expect(storedDimensions(1024, false)).toBe(1024);
+    expect(storedDimensions(768, false)).toBe(768);
+    expect(storedDimensions(390, false)).toBe(392);
+    expect(storedDimensions(4096, false)).toBe(4096);
+    expect(storedDimensions(4097, false)).toBeNull();
+  });
+
+  test("padding with zeros changes no similarity", () => {
+    fc.assert(
+      fc.property(floats(13), (values) => {
+        const embedding = Float32Array.from(values);
+        const padded = unitVector(embedding, 16);
+        const exact = unitVector(embedding, 13);
+        expect([...padded.subarray(13)]).toEqual([0, 0, 0]);
+        exact.forEach((value, d) => {
+          expect(Math.abs(value - (padded[d] ?? 0))).toBeLessThan(1e-6);
+        });
+      }),
+    );
   });
 
   test("truncates, L2-normalises and rounds each component to the nearest int8 step", () => {
