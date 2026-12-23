@@ -1,4 +1,4 @@
-import type { AssessmentOutcome, DocumentsReviewedRow } from "@aa/core";
+import type { AssessmentDegree, AssessmentOutcome, DocumentsReviewedRow } from "@aa/core";
 import type { DecidedControls } from "#src/decided.ts";
 import {
   controls,
@@ -14,7 +14,8 @@ import {
 /**
  * The report draft's summary and assessment-detail sections (P6-T2, #173), each titled with the
  * section of ASD's IRAP Assessment Report Template V1.0 (2025) it feeds: the executive summary
- * with the strengths and weaknesses (3, 3.1, asked again in 7.1), the evidence collected (6.2),
+ * with the strengths and weaknesses (3, 3.1, asked again in 7.1), the assessment degree (6.1,
+ * #225), the evidence collected (6.2),
  * and the boundary, exclusions and limitations (6.3). What only the assessor can write is a note
  * saying so.
  */
@@ -63,6 +64,23 @@ export function weaknesses(decided: DecidedControls): ReportSection {
       ? text("No control was assessed as Ineffective or Not implemented.")
       : outcomeTable(rows),
     note("For the assessor: describe the impact of each weakness. Assessors do not rate risk."),
+  ]);
+}
+
+/**
+ * The methodology's one fact `aa` holds: the degree the assessor chose for the whole assessment,
+ * in the IRAP Common Assessment Framework's terms (#225). Without one, the assessor is asked.
+ */
+export function methodology(degree: AssessmentDegree | undefined): ReportSection {
+  return section("6.1 Assessment methodology", [
+    degree === undefined
+      ? note(
+          "For the assessor: state the assessment's degree (Basic, Focused or Comprehensive), or give it with aa export --degree.",
+        )
+      : text(
+          `The assessment was carried out to the ${degree} degree of the IRAP Common Assessment Framework, for every control in scope.`,
+        ),
+    note("For the assessor: describe the methodology, the assessment team and the site visits."),
   ]);
 }
 

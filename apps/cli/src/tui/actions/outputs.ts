@@ -1,3 +1,4 @@
+import { AssessmentDegree } from "@aa/core";
 import { renderAuditVerifyText } from "#src/audit/render.ts";
 import {
   renderAuditExportText,
@@ -41,13 +42,26 @@ const exportAction: TuiAction = {
       label: "Export the decided controls though some are undecided",
       hint: "otherwise every control in scope must be decided first",
     },
+    {
+      kind: "select",
+      name: "degree",
+      label: "Assessment degree",
+      choices: [
+        { value: "", label: "Not given" },
+        ...AssessmentDegree.options.map((value) => ({ value, label: value })),
+      ],
+      initial: "",
+      hint: "one for the whole assessment; the report draft states it",
+    },
     outField("Also write in clear to", "a new folder; leave empty to keep them encrypted only"),
   ],
   async run(context, values) {
     context.work.stage("Building the matrix and the report draft from your decisions");
+    const degree = AssessmentDegree.safeParse(values.degree);
     const result = await exportMatrix(opened(context), context.deps, {
       partial: flagOf(values, "partial"),
       out: optionalText(values, "out"),
+      degree: degree.success ? degree.data : undefined,
     });
     report(context, "Export", result, renderExportText);
   },

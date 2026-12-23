@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { EngagementId } from "#src/ids.ts";
-import { AssessmentOutcome, DecisionAction, EvidenceQuality } from "#src/schemas/assessment.ts";
+import {
+  AssessmentDegree,
+  AssessmentOutcome,
+  DecisionAction,
+  EvidenceQuality,
+} from "#src/schemas/assessment.ts";
 import { Responsibility } from "#src/schemas/control-details.ts";
 import { RedactionNotice } from "#src/schemas/export-checks.ts";
 import { Classification, IsmId, IsmVersion } from "#src/schemas/ism.ts";
@@ -84,5 +89,7 @@ export const ExportReport = z.strictObject({
    * say why (#173). Listed for the assessor to justify with an edit in `aa review`.
    */
   unjustified: z.array(IsmId),
+  /** The assessment degree the report draft states (#225), when the assessor gave one. */
+  degree: AssessmentDegree.optional(),
 });
 export type ExportReport = z.infer<typeof ExportReport>;

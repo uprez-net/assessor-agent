@@ -13,6 +13,7 @@ import {
   evidenceCollection,
   executiveSummary,
   limitations,
+  methodology,
   strengths,
   weaknesses,
 } from "#src/report-sections.ts";
@@ -60,6 +61,7 @@ export function reportDraft(input: ReportInput): ReportDraft {
       executiveSummary(decided),
       strengths(decided),
       weaknesses(decided),
+      methodology(input.degree),
       evidenceCollection(input.documentsReviewed),
       boundary(decided),
       limitations(decided),

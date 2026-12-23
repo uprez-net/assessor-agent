@@ -1,4 +1,5 @@
 import {
+  AssessmentDegree,
   CLASSIFICATION_MARKING,
   type DocumentsReviewedRow,
   type ExportedText,
@@ -9,7 +10,7 @@ import {
 } from "@aa/core";
 import { exportEngagement } from "@aa/export";
 import { documentsReviewed, findSensitive, justificationWording, loadRuleInput } from "@aa/rules";
-import type { Command } from "@commander-js/extra-typings";
+import { type Command, Option } from "@commander-js/extra-typings";
 import { row } from "#src/audit/render.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
@@ -32,6 +33,14 @@ export function renderExportText(report: ExportReport): string {
     `Built the controls matrix of engagement ${report.engagementId} from assessor decisions\n`,
     row("rows", `${report.rows} decided controls (ISM ${report.ismVersion})`),
   ];
+  lines.push(
+    row(
+      "degree",
+      report.degree === undefined
+        ? "not given: the report draft asks for it (aa export --degree)"
+        : `${report.degree}, stated in the report draft`,
+    ),
+  );
   if (report.undecided > 0) {
     lines.push(row("left out", `${report.undecided} controls in scope with no decision yet`));
   }
@@ -72,7 +81,15 @@ export async function ruleRows(
 export async function exportMatrix(
   opened: OpenEngagement,
   deps: CommandDeps,
-  { partial, out }: { readonly partial: boolean; readonly out: string | undefined },
+  {
+    partial,
+    out,
+    degree,
+  }: {
+    readonly partial: boolean;
+    readonly out: string | undefined;
+    readonly degree?: AssessmentDegree | undefined;
+  },
 ): Promise<Result<ExportReport>> {
   const rules = await ruleRows(opened);
   if (!rules.ok) return rules;
@@ -86,18 +103,21 @@ export async function exportMatrix(
     documentsReviewed: rules.value.documents,
     justifications: rules.value.justifications,
     screen: findSensitive,
+    degree,
   });
 }
 
 /**
- * `aa export --engagement <id> [--partial] [--out <folder>]` (P6-T1, P6-T2; FR-32, FR-33, FR-47,
+ * `aa export --engagement <id> [--partial] [--degree <degree>] [--out <folder>]` (P6-T1, P6-T2;
+ * FR-32, FR-33, FR-47,
  * FR-49): builds the controls matrix (XLSX and CSV) and the report draft (DOCX and Markdown) from
  * the assessors' decisions only (principle P4), justifications in the firm's house style and
  * screened for secrets and personal information, and keeps them encrypted in the engagement,
  * recorded as `export.stored`. A control with only a proposal is never a row:
  * while any control in scope is undecided the export is refused (exit 1), unless `--partial`.
  * With `--out`, the stored exports are then written in clear to a new folder, recorded as
- * `export.written`.
+ * `export.written`. `--degree` is the assessment's degree in the IRAP Common Assessment
+ * Framework's terms, one for the whole assessment, which the report draft states in 6.1 (#225).
  */
 export function registerExport(program: Command, deps: CommandDeps): void {
   program
@@ -108,12 +128,22 @@ export function registerExport(program: Command, deps: CommandDeps): void {
     .requiredOption("--engagement <id>", ENGAGEMENT_HELP)
     .option("--out <folder>", "a new folder for the exports in clear (its parent must exist)")
     .option("--partial", "export the decided controls even though some in scope are undecided")
+    .addOption(
+      new Option(
+        "--degree <degree>",
+        "the assessment's degree, stated in the report draft",
+      ).choices(AssessmentDegree.options),
+    )
     .option("--data-dir <path>", DATA_DIR_HELP)
     .option("--json", JSON_HELP)
     .action(async (options) => {
       const dataRoot = dataRootFrom(options.dataDir, deps.env);
       const result = await withEngagement(dataRoot, options.engagement, deps, (opened) =>
-        exportMatrix(opened, deps, { partial: options.partial === true, out: options.out }),
+        exportMatrix(opened, deps, {
+          partial: options.partial === true,
+          out: options.out,
+          degree: options.degree,
+        }),
       );
       writeResult(result, options, renderExportText);
     });
