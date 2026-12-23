@@ -101,7 +101,7 @@ describe("the report draft (P6-T2, FR-33, FR-49, principle P4)", () => {
     );
     const methodology = markdown.slice(markdown.indexOf("## 6.1"), markdown.indexOf("## 6.2"));
     expect(methodology).toContain(
-      "The assessment was carried out to the Basic degree of the IRAP Common Assessment Framework, for the controls in scope that were decided; section 6.3 lists those not covered.",
+      "The assessment was carried out to the Basic degree of the IRAP Common Assessment Framework, for the controls in scope that were decided; section 6.3 Limitations lists those not covered.",
     );
     expect(methodology).not.toContain("every control in scope");
     for (const id of rows.undecided) expect(markdown).toContain(id);

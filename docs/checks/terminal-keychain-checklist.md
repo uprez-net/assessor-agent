@@ -45,8 +45,8 @@ Do this in each terminal in the table. On Windows, test both x64 and arm64 machi
 7. Now run `aa tui`. It opens on the conversation screen, not the review screen.
    - Check glyphs, colour and resize (steps 2, 3 and 5) on the conversation screen.
    - Ctrl-K opens the command palette and typing narrows it; Esc closes it.
-   - Press Ctrl-R to open the review screen, then repeat the keys in step 4 there.
-   - Press Esc to close the review screen: you are back in the conversation, and `aa tui` is
+   - Press Ctrl-R to open the review screen, then repeat the keys in step 4 there, all but `q`.
+   - Press `q` to leave the review screen: you are back in the conversation, and `aa tui` is
      still running.
    - Ctrl-L clears the conversation.
    - Ctrl-D on an empty input locks and quits `aa tui`.

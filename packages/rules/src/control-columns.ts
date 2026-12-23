@@ -215,12 +215,25 @@ export function controlRows(document: RuleDocument, input: RuleInput): ControlRo
   );
 }
 
-/** Each table's rows, less the controls an earlier table already gave; a table's own repeats stay. */
+/**
+ * Each control from one table only: the first table that gives it an outcome (status), else the
+ * first that lists it, so a sheet that only lists controls never hides the sheet that assesses
+ * them. A table's own repeats of a control stay, for matrix lint to see.
+ */
 function firstTableWins(tables: readonly ControlRow[][]): ControlRow[] {
-  const seen = new Set<string>();
-  return tables.flatMap((rows) => {
-    const fresh = rows.filter((row) => !seen.has(row.ismId ?? row.writtenAs));
-    for (const row of rows) seen.add(row.ismId ?? row.writtenAs);
-    return fresh;
+  const nameOf = (row: ControlRow) => row.ismId ?? row.writtenAs;
+  const chosen = new Map<string, number>();
+  tables.forEach((rows, index) => {
+    for (const row of rows) {
+      const earlier = chosen.get(nameOf(row));
+      const assessed = row.cells.status !== "";
+      const earlierAssessed =
+        earlier !== undefined &&
+        tables[earlier]?.some(
+          (other) => nameOf(other) === nameOf(row) && other.cells.status !== "",
+        );
+      if (earlier === undefined || (assessed && !earlierAssessed)) chosen.set(nameOf(row), index);
+    }
   });
+  return tables.flatMap((rows, index) => rows.filter((row) => chosen.get(nameOf(row)) === index));
 }

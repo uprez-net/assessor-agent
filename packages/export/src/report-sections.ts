@@ -79,7 +79,7 @@ export function methodology(
   const coverage =
     undecided === 0
       ? "for every control in scope"
-      : "for the controls in scope that were decided; section 6.3 lists those not covered";
+      : "for the controls in scope that were decided; section 6.3 Limitations lists those not covered";
   return section("6.1 Assessment methodology", [
     degree === undefined
       ? note(

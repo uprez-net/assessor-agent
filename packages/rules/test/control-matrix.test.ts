@@ -206,6 +206,22 @@ describe("FR-42 client control matrix", () => {
     ]);
   });
 
+  test("a sheet that only lists controls does not hide the sheet that assesses them (#225)", async () => {
+    const book = workbook(
+      "controls.xlsx",
+      [
+        [1, [row("Control", "Topic"), row("ISM-0430", "Access"), row("ISM-1511", "Backups")]],
+        [2, [row("Control", "Outcome"), row("ISM-0430", "Effective")]],
+      ],
+      { cellRange: "A1:C9" },
+    );
+    const output = unwrap(await controlMatrix.run(inputOf(book)));
+    expect(output.rows.map((r) => [r.ismId, r.status ?? ""])).toEqual([
+      ["ISM-1511", ""],
+      ["ISM-0430", "Effective"],
+    ]);
+  });
+
   test("a row with one filled cell does not end a sheet's table", async () => {
     const rows = [
       HEADER,

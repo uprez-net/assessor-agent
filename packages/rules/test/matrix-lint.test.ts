@@ -161,6 +161,26 @@ describe("FR-48 matrix lint", () => {
     expect(output.findings).toEqual([]);
   });
 
+  test("an assessed sheet is linted even when an earlier sheet only lists its controls (#225)", async () => {
+    const output = await run({
+      documents: [
+        workbook("controls.xlsx", [
+          [
+            1,
+            [
+              ["Control", "Topic"],
+              ["ISM-0001", "Access"],
+            ],
+          ],
+          [2, [HEADER, ["ISM-0001", "Effective", "POL-001", "Good", ""]]],
+        ]),
+      ],
+    });
+    expect(output.findings.map((finding) => [finding.kind, finding.subject])).toEqual([
+      ["no-justification", "ISM-0001"],
+    ]);
+  });
+
   test("a control written twice is not copied from itself", async () => {
     const output = await run(
       annex(
