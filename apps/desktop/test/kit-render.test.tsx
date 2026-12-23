@@ -83,7 +83,7 @@ describe("the component kit's markup", () => {
     const long = renderToStaticMarkup(<PromptDialog prompt={prompt} onAnswer={noop} />);
     expect(long).toContain('aria-label="Filter the choices"');
     expect(long).toContain("Type to filter 12 choices");
-    expect(long).toContain('class="badge badge-ok">loaded</span>');
+    expect(long).toMatch(/<span data-tone="ok"[^>]*>loaded<\/span>/);
     expect(long).toContain("128k context");
     const short = { ...prompt, promptId: 4, choices: models.slice(0, 3) };
     const few = renderToStaticMarkup(<PromptDialog prompt={short} onAnswer={noop} />);

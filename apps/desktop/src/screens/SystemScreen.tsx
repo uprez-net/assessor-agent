@@ -4,6 +4,7 @@ import { Gallery } from "#src/kit/Gallery.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /**
  * System (P14-T15): the installation checks of `aa doctor`, the issue report of `aa support` (no
@@ -34,18 +35,14 @@ export function SystemScreen() {
           models and this computer again.
         </p>
         <div className="form-actions">
-          <button
-            type="button"
-            className="button button-quiet"
-            onClick={() => app.openDialog({ kind: "glossary" })}
-          >
+          <Button variant="secondary" onClick={() => app.openDialog({ kind: "glossary" })}>
             <Icon name="glossary" />
             Open the glossary
-          </button>
-          <button type="button" className="button button-quiet" onClick={() => app.go("setup")}>
+          </Button>
+          <Button variant="secondary" onClick={() => app.go("setup")}>
             <Icon name="setup" />
             Run setup again
-          </button>
+          </Button>
         </div>
       </section>
       <section className="panel" aria-label="Keys and commands">
@@ -59,21 +56,12 @@ export function SystemScreen() {
           No telemetry and no update check.
         </p>
         <div className="form-actions">
-          <button
-            type="button"
-            className="button button-quiet"
-            onClick={() => app.openDialog({ kind: "about" })}
-          >
+          <Button variant="secondary" onClick={() => app.openDialog({ kind: "about" })}>
             About Assessor Agent
-          </button>
-          <button
-            type="button"
-            className="button button-quiet"
-            aria-expanded={gallery}
-            onClick={() => setGallery(!gallery)}
-          >
+          </Button>
+          <Button variant="secondary" aria-expanded={gallery} onClick={() => setGallery(!gallery)}>
             {gallery ? "Hide the component gallery" : "Show the component gallery"}
-          </button>
+          </Button>
         </div>
       </section>
       {gallery && <Gallery />}

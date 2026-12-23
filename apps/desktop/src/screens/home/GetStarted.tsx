@@ -2,6 +2,7 @@ import { Card } from "#src/kit/Card.tsx";
 import { InfoButton } from "#src/kit/Help.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { useApp } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /**
  * Home's first steps when no engagement is open (#255): check the model server, create an
@@ -17,10 +18,10 @@ export function GetStarted() {
         icon="help"
         description="Three steps take you from a new install to your first question."
         actions={
-          <button type="button" className="button button-quiet" onClick={() => app.go("setup")}>
+          <Button variant="secondary" onClick={() => app.go("setup")}>
             <Icon name="setup" />
             Check the setup
-          </button>
+          </Button>
         }
       >
         <ol>

@@ -26,6 +26,8 @@ import { DecisionPanel } from "#src/screens/review/DecisionPanel.tsx";
 import { keyPressOf, typedIntoField } from "#src/screens/review/review-keys.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { AppController } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
+import { NativeSelect } from "#src/ui/input.tsx";
 
 /** Records what the assessor did (P4): only these requests, sent by their own act, set an outcome. */
 export async function record(
@@ -92,7 +94,7 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
       <div className="review-tools">
         <label className="field-inline">
           Status
-          <select
+          <NativeSelect
             value={state.filter.status}
             onChange={(e) =>
               setState(
@@ -108,11 +110,11 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
                 {status.replace("-", " ")}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="field-inline">
           Outcome
-          <select
+          <NativeSelect
             value={state.filter.outcome}
             onChange={(e) =>
               setState(
@@ -128,14 +130,14 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
                 {outcome}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <span role="status" className="table-count">
           {state.visible.length} of {state.items.length} controls
         </span>
-        <button type="button" className="button button-quiet" onClick={() => press({ input: "q" })}>
+        <Button variant="secondary" onClick={() => press({ input: "q" })}>
           Close review
-        </button>
+        </Button>
       </div>
       {state.message !== undefined && (
         <p className="review-message" role="status">
@@ -153,16 +155,15 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
             <>
               <div className="review-actions">
                 {ACTIONS.map((action) => (
-                  <button
+                  <Button
                     key={action.key}
-                    type="button"
-                    className={`button${action.key === "a" ? "" : " button-quiet"}`}
+                    variant={action.key === "a" ? "default" : "secondary"}
                     aria-keyshortcuts={action.key}
                     disabled={state.mode.kind !== "browse"}
                     onClick={() => press({ input: action.key })}
                   >
                     {action.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <section
@@ -201,14 +202,9 @@ export function ReviewScreen() {
       <EmptyState
         title="Review the proposals"
         action={
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() => void app.run("review", {}, "Review")}
-          >
+          <Button disabled={busy} onClick={() => void app.run("review", {}, "Review")}>
             Open the review queue
-          </button>
+          </Button>
         }
       >
         Every control with a proposal or a decision. Accept, edit or reject each; the model only

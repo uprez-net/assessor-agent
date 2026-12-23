@@ -12,6 +12,7 @@ import {
 import { setupBlocks, setupStepOf } from "#src/screens/setup-progress.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
 
 type Phase = "welcome" | "running" | "ended";
 
@@ -100,23 +101,18 @@ export function SetupScreen() {
             choices when you create it.
           </p>
           <div className="setup-footer">
-            <button type="button" className="button" disabled={busy} onClick={() => void start("")}>
+            <Button disabled={busy} onClick={() => void start("")}>
               <Icon name="chevron-right" />
               Start setup
-            </button>
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={busy}
-              onClick={() => void loadAnswers()}
-            >
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => void loadAnswers()}>
               <Icon name="upload" />
               Load answers from file…
-            </button>
-            <button type="button" className="button button-quiet" onClick={() => finish()}>
+            </Button>
+            <Button variant="secondary" onClick={() => finish()}>
               <Icon name="close" />
               Skip for now
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -143,18 +139,18 @@ export function SetupScreen() {
           )}
           {phase === "ended" && (
             <div className="setup-footer">
-              <button type="button" className="button" onClick={() => finish(choice ?? {})}>
+              <Button onClick={() => finish(choice ?? {})}>
                 <Icon name="add" />
                 Create your first engagement
-              </button>
-              <button type="button" className="button button-quiet" onClick={() => finish()}>
+              </Button>
+              <Button variant="secondary" onClick={() => finish()}>
                 <Icon name="success" />
                 Finish
-              </button>
-              <button type="button" className="button button-quiet" onClick={() => void start("")}>
+              </Button>
+              <Button variant="secondary" onClick={() => void start("")}>
                 <Icon name="refresh" />
                 Run setup again
-              </button>
+              </Button>
             </div>
           )}
         </section>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DataTable } from "#src/kit/DataTable.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { dayOf } from "#src/kit/format.ts";
+import { Button } from "#src/ui/button.tsx";
 
 export interface EngagementListProps {
   readonly items: readonly GuiEngagementEntry[];
@@ -22,11 +23,7 @@ export function EngagementList({ items, openId, onOpen, onNew, rowActions }: Eng
     return (
       <EmptyState
         title="No engagements yet"
-        action={
-          <button type="button" className="button" onClick={onNew}>
-            Create your first engagement
-          </button>
-        }
+        action={<Button onClick={onNew}>Create your first engagement</Button>}
       >
         An engagement holds one assessment: its evidence, findings and audit log, encrypted.
       </EmptyState>

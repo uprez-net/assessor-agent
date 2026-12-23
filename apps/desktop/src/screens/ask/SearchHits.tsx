@@ -4,6 +4,7 @@ import { DataTable } from "#src/kit/DataTable.tsx";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
+import { Button } from "#src/ui/button.tsx";
 
 interface Ranked extends SearchHit {
   readonly rank: number;
@@ -57,16 +58,13 @@ export function SearchHits({ data }: { data: unknown }) {
             </blockquote>
           ))}
           <div className="form-actions">
-            <button
-              type="button"
-              className="button button-quiet"
+            <Button
+              variant="secondary"
               onClick={() => void navigator.clipboard?.writeText(evidenceLocationText(open))}
             >
               Copy the citation
-            </button>
-            <button type="button" className="button" onClick={() => setOpen(null)}>
-              Close
-            </button>
+            </Button>
+            <Button onClick={() => setOpen(null)}>Close</Button>
           </div>
         </Dialog>
       )}

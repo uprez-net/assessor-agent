@@ -21,6 +21,7 @@ import { OpenEngagement } from "#src/screens/home/OpenEngagement.tsx";
 import { RecoveryCode } from "#src/screens/home/RecoveryCode.tsx";
 import { RecoveryUnlock } from "#src/screens/home/RecoveryUnlock.tsx";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 type Open =
   | { readonly kind: "new"; readonly start?: NewEngagementForm }
@@ -120,15 +121,10 @@ export function HomeScreen() {
         <div className="panel-head">
           <h2 className="panel-title">Engagements</h2>
           {items.length > 0 && (
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={busy}
-              onClick={() => setDialog({ kind: "new" })}
-            >
+            <Button variant="secondary" disabled={busy} onClick={() => setDialog({ kind: "new" })}>
               <Icon name="add" />
               New engagement
-            </button>
+            </Button>
           )}
         </div>
         <EngagementList
@@ -142,32 +138,25 @@ export function HomeScreen() {
             <>
               {entry.readable && entry.id !== openId && (
                 <>
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() => void unlock(entry.id)}
-                  >
+                  <Button disabled={busy} onClick={() => void unlock(entry.id)}>
                     Open
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-quiet"
+                  </Button>
+                  <Button
+                    variant="secondary"
                     disabled={busy}
                     onClick={() => setDialog({ kind: "recovery", id: entry.id })}
                   >
                     Open with the recovery code
-                  </button>
+                  </Button>
                 </>
               )}
-              <button
-                type="button"
-                className="button button-quiet"
+              <Button
+                variant="secondary"
                 disabled={busy}
                 onClick={() => setDialog({ kind: "destroy", entry })}
               >
                 {entry.readable ? "Destroy…" : "Finish its destroy…"}
-              </button>
+              </Button>
             </>
           )}
         />

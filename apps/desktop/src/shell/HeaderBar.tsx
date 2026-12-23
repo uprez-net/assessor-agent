@@ -1,9 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "#src/kit/Badge.tsx";
 import { Tooltip } from "#src/kit/Help.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import { countdown } from "#src/shell/labels.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Popover } from "#src/ui/popover.tsx";
 
 /** Seconds until `lockAt`, ticking once a second. */
 function useSecondsLeft(lockAt: number | null): number | null {
@@ -28,8 +30,6 @@ export function HeaderBar() {
   const segments = useAppState((state) => state.segments);
   const lockAt = useAppState((state) => state.lockAt);
   const left = useSecondsLeft(lockAt);
-  const [details, setDetails] = useState(false);
-  const detailsId = useId();
   if (engagement === null) {
     return (
       <header className="header">
@@ -62,22 +62,15 @@ export function HeaderBar() {
       )}
       <span className="header-spacer" />
       <span className="header-details">
-        <button
-          type="button"
-          className="button button-quiet"
-          aria-expanded={details}
-          aria-controls={detailsId}
-          onClick={() => setDetails((was) => !was)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && details) {
-              event.stopPropagation();
-              setDetails(false);
-            }
-          }}
+        <Popover
+          label="Engagement details"
+          className="w-96"
+          trigger={
+            <Button variant="ghost">
+              <Icon name="info" /> Details
+            </Button>
+          }
         >
-          <Icon name="info" /> Details
-        </button>
-        <div id={detailsId} className="header-popover" hidden={!details}>
           <dl className="facts">
             <dt>ISM release</dt>
             <dd>{engagement.ismVersion}</dd>
@@ -98,23 +91,18 @@ export function HeaderBar() {
               </>
             )}
           </dl>
-          <button
-            type="button"
-            className="button button-quiet"
+          <Button
+            variant="secondary"
             onClick={() => void app.request({ request: "lock", switching: true })}
           >
             <Icon name="switch" /> Switch engagement
-          </button>
-        </div>
+          </Button>
+        </Popover>
       </span>
       <Tooltip text="Lock the engagement now (Ctrl-Shift-L, or Cmd-Shift-L on a Mac)">
-        <button
-          type="button"
-          className="button button-quiet"
-          onClick={() => void app.request({ request: "lock" })}
-        >
+        <Button variant="ghost" onClick={() => void app.request({ request: "lock" })}>
           <Icon name="lock" /> Lock
-        </button>
+        </Button>
       </Tooltip>
     </header>
   );

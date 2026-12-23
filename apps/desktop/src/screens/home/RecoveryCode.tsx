@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox } from "#src/ui/input.tsx";
 
 /**
  * The recovery code, shown once (P14-T6), large, with Copy. The assessor ticks that they stored
@@ -21,22 +23,21 @@ export function RecoveryCode({ code, onDone }: { code: string; onDone: () => voi
         {code}
       </p>
       <div className="form-actions">
-        <button
-          type="button"
-          className="button button-quiet"
+        <Button
+          variant="secondary"
           onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true))}
         >
           {copied ? "Copied" : "Copy"}
-        </button>
+        </Button>
       </div>
       <label className="choice">
-        <input type="checkbox" checked={stored} onChange={(e) => setStored(e.target.checked)} />I
-        have stored the recovery code
+        <Checkbox checked={stored} onChange={(e) => setStored(e.target.checked)} />I have stored the
+        recovery code
       </label>
       <div className="form-actions">
-        <button type="button" className="button" disabled={!stored} onClick={onDone}>
+        <Button disabled={!stored} onClick={onDone}>
           Continue
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

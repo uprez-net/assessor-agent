@@ -162,7 +162,7 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
   test("evidence is ingested, listed, searched and asked about", async () => {
     expect(await fromPalette(app, "Ingest", { "Folder or file": PACK })).not.toBe("");
     await go(app, "Evidence");
-    await app.until("return document.querySelectorAll('.grid tbody tr').length > 0", 60_000);
+    await app.until("return document.querySelectorAll('.data-grid tbody tr').length > 0", 60_000);
     expect(await axe(app)).toEqual([]);
 
     await go(app, "Ask");

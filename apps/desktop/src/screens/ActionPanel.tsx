@@ -9,6 +9,7 @@ import { RunResult } from "#src/kit/RunResult.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** Where an action wrote, from the folder or file the assessor chose: what Reveal in folder shows. */
 export function writtenTo(values: FieldValues): string | null {
@@ -75,11 +76,7 @@ export function ActionPanel({
     return (
       <EmptyState
         title={spec.title}
-        action={
-          <button type="button" className="button" onClick={() => app.go("home")}>
-            Open an engagement
-          </button>
-        }
+        action={<Button onClick={() => app.go("home")}>Open an engagement</Button>}
       >
         This needs an engagement open.
       </EmptyState>
@@ -100,32 +97,28 @@ export function ActionPanel({
           onSubmit={(values) => void run(values)}
         />
       ) : (
-        <button
-          type="button"
-          className="button"
+        <Button
           disabled={busy}
           onClick={() => (confirm === undefined ? void run({}) : setAsking(true))}
         >
           {submitLabel}
-        </button>
+        </Button>
       )}
       {asking && confirm !== undefined && (
         <Dialog title={`${submitLabel}?`} onClose={() => setAsking(false)}>
           <p className="dialog-message">{confirm}</p>
           <div className="form-actions">
-            <button
-              type="button"
-              className="button"
+            <Button
               onClick={() => {
                 setAsking(false);
                 void run({});
               }}
             >
               {submitLabel}
-            </button>
-            <button type="button" className="button button-quiet" onClick={() => setAsking(false)}>
+            </Button>
+            <Button variant="secondary" onClick={() => setAsking(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}
@@ -140,18 +133,13 @@ export function ActionPanel({
           <RunResult ran={ran} textFolded={data !== undefined} onReport={() => app.go("system")} />
           <div className="form-actions">
             {written !== null && (
-              <button
-                type="button"
-                className="button button-quiet"
-                onClick={() => void revealInFolder(written)}
-              >
+              <Button variant="secondary" onClick={() => void revealInFolder(written)}>
                 Reveal in folder
-              </button>
+              </Button>
             )}
             {ran.output.length > 0 && (
-              <button
-                type="button"
-                className="button button-quiet"
+              <Button
+                variant="secondary"
                 onClick={() =>
                   void navigator.clipboard?.writeText(
                     ran.output.map((entry) => entry.text).join("\n"),
@@ -159,7 +147,7 @@ export function ActionPanel({
                 }
               >
                 Copy the text
-              </button>
+              </Button>
             )}
           </div>
         </div>

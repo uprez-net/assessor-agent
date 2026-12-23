@@ -3,89 +3,9 @@
  * data table. Each control has one rule here, wherever it is used. Colours are app.css's tokens.
  */
 
-/* Buttons: one primary per view; the rest are borderless fills (`button-quiet`). */
 .icon {
   flex: none;
   vertical-align: -0.2em;
-}
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: var(--control);
-  padding: 0.25rem 0.85rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: var(--primary);
-  color: var(--primary-text);
-  font: inherit;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-[data-theme="contrast"] .button {
-  border-color: currentColor;
-}
-.button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.button:hover:not(:disabled) {
-  opacity: 0.88;
-}
-.button-quiet {
-  background: var(--surface-2);
-  color: var(--text);
-}
-.button-quiet:hover:not(:disabled) {
-  background: var(--primary-soft);
-  opacity: 1;
-}
-.button-danger {
-  background: var(--danger);
-  color: var(--danger-text);
-}
-.link-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--info);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-/* Every text input, select and text area, on any screen. */
-input:not([type="checkbox"], [type="radio"]),
-select,
-textarea {
-  min-height: var(--control);
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-}
-textarea {
-  line-height: 1.5;
-  resize: vertical;
-}
-input[type="checkbox"],
-input[type="radio"] {
-  flex: none;
-  width: 1.05rem;
-  height: 1.05rem;
-  margin: 0;
-  accent-color: var(--info);
-}
-::placeholder {
-  color: var(--text-muted);
-  opacity: 1;
 }
 
 /* Forms. */
@@ -96,16 +16,6 @@ input[type="radio"] {
 .field {
   display: grid;
   gap: 0.3rem;
-}
-.field-row > input,
-.field-row > textarea,
-.field > select,
-.field > textarea,
-.field > input:not([type="checkbox"]),
-.choice-filter,
-.palette-input {
-  width: 100%;
-  min-width: 0;
 }
 .field-label {
   font-weight: 500;
@@ -183,42 +93,6 @@ input[type="radio"] {
 }
 
 /* Tabs. */
-.switcher {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem;
-  width: fit-content;
-  min-width: 0;
-  margin: 0 0 1.25rem;
-  padding: 0.2rem;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-}
-.switcher-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 1.9rem;
-  padding: 0 0.75rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.switcher-item:hover {
-  color: var(--text);
-}
-.switcher-item[aria-pressed="true"] {
-  background: var(--bg);
-  color: var(--text);
-  font-weight: 600;
-}
-[data-theme="contrast"] .switcher-item[aria-pressed="true"] {
-  text-decoration: underline;
-}
 .tab-description {
   margin: -0.5rem 0 1.25rem;
   color: var(--text-muted);
@@ -280,6 +154,7 @@ input[type="radio"] {
 .dialog {
   width: min(32rem, 92vw);
   max-height: min(46rem, 92vh);
+  margin: auto;
   padding: 1.25rem 1.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -358,47 +233,27 @@ input[type="radio"] {
   gap: 0.75rem;
   margin-bottom: 0.5rem;
 }
-.table-filter {
-  width: 16rem;
-}
 .table-count {
   color: var(--text-muted);
   font-size: 0.93rem;
-}
-.column-chooser {
-  margin-left: auto;
-  color: var(--text-muted);
-}
-.column-menu {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  right: 0;
-  z-index: 15;
-  min-width: 12rem;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
 }
 .grid-scroll {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: auto;
 }
-.grid {
+.data-grid {
   width: 100%;
   border-collapse: collapse;
 }
-.grid th {
+.data-grid th {
   position: sticky;
   top: 0;
   padding: 0;
   background: var(--surface);
   text-align: left;
 }
-.grid td {
+.data-grid td {
   max-width: 24rem;
   padding: 0 0.75rem;
   border-top: 1px solid var(--border);
@@ -406,13 +261,13 @@ input[type="radio"] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.grid tr:hover td {
+.data-grid tr:hover td {
   background: var(--surface);
 }
-.grid tr.is-active td {
+.data-grid tr.is-active td {
   background: var(--surface-2);
 }
-.grid tr.is-active td:first-child {
+.data-grid tr.is-active td:first-child {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .header-button {

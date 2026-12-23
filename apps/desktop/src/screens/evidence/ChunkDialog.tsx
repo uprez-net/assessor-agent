@@ -2,6 +2,7 @@ import type { GuiEventOf } from "@aa/core";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { sizeText } from "#src/kit/format.ts";
 import { flaggedPieces } from "#src/screens/evidence/library.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /**
  * One stored file (P14-T8): its facts and its chunks as the engine reads them, each possible
@@ -52,9 +53,7 @@ export function ChunkDialog({
           </li>
         ))}
       </ol>
-      <button type="button" className="button" onClick={onClose}>
-        Close
-      </button>
+      <Button onClick={onClose}>Close</Button>
     </Dialog>
   );
 }

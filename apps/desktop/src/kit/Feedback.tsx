@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { errorView } from "#src/kit/errors.ts";
 import { Icon, type IconName } from "#src/kit/icons.tsx";
 import type { LogEntry } from "#src/state/app-state.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** An empty state: what is missing, why it matters, and the one next step as a button. */
 export function EmptyState({
@@ -59,9 +60,9 @@ export function ErrorBanner({
       <p className="banner-message">{view.message}</p>
       <p className="banner-next">{view.next}</p>
       {view.report && onReport !== undefined && (
-        <button type="button" className="button button-quiet" onClick={onReport}>
+        <Button variant="secondary" className="mt-3" onClick={onReport}>
           Prepare an issue report
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -89,10 +90,10 @@ export function Toasts({
             )}
             {entry.text}
           </span>
-          <button type="button" className="button" onClick={() => onDismiss(entry.id)}>
+          <Button variant="ghost" size="sm" onClick={() => onDismiss(entry.id)}>
             Dismiss
             <span className="visually-hidden"> this notice</span>
-          </button>
+          </Button>
         </p>
       ))}
     </div>

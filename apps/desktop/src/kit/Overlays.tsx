@@ -6,6 +6,7 @@ import { Palette } from "#src/kit/Palette.tsx";
 import { PromptDialog } from "#src/kit/PromptDialog.tsx";
 import { RunResult } from "#src/kit/RunResult.tsx";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /**
  * Overlays drawn above every screen (P14-T4): the sidecar's questions first (they hold the work
@@ -64,13 +65,7 @@ export function Overlays() {
               wide
             >
               <RunResult ran={ran} onReport={() => app.go("system")} />
-              <button
-                type="button"
-                className="button"
-                onClick={() => app.ui.set((ui) => ({ ...ui, ran: null }))}
-              >
-                Close
-              </button>
+              <Button onClick={() => app.ui.set((ui) => ({ ...ui, ran: null }))}>Close</Button>
             </Dialog>
           )}
         </>

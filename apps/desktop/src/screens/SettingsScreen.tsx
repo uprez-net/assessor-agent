@@ -7,6 +7,8 @@ import { Icon } from "#src/kit/icons.tsx";
 import { ActionScreen } from "#src/screens/ActionScreen.tsx";
 import { useApp, useAppState, useSettings } from "#src/shell/context.ts";
 import { type Settings, TextSize, Theme } from "#src/state/settings.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Input, NativeSelect } from "#src/ui/input.tsx";
 
 const THEME_WORDS: Readonly<Record<Theme, string>> = {
   system: "Follow the system",
@@ -33,7 +35,7 @@ function AppSettings() {
           <label htmlFor={`${id}-theme`} className="field-label">
             Theme
           </label>
-          <select
+          <NativeSelect
             id={`${id}-theme`}
             className="setting-control"
             value={settings.theme}
@@ -44,13 +46,13 @@ function AppSettings() {
                 {THEME_WORDS[theme]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="field">
           <label htmlFor={`${id}-size`} className="field-label">
             Text size
           </label>
-          <select
+          <NativeSelect
             id={`${id}-size`}
             className="setting-control"
             value={settings.textSize}
@@ -61,27 +63,26 @@ function AppSettings() {
                 {size.charAt(0).toUpperCase() + size.slice(1)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="field">
           <label htmlFor={`${id}-idle`} className="field-label">
             Lock after this many minutes without input
           </label>
           <div className="field-row setting-control">
-            <input
+            <Input
               id={`${id}-idle`}
               inputMode="numeric"
               value={minutes}
               onChange={(e) => setMinutes(e.target.value)}
             />
-            <button
-              type="button"
-              className="button button-quiet"
+            <Button
+              variant="secondary"
               disabled={!parsed.success}
               onClick={() => parsed.success && set({ idleMinutes: parsed.data })}
             >
               Save
-            </button>
+            </Button>
           </div>
           <span className="field-hint">
             1 to 1,440; 15 by default. Running work finishes first, then every view is cleared.
@@ -96,9 +97,8 @@ function AppSettings() {
             locks the open engagement.
           </span>
           <div className="form-actions setting-control">
-            <button
-              type="button"
-              className="button button-quiet"
+            <Button
+              variant="secondary"
               onClick={async () => {
                 const [dir] = await openDialog({
                   title: "Choose the data folder",
@@ -108,29 +108,21 @@ function AppSettings() {
               }}
             >
               Change…
-            </button>
+            </Button>
             {settings.dataDir !== "" && (
-              <button
-                type="button"
-                className="button button-quiet"
-                onClick={() => void app.changeDataDir("")}
-              >
+              <Button variant="secondary" onClick={() => void app.changeDataDir("")}>
                 Use the default
-              </button>
+              </Button>
             )}
           </div>
         </div>
         <div className="field">
           <span className="field-label">First-run setup</span>
           <span className="field-hint">Checks the model server, the models and this computer.</span>
-          <button
-            type="button"
-            className="button button-quiet setting-control"
-            onClick={() => app.go("setup")}
-          >
+          <Button variant="secondary" className="setting-control" onClick={() => app.go("setup")}>
             <Icon name="setup" />
             Run setup again
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -165,7 +157,7 @@ function AssessorName() {
         <label htmlFor={`${id}-input`} className="visually-hidden">
           Your name
         </label>
-        <input
+        <Input
           id={`${id}-input`}
           value={name}
           onChange={(e) => {
@@ -173,9 +165,9 @@ function AssessorName() {
             setSaved(false);
           }}
         />
-        <button type="submit" className="button button-quiet" disabled={name.trim() === ""}>
+        <Button type="submit" variant="secondary" disabled={name.trim() === ""}>
           {saved ? "Saved" : "Save"}
-        </button>
+        </Button>
       </form>
       {errors.map((error) => (
         <ErrorBanner key={error.code} error={error} />
@@ -218,14 +210,14 @@ export function SettingsScreen() {
         </section>
       )}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={() => app.go("models")}>
+        <Button variant="secondary" onClick={() => app.go("models")}>
           <Icon name="models" />
           Models and API keys
-        </button>
-        <button type="button" className="button button-quiet" onClick={() => app.go("analysis")}>
+        </Button>
+        <Button variant="secondary" onClick={() => app.go("analysis")}>
           <Icon name="search" />
           Scope
-        </button>
+        </Button>
       </div>
     </>
   );

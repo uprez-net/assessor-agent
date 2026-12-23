@@ -67,17 +67,6 @@
 .composer:focus-within {
   border-color: var(--focus);
 }
-.composer textarea {
-  width: 100%;
-  min-height: 0;
-  padding: 0.25rem 0.5rem;
-  border: 0;
-  background: transparent;
-  resize: none;
-}
-.composer textarea:focus-visible {
-  outline: none;
-}
 .composer-actions {
   display: flex;
   flex-wrap: wrap;
@@ -324,6 +313,7 @@
   overflow-wrap: anywhere;
 }
 .chunks {
+  list-style: decimal;
   margin: 0 0 1rem;
   padding-left: 1.5rem;
 }
@@ -350,6 +340,7 @@
   margin-bottom: 2rem;
 }
 .get-started ol {
+  list-style: decimal;
   margin: 0 0 0.75rem;
   padding-left: 1.25rem;
 }

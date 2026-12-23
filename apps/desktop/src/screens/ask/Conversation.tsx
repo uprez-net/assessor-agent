@@ -13,6 +13,8 @@ import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Input, Textarea } from "#src/ui/input.tsx";
 
 /** The one line saying the evidence search ran by keyword alone, and why (#269). */
 function SearchNote({ reason }: { reason: KeywordOnlyReason | undefined }) {
@@ -164,9 +166,10 @@ export function Conversation() {
         <label htmlFor={inputId} className="visually-hidden">
           Question
         </label>
-        <textarea
+        <Textarea
           id={inputId}
           rows={2}
+          className="min-h-0 resize-none border-0 bg-transparent px-2 focus-visible:outline-none"
           value={question}
           placeholder="Ask a question about the evidence"
           onChange={(e) => setQuestion(e.target.value)}
@@ -192,19 +195,23 @@ export function Conversation() {
         <div className="composer-actions">
           <label className="composer-cutoff">
             Assessment cutoff (optional)
-            <input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
+            <Input
+              type="date"
+              className="w-auto"
+              value={asOf}
+              onChange={(event) => setAsOf(event.target.value)}
+            />
           </label>
-          <button
-            type="button"
-            className="button button-quiet"
+          <Button
+            variant="secondary"
             disabled={turns.length === 0}
             onClick={() => app.clearConversation()}
           >
             Clear conversation
-          </button>
-          <button type="submit" className="button" disabled={busy || question.trim() === ""}>
+          </Button>
+          <Button type="submit" disabled={busy || question.trim() === ""}>
             Ask
-          </button>
+          </Button>
         </div>
       </form>
     </div>

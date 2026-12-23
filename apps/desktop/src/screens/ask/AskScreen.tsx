@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
 import { Conversation } from "#src/screens/ask/Conversation.tsx";
 import { SearchHits } from "#src/screens/ask/SearchHits.tsx";
+import { Segmented } from "#src/ui/segmented.tsx";
 
 type Tab = "ask" | "search";
 
@@ -10,20 +11,15 @@ export function AskScreen() {
   const [tab, setTab] = useState<Tab>("ask");
   return (
     <>
-      <fieldset className="switcher">
-        <legend className="visually-hidden">Ask or search</legend>
-        {(["ask", "search"] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="switcher-item"
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {id === "ask" ? "Ask" : "Search"}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented<Tab>
+        label="Ask or search"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "ask", label: "Ask" },
+          { id: "search", label: "Search" },
+        ]}
+      />
       {tab === "ask" ? (
         <Conversation />
       ) : (

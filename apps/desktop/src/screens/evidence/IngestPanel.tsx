@@ -21,6 +21,8 @@ import {
 import { ResultView } from "#src/screens/ResultView.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Textarea } from "#src/ui/input.tsx";
 
 /** The kinds of path that are sent; any other checked kind is flagged. */
 const SENDABLE_KINDS: ReadonlySet<string> = new Set(["folder", "zip", "file"]);
@@ -139,7 +141,7 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
             Paths to add
           </label>
           <span className="field-row">
-            <textarea
+            <Textarea
               id={`${id}-paths`}
               rows={2}
               value={typed}
@@ -153,15 +155,10 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
                 }
               }}
             />
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={busy}
-              onClick={addTyped}
-            >
+            <Button variant="secondary" disabled={busy} onClick={addTyped}>
               <Icon name="add" />
               Add<span className="visually-hidden"> the typed paths</span>
-            </button>
+            </Button>
           </span>
           <span id={`${id}-paths-hint`} className="field-hint">
             One path per line: a file, a folder or a ZIP archive. Quotes around a path are removed.
@@ -189,13 +186,12 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
                   <Badge tone={bad ? "danger" : item.kind === undefined ? "neutral" : "info"}>
                     {look.words}
                   </Badge>{" "}
-                  <button
-                    type="button"
-                    className="button button-quiet"
+                  <Button
+                    variant="secondary"
                     onClick={() => setQueue((q) => q.filter((x) => x.path !== item.path))}
                   >
                     Remove<span className="visually-hidden"> {item.path}</span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}

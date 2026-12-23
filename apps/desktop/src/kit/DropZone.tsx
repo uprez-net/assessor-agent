@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { openDialog } from "#src/engine/transport.ts";
 import { Icon } from "#src/kit/icons.tsx";
+import { Button } from "#src/ui/button.tsx";
 
 /** Tauri's own drag-and-drop event: the dropped files' and folders' paths (no file is read here). */
 interface DropPayload {
@@ -67,24 +68,18 @@ export function DropZone({ label, onPaths, disabled, pick = nativePick }: DropZo
         <p className="drop-note">Originals are only read: never moved, copied out or changed.</p>
       </div>
       <div className="form-actions">
-        <button
-          type="button"
-          className="button"
-          disabled={disabled === true}
-          onClick={async () => onPaths(await pick(false))}
-        >
+        <Button disabled={disabled === true} onClick={async () => onPaths(await pick(false))}>
           <Icon name="file" />
           Add files…
-        </button>
-        <button
-          type="button"
-          className="button button-quiet"
+        </Button>
+        <Button
+          variant="secondary"
           disabled={disabled === true}
           onClick={async () => onPaths(await pick(true))}
         >
           <Icon name="folder" />
           Add folders…
-        </button>
+        </Button>
       </div>
     </section>
   );

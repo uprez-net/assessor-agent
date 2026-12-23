@@ -1,5 +1,8 @@
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { arrangeRows, type Cell, type SortDirection, visibleRows } from "#src/kit/table.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox, Input } from "#src/ui/input.tsx";
+import { Popover } from "#src/ui/popover.tsx";
 
 export interface Column<T> {
   readonly key: string;
@@ -90,15 +93,15 @@ export function DataTable<T>({
           : null,
     );
   return (
-    <div className="table">
+    <div>
       <div className="table-tools">
         <label htmlFor={`${id}-filter`} className="visually-hidden">
           Filter the rows
         </label>
-        <input
+        <Input
           id={`${id}-filter`}
           type="search"
-          className="table-filter"
+          className="w-64"
           placeholder="Filter"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -106,13 +109,19 @@ export function DataTable<T>({
         <span role="status" className="table-count">
           {order.length} of {rows.length} rows
         </span>
-        <details className="column-chooser">
-          <summary>Columns</summary>
-          <div className="column-menu">
+        <span className="ml-auto">
+          <Popover
+            label="Columns shown"
+            className="min-w-48 px-3.5 py-2"
+            trigger={
+              <Button variant="ghost" size="sm">
+                Columns
+              </Button>
+            }
+          >
             {columns.map((column) => (
               <label key={column.key} className="choice">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={shown.has(column.key)}
                   onChange={(e) =>
                     setShown((was) => {
@@ -126,8 +135,8 @@ export function DataTable<T>({
                 {column.label}
               </label>
             ))}
-          </div>
-        </details>
+          </Popover>
+        </span>
       </div>
       {rows.length === 0 && empty !== undefined ? (
         empty
@@ -171,7 +180,7 @@ export function DataTable<T>({
               aria-label={label}
               aria-rowcount={order.length + 1}
               aria-colcount={visible.length}
-              className="grid"
+              className="data-grid"
               style={{ marginTop: range.before, marginBottom: range.after }}
             >
               <thead>
@@ -223,17 +232,12 @@ export function DataTable<T>({
           {(onOpen !== undefined || rowActions !== undefined) && current !== undefined && (
             <div className="table-foot">
               {rowActions?.(current) ?? (
-                <button
-                  type="button"
-                  className="button button-quiet"
-                  onClick={() => onOpen?.(current)}
-                >
+                <Button variant="secondary" onClick={() => onOpen?.(current)}>
                   Open the selected row
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="button button-quiet"
+              <Button
+                variant="secondary"
                 onClick={() =>
                   void navigator.clipboard?.writeText(
                     visible.map((c) => String(c.value(current) ?? "")).join("\t"),
@@ -241,7 +245,7 @@ export function DataTable<T>({
                 }
               >
                 Copy the selected row
-              </button>
+              </Button>
             </div>
           )}
         </>

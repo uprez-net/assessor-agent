@@ -3,39 +3,6 @@
  * tooltips, help and the glossary. Colour here always means a status, and always beside words.
  */
 
-/* Badges. */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--surface-2);
-  font-size: 0.86rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.badge-ok {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-.badge-warning {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-.badge-danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.badge-info {
-  background: var(--info-soft);
-  color: var(--info);
-}
-[data-theme="contrast"] .badge {
-  border-color: currentColor;
-}
-
 /* Cards, and the boxes that share their shape. */
 .cards {
   display: grid;
@@ -135,9 +102,7 @@
 .banner-next {
   margin: 0.3rem 0 0;
 }
-.banner .button {
-  margin-top: 0.75rem;
-}
+
 /* Notices sit in the layout, above the status strip, so they never cover a control. */
 .toasts {
   display: grid;
@@ -152,14 +117,9 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.toast .button {
-  min-height: 1.75rem;
-  background: transparent;
-  color: inherit;
-}
-
 /* Work in hand, and the CLI's own text. */
 .stages {
+  list-style: decimal;
   margin: 0.5rem 0;
   padding-left: 1.25rem;
 }

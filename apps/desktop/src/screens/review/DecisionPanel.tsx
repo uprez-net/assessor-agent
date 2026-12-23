@@ -6,6 +6,8 @@ import {
   RESPONSIBILITIES,
   type ReviewState,
 } from "@aa/ui/pure";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox, Radio, Textarea } from "#src/ui/input.tsx";
 
 /** Every outcome, by the number the outcome step takes (1 on). */
 const OUTCOMES = AssessmentOutcome.options;
@@ -24,12 +26,10 @@ const ESC: KeyPress = { input: "", escape: true };
 function Buttons({ press, next }: { press: DecisionPanelProps["press"]; next: string }) {
   return (
     <div className="form-actions">
-      <button type="button" className="button" onClick={() => press(ENTER)}>
-        {next}
-      </button>
-      <button type="button" className="button button-quiet" onClick={() => press(ESC)}>
+      <Button onClick={() => press(ENTER)}>{next}</Button>
+      <Button variant="secondary" onClick={() => press(ESC)}>
         Cancel
-      </button>
+      </Button>
     </div>
   );
 }
@@ -50,8 +50,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
           </legend>
           {OUTCOMES.map((outcome, index) => (
             <label key={outcome} className="choice">
-              <input
-                type="radio"
+              <Radio
                 name="outcome"
                 checked={mode.choice === index}
                 onChange={() => press({ input: String(index + 1) })}
@@ -69,7 +68,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
             Justification for {mode.outcome}
             {mode.action !== "accept" && <span className="required"> (required)</span>}
           </label>
-          <textarea
+          <Textarea
             id="review-reason"
             rows={4}
             value={mode.text}
@@ -86,8 +85,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
             <legend className="panel-title">{label}</legend>
             {RESPONSIBILITIES.map((choice, index) => (
               <label key={choice ?? "none"} className="choice">
-                <input
-                  type="radio"
+                <Radio
                   name="responsibility"
                   checked={mode.choice === index}
                   onChange={() => press({ input: String(index) })}
@@ -104,8 +102,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
             <legend className="panel-title">{label}</legend>
             {METHODS.map((method, index) => (
               <label key={method} className="choice">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={mode.draft.methods.includes(method)}
                   onChange={() => press({ input: String(index + 1) })}
                 />
@@ -120,7 +117,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
           <label htmlFor="review-detail" className="field-label">
             {label}
           </label>
-          <textarea
+          <Textarea
             id="review-detail"
             rows={mode.step === "remediationDue" ? 1 : 3}
             value={mode.text}
@@ -144,9 +141,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
               </div>
             ))}
           </dl>
-          <button type="button" className="button" onClick={() => press(ESC)}>
-            Close
-          </button>
+          <Button onClick={() => press(ESC)}>Close</Button>
         </section>
       );
     case "saving":

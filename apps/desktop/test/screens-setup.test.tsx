@@ -233,7 +233,7 @@ describe("setup in its own pane, step by step (#260)", () => {
     expect(failed).toContain("Check again");
     expect(shown("warning")).toContain("Needs attention");
     expect(shown("info")).toContain("Not contacted");
-    expect(shown("plain")).not.toContain("badge");
+    expect(shown("plain")).not.toContain("data-tone");
     for (const result of Object.values(RESULT_LOOK)) expect(result.words).not.toBe("");
   });
 
@@ -256,7 +256,7 @@ describe("setup in its own pane, step by step (#260)", () => {
     expect(html.indexOf("Create your first engagement")).toBeLessThan(
       html.indexOf("Label continue"),
     );
-    expect(html).toContain('class="button"><svg');
+    expect(html).toMatch(/<button[^>]*data-variant="default"[^>]*><svg/);
   });
 
   test("the wizard starts from setup's provider, at NC for a hosted one", () => {
