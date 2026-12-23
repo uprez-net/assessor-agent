@@ -17,7 +17,7 @@ import { markdownParser } from "#src/markdown.ts";
 import { MEDIA, OCR_MEDIA_TYPES } from "#src/media-types.ts";
 import type { OcrEngine } from "#src/ocr/engine.ts";
 import { imageLeafParsers } from "#src/ocr/image-parser.ts";
-import { pdfParser } from "#src/pdf.ts";
+import { pdfLeafParser, pdfParser } from "#src/pdf.ts";
 import { resolveMediaType } from "#src/sniff.ts";
 import { textPlainParser } from "#src/text-plain.ts";
 import { ExpansionBudget } from "#src/tree/budget.ts";
@@ -46,7 +46,10 @@ export const LEAF_PARSERS: readonly LeafParser[] = [
  * OCR pack) the image leaves too. Without one, images are recorded as `needs_ocr`.
  */
 export function parseLeaves(ocr?: OcrEngine): readonly LeafParser[] {
-  return ocr === undefined ? LEAF_PARSERS : [...LEAF_PARSERS, ...imageLeafParsers(ocr)];
+  if (ocr === undefined) return LEAF_PARSERS;
+  // With OCR, the PDF leaf reads pages that have no text from their images (#271).
+  const others = LEAF_PARSERS.filter((leaf) => leaf.mediaType !== pdfParser.mediaType);
+  return [...others, pdfLeafParser(ocr), ...imageLeafParsers(ocr)];
 }
 
 /** Parsers of files that hold other files. */

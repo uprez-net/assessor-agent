@@ -42,6 +42,21 @@ export const KeywordOnlyReason = z.enum([
 export type KeywordOnlyReason = z.infer<typeof KeywordOnlyReason>;
 
 /**
+ * Why the keyword leg ran alone, as the spec asks the output to say: one line, the same in the
+ * search, memory, ingest and answer output of the terminal and the app (#269).
+ */
+export const KEYWORD_ONLY: Readonly<Record<KeywordOnlyReason, string>> = {
+  requested: "keyword search only, as --keyword-only asked",
+  not_configured:
+    "keyword search only, no embedding model configured (aa model set --role embeddings)",
+  model_unavailable: "keyword search only, the embedding model could not be reached",
+  index_mismatch:
+    "keyword search only, the vector index was built with another embedding model or profile, or before v0.5.0: run aa index rebuild (in the app, Rebuild the search index) to search by meaning again",
+  model_setup_failed:
+    "keyword search only, the embedding model could not be set up (its API key was not found; aa model test --role embeddings --engagement <id> says more)",
+};
+
+/**
  * How a query's terms combine: `all` (every term and phrase must be in the chunk; `aa search`'s
  * default) or `any` (at least one; ranked by bm25, for natural-language queries).
  */

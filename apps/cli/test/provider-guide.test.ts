@@ -106,7 +106,6 @@ describe("docs/providers.md", () => {
       allowEndpoint(policy, lan, {}),
       allowEndpoint(policy, local, proxy),
       checkEmbeddingsProvider("anthropic"),
-      checkEmbeddingsProvider("openrouter"),
       // The key lookups (#128): a named variable unset, an empty keychain, no keychain at all.
       await resolveApiKey(keyed({ from: "env", variable: "SYNTHETIC_UNSET_KEY" }), {
         keyStore: memoryKeyStore(),

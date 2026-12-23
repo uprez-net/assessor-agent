@@ -205,7 +205,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
             <input
               id={`${id}-model`}
               value={form.model}
-              placeholder="Asked next if left empty"
+              placeholder="Chosen next from the provider's list if left empty"
               onChange={(e) => set({ model: e.target.value })}
             />
           </Row>

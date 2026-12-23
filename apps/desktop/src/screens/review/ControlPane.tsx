@@ -49,7 +49,12 @@ export function ControlPane({ item }: { item: ReviewItem }) {
       )}
       <h3 className="panel-title">Evidence</h3>
       {item.evidence.length === 0 && <p className="empty">No evidence cited.</p>}
-      <div className="review-evidence">
+      <section
+        className="review-evidence"
+        aria-label="Evidence cited"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)
+        tabIndex={0}
+      >
         {item.evidence.map((chunk) => (
           <section
             key={`${chunk.file}:${chunk.text.length}:${chunk.spans[0]?.start ?? 0}`}
@@ -78,7 +83,7 @@ export function ControlPane({ item }: { item: ReviewItem }) {
             </p>
           </section>
         ))}
-      </div>
+      </section>
     </div>
   );
 }

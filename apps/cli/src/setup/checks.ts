@@ -5,13 +5,13 @@ import {
   ModelEndpointUrl as EndpointSchema,
   err,
   type ModelEndpointUrl,
-  type ModelName,
+  type ModelInfo,
   type ModelProvider,
   ok,
   type Result,
   type SetupAnswers,
 } from "@aa/core";
-import { isHostedEndpoint, listModels, providerProfile } from "@aa/llm";
+import { isHostedEndpoint, listModelInfo, providerProfile } from "@aa/llm";
 import type { Env } from "#src/data-root.ts";
 import { checkKeychain } from "#src/doctor/host-checks.ts";
 import type { DoctorCheck, DoctorReport } from "#src/doctor/report.ts";
@@ -29,8 +29,8 @@ export interface ServerChoice {
 export interface ServerCheck extends ServerChoice {
   readonly status: CheckStatus;
   readonly detail: string;
-  /** The models it offers, when it could be asked. */
-  readonly models: readonly ModelName[];
+  /** The models it offers, with their kind, limits and state, when it could be asked (#265). */
+  readonly models: readonly ModelInfo[];
 }
 
 const NEEDS_ENDPOINT = aaError(
@@ -79,7 +79,7 @@ export async function checkServer(choice: ServerChoice, env: Env): Promise<Serve
       models: [],
     };
   }
-  const listed = await listModels(
+  const listed = await listModelInfo(
     { provider: choice.provider, baseUrl: choice.endpoint },
     {
       policy: { classification: "TS", allowHosted: false, insecureLan: false },
@@ -88,11 +88,12 @@ export async function checkServer(choice: ServerChoice, env: Env): Promise<Serve
     },
   );
   if (!listed.ok) return { ...choice, status: "failed", detail: listed.error.message, models: [] };
+  const { models } = listed.value;
   return {
     ...choice,
     status: "ok",
-    detail: `reachable; it offers ${listed.value.length} model${listed.value.length === 1 ? "" : "s"}`,
-    models: listed.value,
+    detail: `reachable; it offers ${models.length} model${models.length === 1 ? "" : "s"}`,
+    models,
   };
 }
 

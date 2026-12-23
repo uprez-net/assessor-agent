@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { PROPOSE_PROMPT, type VersionedPrompt } from "@aa/agent";
+import { PROPOSE_PROMPTS, type VersionedPrompt } from "@aa/agent";
 import { normaliseQuote, PromptVersion, TIER_DEFAULTS, TuningResult } from "@aa/core";
 import {
   completion,
@@ -24,9 +24,11 @@ const labels = unwrap(await readLabels(LABELS_DIR));
 const byId = new Map(labels.controls.map((control) => [control.ismId as string, control]));
 
 /** A second prompt version, only for this test: the mock model answers well when it sees it. */
+/** The first shipped proposal prompt (propose@1), which the stand-in model answers carelessly. */
+const PROPOSE_V1 = PROPOSE_PROMPTS[0] as VersionedPrompt;
 const CAREFUL: VersionedPrompt = {
   version: PromptVersion.parse("propose@2"),
-  text: `${PROPOSE_PROMPT.text}\nCAREFUL`,
+  text: `${PROPOSE_V1.text}\nCAREFUL`,
 };
 
 /** The labelled answer where a shown span holds the labelled quote; else No visibility. */
@@ -91,7 +93,7 @@ describe("runTuning", () => {
       entry("gpu-server", local, { tier: "gpu-server" }),
     );
     const result = unwrap(
-      await runTuning({ matrix, prompts: [PROPOSE_PROMPT, CAREFUL], controls: "all", env: {} }),
+      await runTuning({ matrix, prompts: [PROPOSE_V1, CAREFUL], controls: "all", env: {} }),
     );
     TuningResult.parse(result);
     expect(result.dryRun).toBe(false);
@@ -138,7 +140,7 @@ describe("runTuning", () => {
     server = mockModelServer();
     server.script(...Array.from({ length: 40 }, () => status(404)));
     const matrix = matrixOf(false, entry("laptop", localEndpoint(server.baseUrl)));
-    const failed = await runTuning({ matrix, prompts: [PROPOSE_PROMPT], env: {} });
+    const failed = await runTuning({ matrix, prompts: [PROPOSE_V1], env: {} });
     expect(failed.ok ? undefined : failed.error).toEqual({
       code: "USER_NOT_FOUND",
       message:

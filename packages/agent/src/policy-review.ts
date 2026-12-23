@@ -1,13 +1,24 @@
-import { type AnswerDraft, PlainDate, type PolicyReviewClaim } from "@aa/core";
+import { type AnswerPartDraft, PlainDate, type PolicyReviewClaim } from "@aa/core";
 import type { supporting } from "@aa/guards";
 import { type FrontField, frontFieldValue } from "@aa/rules";
 
 const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
 const DATED_CUTOFF = /\b(?:as[ -]of|assessment (?:date|cutoff))\s*:?\s*(\d{4}-\d{2}-\d{2})\b/gi;
 const POLICY = /\b(?:polic(?:y|ies)|procedure|revision)\b/i;
-const ASSESSMENT =
-  /\b(?:current|overdue|up.to.date|approved|approval|in (?:effect|force)|valid|superseded|appl(?:y|ies|icable)|effective(?:ness)?|expired)\b/i;
+/**
+ * Words that ask about a document's approval, review, currency or expiry (#273, A1). "Apply",
+ * "valid" and "effective" are not among them: "does the policy apply to contractors?" asks what
+ * the policy says, not whether it is in date.
+ */
+const REVIEW_STATE =
+  /\b(?:current(?:ly)?|overdue|up.to.date|out.of.date|approved|approval|unapproved|review(?:ed|s)?|superseded|expir(?:y|ed|es)|lapsed)\b/i;
+/** A part that opens with a yes or a no answers the state the question asks about ("Yes."). */
+const DIRECT_ANSWER = /^\W*(?:yes|no)\b/i;
 
+/**
+ * The cutoff the question is judged at: `explicit` (`--as-of`), else the one date the question
+ * names, else undefined, for the caller's default (the engagement's assessment date or today).
+ */
 export function assessmentCutoff(question: string, explicit?: PlainDate): PlainDate | undefined {
   if (explicit !== undefined) return explicit;
   const named = [...question.matchAll(DATED_CUTOFF)].map((match) => match[1]);
@@ -15,12 +26,14 @@ export function assessmentCutoff(question: string, explicit?: PlainDate): PlainD
   return dates.size === 1 ? PlainDate.safeParse([...dates][0]).data : undefined;
 }
 
-/** Whether the question or the answer assesses a policy's approval or review currency. */
-function policyReviewNeeded(question: string, answer: string, asOf?: PlainDate): boolean {
-  const text = `${question}\n${answer}`;
-  return (
-    POLICY.test(text) && (ASSESSMENT.test(text) || (asOf !== undefined && /\breview\b/i.test(text)))
-  );
+/**
+ * Whether the question asks about a policy's or procedure's approval, review, currency or expiry
+ * (#273, A1), and an answer part states such a state, in words or as a direct yes or no: then the
+ * part must carry claims that verify.
+ */
+function policyReviewNeeded(question: string, part: string): boolean {
+  const states = REVIEW_STATE.test(part) || DIRECT_ANSWER.test(part);
+  return POLICY.test(question) && REVIEW_STATE.test(question) && states;
 }
 
 const values = (lines: readonly string[], field: FrontField) =>
@@ -104,10 +117,10 @@ function correction(reviews: readonly CitedReview[], cutoff: PlainDate): string 
   return [...sentences, effectiveness].join(" ");
 }
 
-/** How a draft's review claims compare with the fields its citations state. */
+/** How a part's review claims compare with the fields its citations state. */
 export type PolicyReviewCheck =
   | { readonly kind: "kept" }
-  | { readonly kind: "corrected"; readonly answer: string }
+  | { readonly kind: "corrected"; readonly correction: string }
   | { readonly kind: "unverified" };
 
 const KEPT: PolicyReviewCheck = { kind: "kept" };
@@ -115,13 +128,13 @@ const UNVERIFIED: PolicyReviewCheck = { kind: "unverified" };
 
 /**
  * Checks every review claim against its verified citation's own fields at the cutoff. Claims that
- * all agree keep the draft's answer; a claim that contradicts its fields has the answer replaced
- * by the conclusion those fields support; no claim, or one whose citation does not state its
- * fields unambiguously, is unverified, and the answer is withheld.
+ * all agree keep the part; a claim that contradicts its fields adds the conclusion those fields
+ * support as a correction beside the part (#273, A3); no claim, or one whose citation was refused
+ * or does not state its fields unambiguously, is unverified.
  */
 function checkClaims(
   claims: readonly PolicyReviewClaim[],
-  evidence: readonly Verified[],
+  evidence: readonly (Verified | undefined)[],
   cutoff: PlainDate,
 ): PolicyReviewCheck {
   if (claims.length === 0) return UNVERIFIED;
@@ -134,23 +147,24 @@ function checkClaims(
   }
   if (claims.every(({ citation, reviewState }) => reviews.get(citation)?.state === reviewState))
     return KEPT;
-  return { kind: "corrected", answer: correction([...reviews.values()], cutoff) };
+  return { kind: "corrected", correction: correction([...reviews.values()], cutoff) };
 }
 
 /**
- * The review check of a draft (#250). Its claims are checked whenever it makes them, so a claim
- * that contradicts its cited fields is always corrected. An answer that assesses a policy's
- * approval or review currency must also be backed by claims that verify at a known cutoff, or it
- * is withheld; any other answer is kept when its claims cannot be checked.
+ * The review check of one part of an answer (#250, #273). Its claims are checked whenever it
+ * makes them, so a claim that contradicts its cited fields is always corrected. A part that gives
+ * a policy's review state, for a question that asks for one, must also be backed by claims that
+ * verify at the cutoff, or it is withheld; any other part is kept when its claims cannot be
+ * checked. `evidence` holds each of the part's citations, by index, verified or undefined.
  */
 export function checkPolicyReview(
   question: string,
-  draft: AnswerDraft,
-  evidence: readonly Verified[],
+  part: Pick<AnswerPartDraft, "text" | "claims">,
+  evidence: readonly (Verified | undefined)[],
   asOf: PlainDate | undefined,
 ): PolicyReviewCheck {
-  const needed = policyReviewNeeded(question, draft.answer, asOf);
-  const claims = draft.claims ?? [];
+  const needed = policyReviewNeeded(question, part.text);
+  const claims = part.claims ?? [];
   if (asOf === undefined || claims.length === 0) return needed ? UNVERIFIED : KEPT;
   const check = checkClaims(claims, evidence, asOf);
   return check.kind === "unverified" && !needed ? KEPT : check;

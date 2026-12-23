@@ -12,3 +12,4 @@ One file per decision, numbered in order (`0001-platform-spike.md`, ...). Each r
 - [0008](0008-phase-10-followups.md): guards, rules, search and memory follow-ups (Phase 10).
 - [0009](0009-installers.md): one-shot installers for every platform, unsigned for now, and `aa setup` (Phase 13).
 - [0010](0010-desktop-app.md): a desktop app (Tauri, React) over the `aa` binary as a sidecar, and the P6 amendment for it (Phase 14).
+- [0011](0011-answers-providers-ingest.md): answers in parts (ask@4), provider model lists, embedding profiles and a forced index rebuild, richer ingestion, and lucide-react (v0.5.0).

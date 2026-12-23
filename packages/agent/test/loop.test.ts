@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { aaError, MAX_TOOL_CALLS, Proposal } from "@aa/core";
-import { assessControl, assessControls, PROPOSE_PROMPT } from "#src/index.ts";
+import { type AgentLoop, assessControl, assessControls, PROPOSE_PROMPT } from "#src/index.ts";
 import {
   CONFIG,
+  CONTROL,
   FINDING,
   fixtureLoop,
   GOOD,
@@ -147,6 +148,48 @@ describe("assessControl: gather, propose, verify, record", () => {
     const { loop } = fixtureLoop([{ error: down }, { draft: GOOD }], { tools: false });
     const result = await assessControls(loop, [ISM, ISM]);
     expect(result.ok && result.value.map((p) => p.status)).toEqual(["failed", "proposed"]);
+  });
+
+  test("assessControls with --parallel keeps the controls' order when they finish out of order (BUILD-SPEC Concurrency)", async () => {
+    const ids = ["ISM-0001", "ISM-0002", "ISM-0003"];
+    const replies = ids.map(() => ({ draft: GOOD }));
+    const { loop, recorded } = fixtureLoop(replies, { tools: false, parallel: 3 });
+    // Each control's model call waits for the one after it, so they finish last to first.
+    const gates = ids.map(() => Promise.withResolvers<void>());
+    gates.at(-1)?.resolve();
+    const chat = (async (request: Parameters<AgentLoop["llm"]["chat"]>[0]) => {
+      const content = request.messages[1]?.content;
+      const at = ids.indexOf(
+        JSON.parse(typeof content === "string" ? content : "{}").control.ismId,
+      );
+      await gates[at]?.promise;
+      const reply = await loop.llm.chat(request);
+      gates[at - 1]?.resolve();
+      return reply;
+    }) as AgentLoop["llm"]["chat"];
+    const parallel: AgentLoop = {
+      ...loop,
+      llm: { ...loop.llm, chat },
+      sources: {
+        ...loop.sources,
+        control: (ismId) => (ids.includes(ismId) ? { ...CONTROL, ismId } : undefined),
+      },
+    };
+    const result = await assessControls(parallel, ids);
+    expect(recorded.map((p) => p.ismId)).toEqual([...ids].reverse());
+    expect(result.ok && result.value.map((p) => [p.ismId, p.status])).toEqual(
+      ids.map((id) => [id, "proposed"]),
+    );
+  });
+
+  test("assessControls stops at an error: no control starts after it", async () => {
+    const { loop, recorded, model } = fixtureLoop([{ draft: GOOD }, { draft: GOOD }], {
+      tools: false,
+    });
+    const result = await assessControls(loop, [ISM, "ISM-9999", ISM]);
+    expect(result.ok ? null : result.error.code).toBe("USER_NOT_FOUND");
+    expect(recorded).toHaveLength(1);
+    expect(model.requests).toHaveLength(1);
   });
 
   test("assessControls runs each control in turn", async () => {

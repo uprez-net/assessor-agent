@@ -1,0 +1,43 @@
+From: Ben Ito <ben@example.test>
+To: Ann Lee <ann@example.test>
+Subject: FW: Firewall change
+Date: Thu, 5 Nov 2026 08:30:00 +1100
+Message-ID: <msg-9@example.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mix"
+
+--mix
+Content-Type: multipart/related; boundary="rel"
+
+--rel
+Content-Type: text/html; charset=utf-8
+
+<p>Please review the firewall change below.</p><img src="cid:logo@example.test">
+<p>-----Original Message-----<br>From: Change Board<br>Sent: Wednesday, 4 November 2026 17:00<br>Subject: Firewall change</p><p>CHG-12 opens port 443 to the synthetic portal.</p>
+--rel
+Content-Type: image/png
+Content-ID: <logo@example.test>
+Content-Disposition: inline; filename="logo.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
+--rel--
+--mix
+Content-Type: application/ms-tnef
+Content-Disposition: attachment; filename="winmail.dat"
+Content-Transfer-Encoding: base64
+
+eJ8+IgAAAAA=
+--mix
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Disposition: attachment; filename="smime.p7s"
+Content-Transfer-Encoding: base64
+
+MIAGCSqGSIb3DQEHAqCAMIACAQE=
+--mix
+Content-Type: text/plain; charset=utf-8
+Content-Disposition: attachment; filename="change-record.txt"
+
+CHG-12 approved by the change board on 4 November 2026.
+--mix--
+

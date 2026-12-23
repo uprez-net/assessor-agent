@@ -189,9 +189,10 @@ export class AppController {
     }));
   }
 
-  /** Clear conversation: nothing of it is kept. */
+  /** Clear conversation: nothing of it is kept, the engine's follow-up turns included. */
   clearConversation(): void {
     this.state.set((state) => ({ ...state, conversation: [] }));
+    void this.request({ request: "clearConversation" });
   }
 
   /** Drops blocks of output by title, such as `aa init`'s text with the recovery code once shown. */

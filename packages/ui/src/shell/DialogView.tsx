@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { EditorLine } from "#src/shell/EditorLine.tsx";
 import { EMPTY_EDITOR, editKey, editorOf, insert } from "#src/shell/editor.ts";
 import { formKey, formPaste, formState, MAX_FIELD_CHARS } from "#src/shell/form.ts";
+import { choiceText } from "#src/shell/fuzzy.ts";
 import { appKeyOf } from "#src/shell/ink-keys.ts";
 import { SelectView } from "#src/shell/SelectView.tsx";
 import { type SelectState, selectKey, selectState } from "#src/shell/select.ts";
@@ -95,8 +96,6 @@ function TextDialog({ dialog, width, color, onAnswer, onActivity }: Props<"text"
   );
 }
 
-const choiceText = (choice: Choice) => `${choice.label} ${choice.hint ?? ""}`;
-
 function SelectDialog({ dialog, width, rows, color, onAnswer, onActivity }: Props<"select">) {
   const choices: Choice[] = [
     ...dialog.choices,
@@ -135,7 +134,7 @@ function SelectDialog({ dialog, width, rows, color, onAnswer, onActivity }: Prop
       {typing === null ? (
         <SelectView
           state={list}
-          rowOf={(c) => ({ label: c.label, hint: c.hint })}
+          rowOf={(c) => ({ label: c.label, hint: c.hint, badges: c.badges })}
           width={width - 4}
           color={color}
           filterPlaceholder="Type to filter"

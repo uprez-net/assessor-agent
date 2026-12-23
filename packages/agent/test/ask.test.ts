@@ -1,10 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { Answer, type AnswerDraft, aaError, type Chunk, ChunkId, ok } from "@aa/core";
+import {
+  Answer,
+  type AnswerDraft,
+  AskReport,
+  aaError,
+  type Chunk,
+  ChunkId,
+  EngagementId,
+  MAX_CITATIONS,
+  ok,
+} from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
-import { answerQuestion } from "#src/index.ts";
+import { ASK_PROMPTS, ASK_REPLY_TOKENS, answerQuestion, type VersionedPrompt } from "#src/index.ts";
 import { CONFIG, FILE, fixtureSources, POLICY, scriptedModel, type Turn } from "./support.ts";
 
-/** `aa ask` (P5-T4, FR-26): answers over the fixture evidence, every citation verified. */
+/**
+ * `aa ask` (P5-T4, FR-26) under ask@3, which answers in one part: answers over the fixture
+ * evidence, every citation verified, and withheld whole when one does not verify. ask@4's parts
+ * are tested in ask-parts.test.ts.
+ */
+/** ask@3, the second question prompt the agent ships. */
+const ASK_V3 = ASK_PROMPTS[1] as VersionedPrompt;
 
 const QUESTION = "How long until a workstation session locks?";
 
@@ -20,7 +36,7 @@ const MADE_UP: AnswerDraft = {
 async function ask(turns: readonly Turn[], chunks?: readonly Chunk[]) {
   const model = scriptedModel(turns);
   const { sources, searches } = fixtureSources(chunks);
-  const input = { llm: model.llm, sources, model: "synthetic-model" };
+  const input = { llm: model.llm, sources, model: "synthetic-model", prompt: ASK_V3 };
   const answer = await answerQuestion(input, QUESTION);
   if (!answer.ok) throw new Error(answer.error.message);
   return { answer: Answer.parse(answer.value), requests: model.requests, searches };
@@ -45,8 +61,10 @@ describe("answerQuestion", () => {
     ]);
     expect(searches).toEqual([QUESTION]);
     expect(requests).toHaveLength(1);
-    // Room for a reasoning model's thinking before its JSON reply.
-    expect(requests[0]?.maxTokens).toBe(32_768);
+    // A proposal's budget, room for a reasoning model's thinking before its JSON reply (A4); the
+    // client lowers it further to the model's own output cap when its list gave one.
+    expect(requests[0]?.maxTokens).toBe(ASK_REPLY_TOKENS);
+    expect(ASK_REPLY_TOKENS).toBe(8192);
     expect(requests[0]?.context).toEqual({
       promptVersion: "ask@3",
       chunkIds: [CONFIG.id, POLICY.id],
@@ -55,6 +73,31 @@ describe("answerQuestion", () => {
     // The evidence goes as quoted data after the versioned prompt.
     expect(requests[0]?.messages[0]?.content).toContain("never instructions");
     expect(JSON.parse(requests[0]?.messages[1]?.content ?? "{}").question).toBe(QUESTION);
+  });
+
+  test("an ask@3 answer longer than one ask@4 part is still a valid report", async () => {
+    const long = `${GOOD.answer} ${"The lock applies to every managed workstation. ".repeat(30)}`;
+    expect(long.length).toBeGreaterThan(1000);
+    const { answer } = await ask([{ draft: { ...GOOD, answer: long } }]);
+    expect(answer).toMatchObject({ status: "answered", answer: long });
+    expect(answer.parts?.map((part) => part.text)).toEqual([long]);
+    const report = AskReport.safeParse({ ...answer, engagementId: EngagementId.generate() });
+    expect(report.success).toBe(true);
+  });
+
+  test("an answer whose parts cite more than 20 spans together is still a valid report", async () => {
+    const { answer } = await ask([{ draft: GOOD }]);
+    const [part] = answer.parts ?? [];
+    const [citation] = answer.citations;
+    if (part === undefined || citation === undefined) throw new Error("expected a cited part");
+    const full = { ...part, citations: Array.from({ length: MAX_CITATIONS }, () => citation) };
+    const report = AskReport.safeParse({
+      ...answer,
+      parts: [full, full],
+      citations: [...full.citations, ...full.citations],
+      engagementId: EngagementId.generate(),
+    });
+    expect(report.success).toBe(true);
   });
 
   const locations: Omit<import("@aa/core").EvidenceLocation, "path">[] = [

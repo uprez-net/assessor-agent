@@ -1,28 +1,15 @@
-import type { FieldValues, GuiPrompt, GuiPromptAnswer } from "@aa/core";
+import type { FieldValues } from "@aa/core";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
-
-export interface PromptDialogProps {
-  readonly prompt: GuiPrompt;
-  readonly onAnswer: (answer: GuiPromptAnswer) => void;
-}
-
-/** A question drawn in a page instead of a dialog (#260): its own label and button words. */
-export interface PromptFormProps extends PromptDialogProps {
-  /** The field's label; "Answer" in a dialog, whose title asks the question. */
-  readonly label?: string | undefined;
-  readonly submitLabel?: string | undefined;
-  readonly cancelLabel?: string | undefined;
-}
+import { cancel, type PromptDialogProps, type PromptFormProps } from "#src/kit/prompt-props.ts";
+import { SelectPrompt } from "#src/kit/SelectPrompt.tsx";
 
 /** A danger confirm's button names the act: the question's words up to its question mark. */
 export const actOf = (title: string): string => {
   const words = title.split("?")[0]?.trim() ?? "";
   return words === "" || words.length > 60 ? "Yes, go ahead" : words;
 };
-
-const cancel: GuiPromptAnswer = { ok: false };
 
 export function TextPrompt({
   prompt,
@@ -68,85 +55,6 @@ export function TextPrompt({
           </span>
         )}
       </div>
-      <div className="form-actions">
-        <button type="submit" className="button">
-          {submitLabel}
-        </button>
-        <button type="button" className="button button-quiet" onClick={() => onAnswer(cancel)}>
-          {cancelLabel}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function SelectPrompt({
-  prompt,
-  onAnswer,
-  label,
-  submitLabel = "Choose",
-  cancelLabel = "Cancel",
-}: PromptFormProps) {
-  const choices = prompt.choices ?? [];
-  const [picked, setPicked] = useState(
-    typeof prompt.initial === "string" ? prompt.initial : (choices[0]?.value ?? ""),
-  );
-  const [own, setOwn] = useState("");
-  const custom = "\u0001custom";
-  return (
-    <form
-      className="form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onAnswer({ ok: true, value: picked === custom ? own : picked });
-      }}
-    >
-      <fieldset className="choices">
-        <legend className={label === undefined ? "visually-hidden" : "field-label"}>
-          {label ?? prompt.title}
-        </legend>
-        {choices.map((choice) => (
-          <label key={choice.value} className="choice">
-            <input
-              type="radio"
-              name={`prompt-${prompt.promptId}`}
-              value={choice.value}
-              checked={picked === choice.value}
-              onChange={() => setPicked(choice.value)}
-            />
-            <span>{choice.label}</span>
-            {choice.hint !== undefined && <span className="choice-hint">{choice.hint}</span>}
-          </label>
-        ))}
-        {prompt.custom !== undefined && (
-          <label className="choice">
-            <input
-              type="radio"
-              name={`prompt-${prompt.promptId}`}
-              checked={picked === custom}
-              onChange={() => setPicked(custom)}
-            />
-            <span>{prompt.custom}</span>
-          </label>
-        )}
-      </fieldset>
-      {picked === custom && (
-        <div className="field">
-          <label className="field-label" htmlFor={`prompt-${prompt.promptId}-own`}>
-            Your own value
-          </label>
-          <input
-            id={`prompt-${prompt.promptId}-own`}
-            value={own}
-            onChange={(e) => setOwn(e.target.value)}
-          />
-        </div>
-      )}
-      {prompt.error !== undefined && (
-        <p className="field-problem" role="alert">
-          {prompt.error}
-        </p>
-      )}
       <div className="form-actions">
         <button type="submit" className="button">
           {submitLabel}

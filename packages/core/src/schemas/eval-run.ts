@@ -44,6 +44,8 @@ export const AnswerMetrics = z.strictObject({
   retrievalRecall: EvalRatio,
   factualCorrectness: EvalRatio,
   withheld: EvalRatio,
+  /** Answers shown in part, the parts whose citations did not verify withheld (ask@4, #273). */
+  partial: EvalRatio,
   retrievalMisses: Count,
   guardRejections: Count,
   providerFailures: Count,

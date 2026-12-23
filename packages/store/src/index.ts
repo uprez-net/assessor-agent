@@ -49,6 +49,7 @@ export {
 } from "#src/search-index.ts";
 export {
   type EngagementStore,
+  MAX_GET_MANY,
   openStore,
   type StoreOptions,
   type TableRecord,
@@ -56,6 +57,7 @@ export {
 } from "#src/store.ts";
 // The audit table and the seal writer are under `@aa/store/audit`, for `@aa/audit` only.
 export {
+  CHUNK_CONTEXTS_TABLE,
   CHUNKS_TABLE,
   CONTROL_DETAILS_TABLE,
   DECISIONS_TABLE,

@@ -7,8 +7,9 @@ import {
 import { setupNextStep } from "@aa/ui/pure";
 import { Badge } from "#src/kit/Badge.tsx";
 import { Icon } from "#src/kit/icons.tsx";
-import type { PromptDialogProps } from "#src/kit/PromptDialog.tsx";
-import { PromptDialog, SelectPrompt, TextPrompt } from "#src/kit/PromptDialog.tsx";
+import { PromptDialog, TextPrompt } from "#src/kit/PromptDialog.tsx";
+import type { PromptDialogProps } from "#src/kit/prompt-props.ts";
+import { SelectPrompt } from "#src/kit/SelectPrompt.tsx";
 import { ProviderCards } from "#src/screens/setup/ProviderCards.tsx";
 import {
   isMovePrompt,

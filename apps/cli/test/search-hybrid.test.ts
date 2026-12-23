@@ -53,13 +53,14 @@ describe("aa search, hybrid (P3-T2)", () => {
     expect(first).toMatchObject({ mode: "hybrid", embedded: Object.keys(PACK).length });
     expect(first.keywordOnly).toBeUndefined();
     expect(first.hits[0]?.path).toBe("evidence/policies/mfa.txt");
-    // The query went first, with the instruction; then the chunks, as they are.
+    // The query went first, then the chunks; a model of no known family takes no prefix on
+    // either (its embedding profile is generic, decision 0011).
     expect(server.requests.map((request) => request.path)).toEqual([
       "/v1/embeddings",
       "/v1/embeddings",
     ]);
     expect(inputs(0)).toHaveLength(1);
-    expect(inputs(0)[0]).toMatch(/^Instruct: .*\nQuery: multi-factor authentication$/s);
+    expect(inputs(0)[0]).toBe("multi-factor authentication");
     expect(inputs(1).some((text) => text.includes("ISM-1690"))).toBe(true);
 
     // The next search embeds the query alone. The vector leg ranks every chunk, so the hits hold

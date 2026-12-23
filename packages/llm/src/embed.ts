@@ -1,9 +1,12 @@
 import {
   aaError,
+  EMBEDDING_DIMENSIONS,
   type EmbedReply,
   type EmbedRequest,
+  embeddingProfileFor,
   err,
   MAX_EMBED_TEXTS,
+  type ModelEndpoint,
   ModelServerText,
   ok,
   type Result,
@@ -12,6 +15,7 @@ import type { OpenAI } from "openai/client";
 import { z } from "zod";
 import type { Observed } from "#src/call.ts";
 import { ReplyShapeError } from "#src/failure.ts";
+import { providerProfile } from "#src/provider-registry.ts";
 
 /**
  * The OpenAI `/v1/embeddings` wire format: the request for an `EmbedRequest`, and the reply
@@ -76,6 +80,21 @@ function orderedVectors(wire: WireEmbeddings, count: number): Float32Array[] {
   return vectors as Float32Array[];
 }
 
+/**
+ * The `dimensions` an embeddings request asks for (#268, decision 0011): the stored length, for a
+ * Matryoshka model whose profile takes the field, at a provider that forwards it; else none, and
+ * the server's full vector is shortened (or kept whole) when it is stored.
+ */
+export function dimensionsFor(
+  endpoint: Pick<ModelEndpoint, "provider" | "model">,
+): number | undefined {
+  const profile = embeddingProfileFor(endpoint.model);
+  const asks = profile.matryoshka && profile.dimensionsField;
+  return asks && providerProfile(endpoint.provider).embeddingDimensions
+    ? EMBEDDING_DIMENSIONS
+    : undefined;
+}
+
 export interface Embedded extends Observed {
   readonly reply: EmbedReply;
 }
@@ -87,12 +106,19 @@ export interface Embedded extends Observed {
  */
 export async function embedAttempt(
   client: OpenAI,
-  model: string,
+  endpoint: Pick<ModelEndpoint, "provider" | "model">,
   texts: readonly string[],
   signal: AbortSignal,
 ): Promise<Embedded> {
+  const { model } = endpoint;
+  const dimensions = dimensionsFor(endpoint);
   const raw = await client.embeddings.create(
-    { model, input: [...texts], encoding_format: "float" },
+    {
+      model,
+      input: [...texts],
+      encoding_format: "float",
+      ...(dimensions !== undefined && { dimensions }),
+    },
     { signal },
   );
   const wire = WireEmbeddings.parse(raw);

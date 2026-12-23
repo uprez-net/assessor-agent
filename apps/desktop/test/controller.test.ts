@@ -92,4 +92,18 @@ describe("the app controller", () => {
     transport.menu("about");
     expect(app.ui.get().dialog).toEqual({ kind: "about" });
   });
+
+  test("Clear conversation empties it and has the engine drop its follow-up turns", async () => {
+    const transport = fakeTransport();
+    transport.reply = () => [];
+    const app = new AppController(transport, memoryStorage(done));
+    app.state.set((state) => ({
+      ...state,
+      conversation: [{ id: 1, question: "Synthetic question?", errors: [], pending: false }],
+    }));
+    app.clearConversation();
+    await settle();
+    expect(app.state.get().conversation).toEqual([]);
+    expect(transport.sent.map((r) => r.request)).toEqual(["clearConversation"]);
+  });
 });

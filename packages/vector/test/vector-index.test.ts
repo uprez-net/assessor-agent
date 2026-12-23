@@ -16,7 +16,7 @@ const TEXTS = [
   `The ${CANARY} firewall rule blocks inbound traffic.`,
   "Backups are tested quarterly and stored offline.",
 ];
-const EXPECTED = headerFor("synthetic-embed", SERVER_MODEL, 64);
+const EXPECTED = unwrap(headerFor("synthetic-embed", SERVER_MODEL, 64));
 
 describe("the vector index", () => {
   test("embeds every chunk once, in batches, and finds the nearest chunk", async () => {
@@ -71,7 +71,7 @@ describe("the vector index", () => {
     const others = [
       { ...EXPECTED, model: "other-model" },
       { ...EXPECTED, serverModel: "other-server-model" },
-      headerFor("synthetic-embed", SERVER_MODEL, 32),
+      unwrap(headerFor("synthetic-embed", SERVER_MODEL, 32)),
     ];
     for (const other of others) {
       expect(await index.sync(wordEmbedder().embedder, other)).toEqual(err(INDEX_MISMATCH));
@@ -80,7 +80,7 @@ describe("the vector index", () => {
     unwrap(index.clear());
     expect(index.header).toBeNull();
     expect(index.size).toBe(0);
-    const small = headerFor("synthetic-embed", SERVER_MODEL, 32);
+    const small = unwrap(headerFor("synthetic-embed", SERVER_MODEL, 32));
     expect(unwrap(await index.sync(wordEmbedder(32).embedder, small))).toBe(4);
     expect(unwrap(await openVectorIndex(store, session)).header).toEqual(small);
   });

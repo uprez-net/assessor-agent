@@ -28,9 +28,15 @@ chat model is named for them. The `hosted` tier is recorded as rules-only, becau
 model the evaluation workflow tried missed the targets (#163). See "How the defaults are picked"
 below.
 
-`aa`'s search index stores Qwen3-Embedding vectors at 512 dimensions. If the
-embedding model or its dimensions change, `aa` refuses vector search until `aa index rebuild`
-re-embeds the evidence. Engagement memory (`aa memory`) needs no rebuild: each `aa memory search`
+`aa` knows each common embedding family's profile: the instruction or prefix its queries and
+documents need, and whether it was trained to be cut short (Matryoshka). Qwen3-Embedding,
+OpenAI text-embedding-3 and Gemini embedding vectors are stored at 512 dimensions; any other
+model's vectors (bge-small-en-v1.5's 384, or nomic-embed-text's 768, for example) are stored
+whole, up to 4,096. If the
+embedding model or its profile changes, `aa` refuses vector search until `aa index rebuild`
+re-embeds the evidence; keyword search keeps working meanwhile. **An index built by v0.4.0 or
+earlier needs one `aa index rebuild` after upgrading to v0.5.0** (in the desktop app: Rebuild the
+search index). Engagement memory (`aa memory`) needs no rebuild: each `aa memory search`
 embeds again any item whose embedding is of another model, or of an older text.
 
 ## Carrying files to the offline machine
@@ -135,6 +141,15 @@ wheel set prepared on a connected machine, copy the model folder, and start it w
   the engagement's endpoint answers and, over HTTPS, that its certificate is valid; it sends no
   key and no evidence.
 
+**Picking the model.** `aa init`, `aa model set` without `--model`, `aa setup`, the terminal app
+(Ctrl-O) and the desktop app read the server's model list and offer the models that fit the role:
+chat and reasoning models for chat, embedding models for embeddings. Each entry shows whether the
+server has it loaded, and its context window, parameters, quantisation and size where the server
+says (llama-server's `/v1/models` and `/props`, Ollama's `/api/tags`, `/api/ps` and `/api/show`,
+vLLM's `max_model_len`). `aa` only reads these lists: it never loads, unloads or pulls a model.
+Other… takes any name, and a name the list lacks is kept with a warning. A llama-server's
+`total_slots` caps `--parallel`, which stays at one request at a time unless you raise it.
+
 `aa init` asks for the local server's address only when the chat model runs on it: with
 `--provider` naming a hosted service or `openai-compatible`, no server address is asked. `aa setup`
 in the desktop app lists the hosted services as well, but never contacts one.
@@ -150,7 +165,7 @@ The recommendations come from one table in the code (`TIER_DEFAULTS` in `package
 results that justify it:
 
 1. It runs the model matrix on the synthetic evaluation pack once per proposal prompt version
-   (`propose@1` today) and records each model's ratio metrics: false "Effective" rate, citation
+   (`propose@1` and `propose@2`, which adds each chunk's context header, today) and records each model's ratio metrics: false "Effective" rate, citation
    precision and recall, outcome agreement, gap recall, guard failures.
 2. For each tier it keeps the candidates that meet the PRD's targets (false "Effective" under 1%,
    at least 90% of seeded gaps found, something cited, no "Effective" without a citation) and are
@@ -161,11 +176,12 @@ results that justify it:
 3. A dry run (an offline stand-in model) changes nothing: it only checks the plumbing.
 
 The committed results are in `packages/eval/tuning/results.json` and `results.md`, and a test keeps
-`TIER_DEFAULTS` equal to what they pick. Today they record one real run, the `Evaluation (Gemini)`
-tuning run of 19 December 2026 on all 21 controls (#163): gemini-3.1-flash-lite agreed on 61.9%
-of outcomes but proposed "Effective" for 80% of the controls labelled otherwise (9.5% of all
-controls by the PRD's own measure) and found 22.2% of the gaps, so the `hosted` tier is recorded
-as rules-only until a model meets the targets. The local tiers have no recorded run and stay
+`TIER_DEFAULTS` equal to what they pick. Today they record one real run on all 21 controls, rerun on 22 December 2026 for v0.5.0 (#272)
+with both prompt versions. With `propose@1`, gemini-3.1-flash-lite agreed on 57.1% of outcomes
+but proposed "Effective" for 70% of the controls labelled otherwise (4.8% of all controls by the
+PRD's own measure) and found 33.3% of the gaps. With `propose@2` it agreed on 61.9%, at 80% (9.5%)
+false "Effective" and 22.2% of the gaps. Neither meets the targets, so the `hosted` tier is
+recorded as rules-only until a model does. The local tiers have no recorded run and stay
 provisional.
 
 To record a real run, a maintainer either dispatches the `Evaluation (Gemini)` workflow with

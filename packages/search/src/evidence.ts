@@ -1,4 +1,4 @@
-import { type Embedder, type ModelName, ok, type Result } from "@aa/core";
+import { type Embedder, type KeywordOnlyReason, type ModelName, ok, type Result } from "@aa/core";
 import type { EngagementSession } from "@aa/crypto";
 import type { EngagementStore } from "@aa/store";
 import { hybridSearch } from "#src/hybrid.ts";
@@ -44,7 +44,8 @@ async function exactHits(
 /**
  * Evidence search for text that is not a typed query (a control's statement, the agent's own
  * search, an evaluation topic): any of the text's words, hybrid when `embedding` is given and
- * the vector leg is ready, otherwise the keyword leg alone. Text with no words finds nothing.
+ * the vector leg is ready, otherwise the keyword leg alone, said to `onKeywordOnly` with why
+ * (#269). Text with no words finds nothing.
  * The caller syncs the keyword index first; the vector leg syncs itself.
  */
 export const evidenceSearch =
@@ -53,6 +54,7 @@ export const evidenceSearch =
     session: EngagementSession,
     keyword: KeywordIndex,
     embedding: EvidenceEmbedding | null,
+    onKeywordOnly?: (reason: KeywordOnlyReason) => void,
   ): SearchEvidence =>
   async (text, limit, settings) => {
     const query = anyWordQuery(text);
@@ -65,6 +67,7 @@ export const evidenceSearch =
         ? null
         : await prepareVectorLeg(store, session, embedding.embedder, embedding.model, text);
     if (leg !== null && !leg.ok) return leg;
+    if (leg !== null && !leg.value.ready) onKeywordOnly?.(leg.value.reason);
     const broad = await (leg?.value.ready
       ? hybridSearch(store, keyword, leg.value, query, options)
       : keyword.search(query, options));

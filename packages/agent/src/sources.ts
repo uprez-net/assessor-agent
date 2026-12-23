@@ -72,3 +72,23 @@ export const spanData = (chunk: Chunk, files: ReadonlyMap<EvidenceFileId, string
   file: files.get(chunk.fileId) ?? "unknown",
   text: chunk.text,
 });
+
+/**
+ * A chunk with where it sits, for prompts from propose@2 and ask@4 on (#272): its page and its
+ * context header (file, title, section, sheet and columns, or an email's subject, sender, date
+ * and thread), built by code at ingest. The model reads them as metadata; a quote is still
+ * checked against `text` alone.
+ */
+export const placedSpanData = (
+  hit: { readonly chunk: Chunk; readonly context?: string | undefined },
+  files: ReadonlyMap<EvidenceFileId, string>,
+) => {
+  const { spanId, file, text } = spanData(hit.chunk, files);
+  return {
+    spanId,
+    file,
+    ...(hit.chunk.page === undefined ? {} : { page: hit.chunk.page }),
+    ...(hit.context === undefined ? {} : { context: hit.context }),
+    text,
+  };
+};

@@ -101,6 +101,10 @@ describe("ModelName", () => {
     "qwen3:32b",
     "anthropic/claude-sonnet-4",
     "Qwen/Qwen3-32B-GGUF:Q4_K_M",
+    // Vercel AI Gateway ids are creator/model.
+    "openai/text-embedding-3-small",
+    "anthropic/claude-haiku-4.5",
+    "alibaba/qwen3-embedding-0.6b",
   ])("accepts %p", (name) => expect(ModelName.safeParse(name).success).toBe(true));
 
   test.each(["", " gpt", "gpt 4", "-x", "a\nb", "m".repeat(201)])("refuses %p", (name) => {

@@ -71,7 +71,7 @@ jobs:
   # The nightly skips a commit that passed a nightly in the last 7 days (docs/ci.md).
   scope:
     name: scope
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
       contents: read
@@ -91,7 +91,7 @@ jobs:
     name: verify
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     outputs:
       signing: ${{ env.SIGNING_EVENT }}
@@ -134,7 +134,7 @@ jobs:
   build:
     name: clean build (${{ matrix.build }})
     needs: verify
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -166,7 +166,7 @@ jobs:
   reproducible:
     name: reproducible (compare SHA-256)
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -206,7 +206,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, target: bun-darwin-arm64 }
+          - { runner: blacksmith-6vcpu-macos-26, target: bun-darwin-arm64 }
           - { runner: macos-15-intel, target: bun-darwin-x64 }
     env:
       AA: dist/release/${{ matrix.target }}/aa
@@ -269,7 +269,7 @@ jobs:
       !cancelled() && github.event_name != 'schedule'
       && needs.reproducible.result == 'success' && needs.hardened-runtime.result == 'success'
       && needs.sign.result == (needs.verify.outputs.signing == 'true' && 'success' || 'skipped')
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     outputs:
       name: ${{ steps.name.outputs.name }}
@@ -350,16 +350,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, target: bun-linux-x64, binary: aa }
-          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, binary: aa }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, target: bun-linux-x64, binary: aa }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, target: bun-linux-arm64, binary: aa }
           - { runner: macos-15-intel, target: bun-darwin-x64, binary: aa }
-          - { runner: macos-15, target: bun-darwin-arm64, binary: aa }
-          - { runner: windows-latest, target: bun-windows-x64, binary: aa.exe }
+          - { runner: blacksmith-6vcpu-macos-26, target: bun-darwin-arm64, binary: aa }
+          - { runner: blacksmith-4vcpu-windows-2025, target: bun-windows-x64, binary: aa.exe }
           - { runner: windows-11-arm, target: bun-windows-arm64, binary: aa.exe }
           # The musl builds follow INSTALL.md's Alpine steps: checksums on the host, then aa in
           # alpine:3 with --network none (#113). The sandbox check is left to the glibc rows.
-          - { runner: ubuntu-24.04, target: bun-linux-x64-musl, binary: aa, musl: true }
-          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64-musl, binary: aa, musl: true }
+          - {
+              runner: blacksmith-4vcpu-ubuntu-2404,
+              target: bun-linux-x64-musl,
+              binary: aa,
+              musl: true,
+            }
+          - {
+              runner: blacksmith-4vcpu-ubuntu-2404-arm,
+              target: bun-linux-arm64-musl,
+              binary: aa,
+              musl: true,
+            }
     defaults:
       run:
         shell: bash
@@ -482,13 +492,13 @@ jobs:
       matrix:
         include:
           - family: linux
-            runner: ubuntu-24.04
+            runner: blacksmith-4vcpu-ubuntu-2404
             targets: --target bun-linux-x64 --target bun-linux-arm64 --target bun-linux-x64-musl --target bun-linux-arm64-musl
           - family: macos
-            runner: macos-15
+            runner: blacksmith-6vcpu-macos-26
             targets: --target bun-darwin-arm64 --target bun-darwin-x64
           - family: windows
-            runner: windows-latest
+            runner: blacksmith-4vcpu-windows-2025
             targets: --target bun-windows-x64 --target bun-windows-arm64
     defaults:
       run:
@@ -600,13 +610,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, target: bun-linux-x64, family: linux }
-          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, family: linux }
-          - { runner: ubuntu-24.04, target: bun-linux-x64-musl, family: linux, musl: true }
-          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64-musl, family: linux, musl: true }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, target: bun-linux-x64, family: linux }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, target: bun-linux-arm64, family: linux }
+          - {
+              runner: blacksmith-4vcpu-ubuntu-2404,
+              target: bun-linux-x64-musl,
+              family: linux,
+              musl: true,
+            }
+          - {
+              runner: blacksmith-4vcpu-ubuntu-2404-arm,
+              target: bun-linux-arm64-musl,
+              family: linux,
+              musl: true,
+            }
           - { runner: macos-15-intel, target: bun-darwin-x64, family: macos }
-          - { runner: macos-15, target: bun-darwin-arm64, family: macos }
-          - { runner: windows-latest, target: bun-windows-x64, family: windows }
+          - { runner: blacksmith-6vcpu-macos-26, target: bun-darwin-arm64, family: macos }
+          - { runner: blacksmith-4vcpu-windows-2025, target: bun-windows-x64, family: windows }
           - { runner: windows-11-arm, target: bun-windows-arm64, family: windows }
     defaults:
       run:
@@ -848,7 +868,7 @@ jobs:
     if: >-
       !cancelled() && needs.bundle-check.result == 'success'
       && needs.installer-check.result == 'success'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -886,7 +906,7 @@ jobs:
     needs: [verify, draft, draft-installers]
     if: needs.verify.outputs.signing == 'true' && needs.draft-installers.result == 'success'
     environment: release
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     env:
       HAS_MINISIGN: ${{ secrets.MINISIGN_SECRET_KEY != '' }}
@@ -987,7 +1007,7 @@ jobs:
     if: >-
       !cancelled() && needs.verify.outputs.signing == 'true'
       && needs.draft-installers.result == 'success' && needs.sign-sums.result == 'success'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     permissions:
       contents: write

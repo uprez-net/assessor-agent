@@ -17,7 +17,14 @@ import {
 } from "#src/tui/action.ts";
 import { opened } from "#src/tui/actions/opened.ts";
 import { chat } from "#src/tui/chat.ts";
-import { controlsField, outField, parseControls, parsedField } from "#src/tui/fields.ts";
+import {
+  controlsField,
+  outField,
+  parallelField,
+  parseControls,
+  parsedField,
+  withParallel,
+} from "#src/tui/fields.ts";
 
 const GROUP = "Analysis";
 /** The session's memory of the assessor's name, so each review does not ask again. */
@@ -28,18 +35,15 @@ const map: TuiAction = {
   slash: "map",
   keywords: "aa map propose outcomes proposals",
   restField: "controls",
-  fields: [controlsField("Controls", "leave empty for every control in scope")],
+  fields: [controlsField("Controls", "leave empty for every control in scope"), parallelField],
   async run(context, values) {
     const engagement = opened(context);
     const wanted = parsedField(values, "controls", "Controls", parseControls);
     if (!wanted.ok) return showError(context, "Map", wanted.error);
+    const deps = withParallel(context.deps, values);
+    if (!deps.ok) return showError(context, "Map", deps.error);
     context.work.stage("Running the deterministic rules");
-    report(
-      context,
-      "Map",
-      await mapControls(engagement, context.deps, wanted.value),
-      renderMapText,
-    );
+    report(context, "Map", await mapControls(engagement, deps.value, wanted.value), renderMapText);
   },
 };
 
@@ -71,6 +75,7 @@ const gaps: TuiAction = {
       hint: "YYYY-MM-DD",
     },
     outField("Also write to", "a new .md or .xlsx file"),
+    parallelField,
   ],
   async run(context, values) {
     const engagement = opened(context);
@@ -80,8 +85,10 @@ const gaps: TuiAction = {
     if (!asOf.ok) return showError(context, "Gaps", asOf.error);
     const out = parsedField(values, "out", "Also write to", parseOut);
     if (!out.ok) return showError(context, "Gaps", out.error);
+    const deps = withParallel(context.deps, values);
+    if (!deps.ok) return showError(context, "Gaps", deps.error);
     context.work.stage("Running the deterministic rules");
-    const result = await findGaps(engagement, context.deps, {
+    const result = await findGaps(engagement, deps.value, {
       asOf: asOf.value ?? today(context.deps.clock),
       out: out.value,
       limit: flagOf(values, "rulesOnly") ? undefined : (limit.value ?? GAP_CONTROLS),

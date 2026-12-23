@@ -1,5 +1,14 @@
 import { Classification, EXIT_CODE, err, type IngestReport, ok, type Result } from "@aa/core";
-import { checkEvidencePath, checkIngestOptions, ingestEvidence, sandboxParser } from "@aa/ingest";
+import {
+  checkEvidencePath,
+  checkIngestOptions,
+  FILE_PEAK_BYTES,
+  INGEST_MEMORY_BYTES,
+  ingestEvidence,
+  MAX_PARSE_WORKERS,
+  parseWorkersOf,
+  sandboxParser,
+} from "@aa/ingest";
 import { mediaTypeForName } from "@aa/parse";
 import { openKeywordIndex } from "@aa/search";
 import { type Command, Option } from "@commander-js/extra-typings";
@@ -7,9 +16,16 @@ import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { loadManifest } from "#src/engagement/manifest.ts";
 import { closeEngagement, type OpenEngagement, openEngagement } from "#src/engagement/session.ts";
 import { notStored, renderIngestText } from "#src/ingest/render.ts";
-import { ENGAGEMENT_HELP, JSON_HELP } from "#src/options.ts";
+import {
+  ENGAGEMENT_HELP,
+  JSON_HELP,
+  PARALLEL_HELP,
+  parseParallel,
+  wholeNumberUpTo,
+} from "#src/options.ts";
 import { reportError, writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
+import { embedChunks, stoppedEmbedding } from "#src/search/embed-chunks.ts";
 
 /** The exit status of a process ended by SIGINT, as a shell reports it. */
 const INTERRUPTED = 130;
@@ -17,8 +33,8 @@ const INTERRUPTED = 130;
 /** Shows `done of total` on one line of an interactive stderr; nothing anywhere else. */
 function progressLine(enabled: boolean) {
   return {
-    show: (done: number, total: number) => {
-      if (enabled) process.stderr.write(`\r  ingesting ${done} of ${total} files`);
+    show: (done: number, total: number, what = "ingesting", unit = "files") => {
+      if (enabled) process.stderr.write(`\r\u001b[2K  ${what} ${done} of ${total} ${unit}`);
     },
     clear: () => {
       if (enabled) process.stderr.write("\r\u001b[2K");
@@ -51,12 +67,29 @@ export interface IngestRequest {
   readonly includeHidden: boolean;
   readonly signal: AbortSignal;
   readonly onProgress: (done: number, total: number) => void;
+  /** False for `--no-embed`: the new chunks are left for the first search to embed. */
+  readonly embed: boolean;
+  /** `--parallel N`: embedding calls at once. */
+  readonly parallel?: number | undefined;
+  /** `--parse-workers N`: files read and parsed at once (#270). */
+  readonly parseWorkers?: number | undefined;
+  /** Chunks embedded so far, of how many. */
+  readonly onEmbedProgress?: ((done: number, total: number) => void) | undefined;
 }
+
+/** `--parse-workers`: what it does and what each worker costs in memory (decision 0011). */
+/** Parses `--parse-workers <n>`: 1 to `MAX_PARSE_WORKERS`. */
+export const parseWorkers = wholeNumberUpTo(MAX_PARSE_WORKERS);
+
+export const PARSE_WORKERS_HELP = `files read and parsed at once, 1 to ${MAX_PARSE_WORKERS} (default ${parseWorkersOf(undefined)}, within the ${INGEST_MEMORY_BYTES / 1_000_000} MB memory budget; each more adds up to ${FILE_PEAK_BYTES / 1_000_000} MB)`;
 
 /**
  * Takes the evidence at `request.path` into the open engagement and, unless stopped, adds the new
- * chunks to the keyword index. A failed index step leaves the stored evidence as it is: the report
- * carries its code as a warning, and the next search indexes the chunks (#127).
+ * chunks to the keyword index and embeds them with the configured embeddings model (#269), so the
+ * first question does not embed the corpus. A failed index or embedding step leaves the stored
+ * evidence as it is: the report says why, and the next search picks up what is missing (#127).
+ * A stop during embedding starts no new batches. A security refusal from the embeddings model is
+ * the error, with the evidence still stored.
  */
 export async function ingestInto(
   opened: OpenEngagement,
@@ -75,10 +108,23 @@ export async function ingestInto(
     clock: deps.clock,
     signal: request.signal,
     onProgress: ({ done, total }) => request.onProgress(done, total),
+    parseWorkers: request.parseWorkers,
   });
   if (!ingested.ok || request.signal.aborted) return ingested;
   const indexed = await indexChunks(opened);
-  return ok(afterIndexing(ingested.value, indexed));
+  const report = afterIndexing(ingested.value, indexed);
+  if (request.signal.aborted) {
+    if (!request.embed) return ok(report);
+    const stopped = stoppedEmbedding(opened);
+    return stopped.ok ? ok({ ...report, ...stopped.value }) : stopped;
+  }
+  const { parallel } = request;
+  const embedded = await embedChunks(opened, { ...deps, parallel }, !request.embed, {
+    parallel,
+    onProgress: request.onEmbedProgress,
+    signal: request.signal,
+  });
+  return embedded.ok ? ok({ ...report, ...embedded.value }) : embedded;
 }
 
 /**
@@ -96,8 +142,8 @@ export async function ingestInto(
  * listed, and stay as they are); 1 when the run stopped early (`complete: false`) or left files
  * or folders `not_stored` (unreadable, replaced or changed while read, or a parse that failed for
  * the machine's sake), which running the same command again tries again (a parse that fails for
- * the machine's sake on `MAX_INGEST_ATTEMPTS` runs is then stored as failed); 130 on a second
- * Ctrl-C.
+ * the machine's sake on `MAX_INGEST_ATTEMPTS` runs is then stored as failed); 2 when the
+ * embeddings model was refused for security (the evidence stays stored); 130 on a second Ctrl-C.
  */
 export function registerIngest(program: Command, deps: CommandDeps): void {
   program
@@ -113,6 +159,12 @@ export function registerIngest(program: Command, deps: CommandDeps): void {
     )
     .option("--from <supplier>", "who supplied the evidence, such as the client's ISSO")
     .option("--include-hidden", "also take files and folders whose names start with a dot")
+    .option(
+      "--no-embed",
+      "leave the new chunks for the first search to embed (default: embed them now, if an embeddings model is set)",
+    )
+    .option("--parallel <n>", PARALLEL_HELP, parseParallel)
+    .option("--parse-workers <n>", PARSE_WORKERS_HELP, parseWorkers)
     .option("--recovery", "unlock with the recovery code instead of the keychain or passphrase")
     .option("--data-dir <path>", DATA_DIR_HELP)
     .option("--json", JSON_HELP)
@@ -155,6 +207,10 @@ export function registerIngest(program: Command, deps: CommandDeps): void {
         includeHidden: options.includeHidden === true,
         signal: stop.signal,
         onProgress: (done, total) => progress.show(done, total),
+        embed: options.embed,
+        parallel: options.parallel,
+        parseWorkers: options.parseWorkers,
+        onEmbedProgress: (done, total) => progress.show(done, total, "embedding", "chunks"),
       });
       progress.clear();
       process.off("SIGINT", onInterrupt);

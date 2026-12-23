@@ -124,6 +124,10 @@ const READERS: ReadonlyMap<MediaType, (bytes: Uint8Array) => ImageSize | undefin
   [MEDIA.tiff, tiffSize],
 ]);
 
+/** True for a picture wider, taller or larger than the image limits allow. */
+export const breaksImageLimits = ({ width, height }: ImageSize, limits: ParseLimits): boolean =>
+  Math.max(width, height) > limits.maxImageSide || width * height > limits.maxImagePixels;
+
 /**
  * The size an image's header declares, checked against the image limits before anything decodes
  * it. A header that cannot be read, or that declares no pixels, is unreadable; a picture wider,
@@ -138,9 +142,5 @@ export function checkImageSize(
   if (size === undefined || size.width === 0 || size.height === 0) {
     return err(PARSE_ERRORS.unreadable);
   }
-  const { width, height } = size;
-  if (Math.max(width, height) > limits.maxImageSide || width * height > limits.maxImagePixels) {
-    return err(PARSE_ERRORS.imageLimit);
-  }
-  return ok(size);
+  return breaksImageLimits(size, limits) ? err(PARSE_ERRORS.imageLimit) : ok(size);
 }

@@ -6,20 +6,18 @@ import {
   aaError,
   err,
   ModelEndpoint,
+  ModelEndpointUrl,
+  type ModelFacts,
   type ModelProvider,
   map,
   ok,
   type Result,
 } from "@aa/core";
-import { providerProfile } from "@aa/llm";
+import { providerProfile, readEnvironment } from "@aa/llm";
 import type { Env } from "#src/data-root.ts";
-import {
-  BASE_URL_HELP,
-  KEY_HELP,
-  keyVariableHelp,
-  keyVariableUnset,
-  MODEL_HELP,
-} from "#src/model/explain.ts";
+import { BASE_URL_HELP, KEY_HELP, keyVariableHelp, keyVariableUnset } from "#src/model/explain.ts";
+import { askModel } from "#src/model/model-question.ts";
+import type { Listing } from "#src/model/offered.ts";
 import type { Prompter } from "#src/prompt/prompter.ts";
 
 /** What asking for a model needs: the prompter, the environment the key is read from, warnings. */
@@ -32,6 +30,8 @@ export interface ChoiceDeps {
 /** The options that choose one role's model (`aa model set`, and `aa init` for chat). */
 export interface ModelChoiceOptions {
   readonly model?: string | undefined;
+  /** The facts of `model`, when it was picked from its provider's list elsewhere. */
+  readonly facts?: ModelFacts | undefined;
   readonly baseUrl?: string | undefined;
   /** `--key-env <VAR>`: the environment variable read for the key at run time. */
   readonly keyEnv?: string | undefined;
@@ -50,6 +50,18 @@ const BAD_CHOICE = aaError(
   "USER_INVALID_ARGUMENT",
   "The model choice is invalid: check the base URL (http(s), no user name, query or fragment), the model name and the key variable (A-Z, 0-9 and _, not AA_)",
 );
+
+/**
+ * The key a listing of the provider's models is sent with: the one just typed, or the value of
+ * the variable named, read only when the name passes `ApiKeyEnvVar` (never an `AA_` variable);
+ * never a keychain read before the choice is made.
+ */
+export function listingKey(source: ApiKeySource, typedKey: ApiKey | null, env: Env): ApiKey | null {
+  if (typedKey !== null) return typedKey;
+  if (source.from !== "env" || !ApiKeyEnvVar.safeParse(source.variable).success) return null;
+  const value = readEnvironment(env, source.variable);
+  return value.ok ? value.value : null;
+}
 
 /** The given value, else the answer at the terminal, else `missing`. */
 const given = (
@@ -143,8 +155,10 @@ async function keyOf(
 
 /**
  * One role's endpoint for `provider`, from the options and, at a terminal, the questions they
- * leave open: base URL (the registry's unless `openai-compatible`), model name, key source. The
- * caller checks the whole configuration (`checkConfig`) before anything is stored. A key
+ * leave open, in order: base URL (the registry's unless `openai-compatible`), key source, then
+ * the model, picked from what the provider lists for the role when `listing` is given (#267).
+ * A model picked from the list keeps its facts (limits and request options) with the endpoint.
+ * The caller checks the whole configuration (`checkConfig`) before anything is stored. A key
  * variable that is not set where aa runs now is warned about, so the first model call does not
  * fail without saying why.
  */
@@ -152,20 +166,31 @@ export async function askModelChoice(
   provider: ModelProvider,
   options: ModelChoiceOptions,
   deps: ChoiceDeps,
+  listing?: Listing,
 ): Promise<Result<ModelChoice>> {
   const { prompter } = deps;
   const baseUrl = await baseUrlOf(provider, options, prompter);
   if (!baseUrl.ok) return baseUrl;
-  const question = { message: "Model name", help: MODEL_HELP };
-  const model = await given(options.model, prompter, question, needs("--model"));
-  if (!model.ok) return model;
+  const url = ModelEndpointUrl.safeParse(baseUrl.value.trim());
+  if (!url.success) return err(BAD_CHOICE);
   const key = await keyOf(provider, options, prompter);
   if (!key.ok) return key;
+  const question = {
+    endpoint: { provider, baseUrl: url.data },
+    apiKey: listingKey(key.value.source, key.value.typedKey, deps.env),
+    prompter,
+    warn: deps.warn,
+  };
+  const named =
+    options.model === undefined ? undefined : { name: options.model, facts: options.facts };
+  const model = await askModel(question, named, listing);
+  if (!model.ok) return model;
   const endpoint = ModelEndpoint.safeParse({
     provider,
-    baseUrl: baseUrl.value.trim(),
-    model: model.value.trim(),
+    baseUrl: url.data,
+    model: model.value.name.trim(),
     apiKey: key.value.source,
+    ...(model.value.facts !== undefined && { facts: model.value.facts }),
   });
   if (!endpoint.success) return err(BAD_CHOICE);
   const { apiKey } = endpoint.data;

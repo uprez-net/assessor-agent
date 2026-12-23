@@ -5,6 +5,7 @@ import {
   type ModelEndpoint,
   type ModelRole,
   map,
+  parallelOf,
   type Result,
 } from "@aa/core";
 import { createLlmClient, type Environment, type RetryPolicy, resolveApiKey } from "@aa/llm";
@@ -14,6 +15,8 @@ import { activeConfig, checkConfig, endpointPolicy, engagementPolicy } from "#sr
 export interface ModelClientDeps {
   readonly keyStore: KeyStorePort;
   readonly env: Environment;
+  /** Model requests at once for this run (`--parallel N`, BUILD-SPEC Concurrency); 1 by default. */
+  readonly parallel?: number | undefined;
 }
 
 export interface ModelClientOptions {
@@ -57,6 +60,8 @@ export async function modelClient(
       return engagement.log.append("assessor", event);
     },
     env: deps.env,
+    // Never more at once than the local server has slots for, when its list said (#265).
+    parallel: parallelOf(deps.parallel, endpoint.facts?.serverSlots),
     ...(options.retry !== undefined && { retry: options.retry }),
   });
   return map(client, (port) => ({ port, endpoint }));

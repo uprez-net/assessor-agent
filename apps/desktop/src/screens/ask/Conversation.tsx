@@ -1,10 +1,29 @@
-import { askAnswerNotice, askCitationLocationText } from "@aa/core";
+import {
+  type AnswerPart as AnswerPartReport,
+  askAnswerNotice,
+  askCitationLocationText,
+  askCutoffText,
+  CORRECTION_LABEL,
+  KEYWORD_ONLY,
+  type KeywordOnlyReason,
+} from "@aa/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { CitationChip } from "#src/kit/Citation.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
+
+/** The one line saying the evidence search ran by keyword alone, and why (#269). */
+function SearchNote({ reason }: { reason: KeywordOnlyReason | undefined }) {
+  if (reason === undefined) return null;
+  return (
+    <p className="turn-meta">
+      <span className="tone-label">Note: </span>
+      {KEYWORD_ONLY[reason]}.
+    </p>
+  );
+}
 
 function Answer({ turn }: { turn: Turn }) {
   if (turn.pending) return <p className="turn-pending">Checking every quote against its source…</p>;
@@ -17,19 +36,51 @@ function Answer({ turn }: { turn: Turn }) {
         ))}
       </>
     );
-  if (report.status !== "answered" || report.answer === undefined)
+  if (report.parts === undefined || report.parts.length === 0)
     return (
-      <p className="turn-refused">
-        <span className="tone-label">Note: </span>
-        {askAnswerNotice(report)}
-        {report.error !== undefined && ` ${report.error.message}`}
-      </p>
+      <>
+        <p className="turn-refused">
+          <span className="tone-label">Note: </span>
+          {askAnswerNotice(report)}
+          {report.error !== undefined && ` ${report.error.message}`}
+        </p>
+        <SearchNote reason={report.keywordOnly} />
+      </>
     );
   return (
     <>
-      <p className="turn-answer">{report.answer}</p>
+      {report.parts.map((part) => (
+        <AnswerPart key={`${part.text}:${part.citations[0]?.span.chunkId}`} part={part} />
+      ))}
+      {report.notShown !== undefined && (
+        <p className="turn-meta">
+          <span className="tone-label">Not shown in the evidence: </span>
+          {report.notShown.join("; ")}
+        </p>
+      )}
+      {report.status === "partial" && (
+        <p className="turn-refused">
+          <span className="tone-label">Note: </span>
+          {askAnswerNotice(report)}
+        </p>
+      )}
+      <p className="turn-meta">
+        {report.citations.length} verified {report.citations.length === 1 ? "quote" : "quotes"} ·{" "}
+        {report.model}
+        {report.asOf !== undefined && ` · ${askCutoffText(report.asOf)}`}
+      </p>
+      <SearchNote reason={report.keywordOnly} />
+    </>
+  );
+}
+
+/** One part of an answer (#273): its words, a chip per verified quote, and the code's correction. */
+function AnswerPart({ part }: { part: AnswerPartReport }) {
+  return (
+    <div className="answer-part">
+      <p className="turn-answer">{part.text}</p>
       <p className="turn-sources">
-        {report.citations.map((citation) => (
+        {part.citations.map((citation) => (
           <CitationChip
             key={`${citation.span.chunkId}:${citation.span.start}`}
             quote={citation.span.quote}
@@ -37,11 +88,13 @@ function Answer({ turn }: { turn: Turn }) {
           />
         ))}
       </p>
-      <p className="turn-meta">
-        {report.citations.length} verified {report.citations.length === 1 ? "quote" : "quotes"} ·{" "}
-        {report.model}
-      </p>
-    </>
+      {part.correction !== undefined && (
+        <p className="turn-refused">
+          <span className="tone-label">{CORRECTION_LABEL}: </span>
+          {part.correction}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -96,6 +96,7 @@ describe("storeEvidence", () => {
     const failing = {
       chunk: async () => err(aaError("INTERNAL_IO", "The engagement database could not be read")),
       before: async () => err(aaError("INTERNAL_IO", "unexpected lookup")),
+      after: async () => err(aaError("INTERNAL_IO", "unexpected lookup")),
       kindOf: () => undefined,
     };
     expect(errorCode(await runGuards(draftCiting(ChunkId.generate()), failing))).toBe(
@@ -111,6 +112,7 @@ describe("storeEvidence", () => {
         return err(aaError("INTERNAL_IO", "unexpected lookup"));
       },
       before: async () => err(aaError("INTERNAL_IO", "unexpected lookup")),
+      after: async () => err(aaError("INTERNAL_IO", "unexpected lookup")),
       kindOf: () => undefined,
     };
     const report = unwrap(await runGuards(draftCiting("S1"), counting));

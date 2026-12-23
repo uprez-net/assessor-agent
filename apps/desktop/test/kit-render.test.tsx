@@ -71,4 +71,22 @@ describe("the component kit's markup", () => {
     expect(danger).toContain("Warning: ");
     expect(danger).toContain(">Delete memory item 7</button>");
   });
+
+  test("a long choice list, such as a provider's models, gets a filter and shows badges (#265)", () => {
+    const models = Array.from({ length: 12 }, (_, n) => ({
+      value: `synthetic-model-${n}`,
+      label: `synthetic-model-${n}`,
+      badges: n === 0 ? ["chat", "loaded"] : ["chat"],
+      hint: "128k context",
+    }));
+    const prompt = { promptId: 3, kind: "select", title: "Model", choices: models } as const;
+    const long = renderToStaticMarkup(<PromptDialog prompt={prompt} onAnswer={noop} />);
+    expect(long).toContain('aria-label="Filter the choices"');
+    expect(long).toContain("Type to filter 12 choices");
+    expect(long).toContain('class="badge badge-ok">loaded</span>');
+    expect(long).toContain("128k context");
+    const short = { ...prompt, promptId: 4, choices: models.slice(0, 3) };
+    const few = renderToStaticMarkup(<PromptDialog prompt={short} onAnswer={noop} />);
+    expect(few).not.toContain("Filter the choices");
+  });
 });

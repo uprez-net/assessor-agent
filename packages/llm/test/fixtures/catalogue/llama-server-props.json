@@ -1,0 +1,1 @@
+{"default_generation_settings":{"n_ctx":16384,"params":{"n_predict":-1}},"total_slots":4,"model_path":"/models/Qwen3-30B-A3B-Q4_K_M.gguf","modalities":{"vision":false},"chat_template":"","is_sleeping":false}

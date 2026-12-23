@@ -29,14 +29,9 @@ function merged(spans: TextSpan[]): TextSpan[] {
   return out;
 }
 
-/**
- * Finds the query's terms and phrases in `text` with the tokeniser that indexed it, so the spans
- * are exact positions in the stored chunk text (the keyword index itself keeps no positions).
- */
-export function matchText(text: string, query: KeywordQuery, match: SearchMatch): TextMatch {
-  const tokens = tokenise(text);
+/** The terms and phrases of `query` in `tokens`, and where each was found. */
+function findIn(tokens: readonly Token[], query: KeywordQuery, found: Set<string>): TextSpan[] {
   const terms = new Set(query.terms);
-  const found = new Set<string>();
   const spans: TextSpan[] = [];
   for (const [at, token] of tokens.entries()) {
     if (terms.has(token.text)) {
@@ -50,6 +45,24 @@ export function matchText(text: string, query: KeywordQuery, match: SearchMatch)
       spans.push({ start: token.start, end: last.end });
     }
   }
+  return spans;
+}
+
+/**
+ * Finds the query's terms and phrases in `text` with the tokeniser that indexed it, so the spans
+ * are exact positions in the stored chunk text (the keyword index itself keeps no positions).
+ * Words of the chunk's context header (#272), which the index also holds, count toward a hit but
+ * give no span: a span is always in the text quotes are checked against.
+ */
+export function matchText(
+  text: string,
+  query: KeywordQuery,
+  match: SearchMatch,
+  context?: string,
+): TextMatch {
+  const found = new Set<string>();
+  const spans = findIn(tokenise(text), query, found);
+  if (context !== undefined && context !== "") findIn(tokenise(context), query, found);
   const units = query.terms.length + query.phrases.length;
   const hit = match === "all" ? found.size === units : found.size > 0;
   return { spans: merged(spans), hit };

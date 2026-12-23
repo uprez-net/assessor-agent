@@ -15,6 +15,7 @@ export {
 export { unitVector } from "#src/quantise.ts";
 export {
   openVectorIndex,
+  type SyncOptions,
   type VectorHit,
   type VectorIndex,
   type VectorSearchOptions,

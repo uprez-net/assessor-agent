@@ -1,4 +1,11 @@
-import { type IngestProblem, type IngestReport, MB, quotedName } from "@aa/core";
+import {
+  type IngestProblem,
+  type IngestReport,
+  KEYWORD_ONLY,
+  KeywordOnlyReason,
+  MB,
+  quotedName,
+} from "@aa/core";
 
 const row = (label: string, value: string): string => `  ${label.padEnd(12)}${value}\n`;
 
@@ -16,6 +23,18 @@ const PROBLEM: Record<IngestProblem["status"], string> = {
   needs_ocr: "needs OCR",
   not_stored: "not stored",
 };
+
+/** The one line saying why the new chunks were not all embedded, and when they will be. */
+function notEmbeddedLine(why: NonNullable<IngestReport["notEmbedded"]>): string {
+  if (why === "requested")
+    return "Not embedded now (--no-embed): the first search embeds the new chunks.";
+  if (why === "stopped")
+    return "Not all embedded: the run was stopped. The next search embeds the rest.";
+  const reason = KeywordOnlyReason.safeParse(why);
+  return reason.success
+    ? `Not all embedded: ${KEYWORD_ONLY[reason.data]}. The next search tries again.`
+    : `Not all embedded: the embedding step failed (${why}). The evidence is stored; the next search tries again.`;
+}
 
 /** One problem line: what went wrong, then the path, quoted so its name cannot break the line. */
 const problemLine = (problem: IngestProblem) => {
@@ -55,6 +74,9 @@ export function renderIngestText(report: IngestReport): string {
     ),
     row("unchanged", `${report.unchanged} already stored`),
   ];
+  if (report.embedded !== undefined) {
+    lines.push(row("embedded", `${count(report.embedded, "chunk")} for search by meaning`));
+  }
   if (report.discarded > 0) {
     lines.push(
       row("discarded", `${count(report.discarded, "copy", "copies")} left by an interrupted run`),
@@ -63,6 +85,7 @@ export function renderIngestText(report: IngestReport): string {
   if (report.problems.length > 0) {
     lines.push(`\n${lookHeading(report.problems)}\n`, ...report.problems.map(problemLine));
   }
+  if (report.notEmbedded !== undefined) lines.push(`\n${notEmbeddedLine(report.notEmbedded)}\n`);
   if (report.notIndexed !== undefined) {
     lines.push(
       `\nThe evidence is stored, but the keyword index was not updated (${report.notIndexed}). The next aa search indexes the new chunks.\n`,

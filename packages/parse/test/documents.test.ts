@@ -3,7 +3,7 @@ import { PARSE_LIMITS } from "@aa/core";
 import { unzipSync } from "fflate";
 import { docxParser } from "#src/docx.ts";
 import { PDFJS_OPTIONS, pdfParser } from "#src/pdf.ts";
-import { xlsxParser } from "#src/xlsx.ts";
+import { sheetLabel, xlsxParser } from "#src/xlsx.ts";
 import { readFixture } from "./support/fixtures.ts";
 import { simplePdf } from "./support/pdf-writer.ts";
 import { storedZip } from "./support/zip-builder.ts";
@@ -65,5 +65,21 @@ describe("DOCX and XLSX", () => {
       await parser.parse(bytes);
       expect(bytes).toEqual(copy);
     }
+  });
+});
+
+describe("a sheet's context (#272, #274)", () => {
+  test("names its columns from the first row with two cells or more, under a title row", async () => {
+    const { writeXlsx } = await import("hucre");
+    const rows = [["Synthetic endpoint export"], ["Host", "Encryption"], ["ws-0001", "On"]];
+    const bytes = await writeXlsx({ sheets: [{ name: "Endpoints", rows }] });
+    const output = await xlsxParser.parse(bytes);
+    if (!output.ok) throw new Error(output.error.message);
+    expect(output.value.segments[0]?.label).toBe("Sheet Endpoints · columns: Host | Encryption");
+  });
+
+  test("names no columns when no early row has two cells", () => {
+    expect(sheetLabel("Notes", undefined)).toBe("Sheet Notes");
+    expect(sheetLabel("Notes", "Only a note")).toBe("Sheet Notes");
   });
 });

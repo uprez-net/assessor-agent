@@ -6,7 +6,7 @@
  * loop reads to one unlocked engagement; `answerQuestion` answers a question over the evidence
  * with verified citations (`aa ask`, P5-T4).
  */
-export { type AskInput, answerQuestion } from "#src/ask.ts";
+export { ASK_REPLY_TOKENS, type AskInput, answerQuestion } from "#src/ask.ts";
 export {
   type AgentLoop,
   assessControl,
@@ -16,9 +16,11 @@ export {
 export {
   ASK_PROMPT,
   ASK_PROMPTS,
+  answersInParts,
   PROPOSE_PROMPT,
   PROPOSE_PROMPTS,
   parsePrompt,
+  proposeReadsPlacedSpans,
   type VersionedPrompt,
 } from "#src/prompts.ts";
 export { type Proposed, type ProposeStep, proposeAndVerify } from "#src/propose.ts";
@@ -28,6 +30,7 @@ export {
   type EngagementSourcesInput,
   engagementSources,
   findingsFor,
+  placedSpanData,
   spanData,
 } from "#src/sources.ts";
 export { AGENT_TOOLS, type ToolBox, type ToolScope, toolBox } from "#src/tools.ts";

@@ -2,6 +2,7 @@ import {
   type AaError,
   aaError,
   type GuardCheck,
+  isSecurity,
   type LlmCallContext,
   type LlmMessage,
   type LlmPort,
@@ -55,9 +56,6 @@ export interface Proposed {
  * part of the same limit on thinking first, and at 2048 GLM-5.4 was cut off on every control.
  */
 export const MAX_REPLY_TOKENS = 8192;
-
-/** A security refusal (a hosted provider refused, say) ends the run; other model errors do not. */
-export const isSecurity = (error: AaError) => error.code.startsWith("SECURITY_");
 
 /** A model call that failed without ending the run. */
 interface ModelFailure {

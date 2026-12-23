@@ -92,7 +92,7 @@ async function storedIndex(data: Int8Array) {
   unwrap(await store.insert(EVIDENCE_FILES_TABLE, file));
   const ids = insertBareChunks(store.paths.database, file.id, VECTORS);
   const key = unwrap(await deriveAeadKey(unwrap(session.rootKey()), aeadKeyLabel.vectors));
-  const header = headerFor("synthetic-embed", "synthetic-embed-q8", DIMS);
+  const header = unwrap(headerFor("synthetic-embed", "synthetic-embed-q8", DIMS));
   const table = signTable(DIMS / 8);
   for (let start = 0; start < VECTORS; start += VECTOR_SHARD_CAPACITY) {
     const open = unwrap(await shardToFill(store, key, table, DIMS));

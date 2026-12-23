@@ -1,4 +1,4 @@
-import { IsmId, IsmVersion, MAX_SEARCH_HITS, PlainDate } from "@aa/core";
+import { IsmId, IsmVersion, MAX_PARALLEL, MAX_SEARCH_HITS, PlainDate } from "@aa/core";
 import { InvalidArgumentError } from "@commander-js/extra-typings";
 
 /** Parses `--ism <version>`: an ISM release as ASD dates it. */
@@ -29,6 +29,23 @@ export function parseLimit(value: string): number {
   }
   return limit;
 }
+
+/** Help text of every `--parallel <n>` option (BUILD-SPEC, Concurrency). */
+export const PARALLEL_HELP = `model requests at once, 1 to ${MAX_PARALLEL} (default 1; up to the server's slots)`;
+
+/** An option parser for a whole number from 1 to `max`. */
+export const wholeNumberUpTo =
+  (max: number) =>
+  (value: string): number => {
+    const n = Number(value);
+    if (!Number.isSafeInteger(n) || n < 1 || n > max) {
+      throw new InvalidArgumentError(`expected a whole number from 1 to ${max}`);
+    }
+    return n;
+  };
+
+/** Parses `--parallel <n>`: 1 to `MAX_PARALLEL`. */
+export const parseParallel = wholeNumberUpTo(MAX_PARALLEL);
 
 /** An option parser from a schema: `expected` says what the option takes when a value fails. */
 export const parsedBy =

@@ -67,6 +67,10 @@ export function aaError(code: AaErrorCode, message: string, cause?: unknown): Aa
   return Object.freeze(error);
 }
 
+/** A security refusal (a hosted provider refused, say): it ends the run and exits 2. */
+export const isSecurity = (error: Pick<AaError, "code">): boolean =>
+  error.code.startsWith("SECURITY_");
+
 export function exitCodeFor(code: AaErrorCode): ExitCode {
   if (code.startsWith("USER_")) return EXIT_CODE.user;
   if (code.startsWith("SECURITY_")) return EXIT_CODE.security;

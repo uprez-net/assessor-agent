@@ -12,6 +12,7 @@ import {
   memoryKeyStore,
   ok,
   type ProposalDraft,
+  parallelOf,
   type Result,
   type StructuredChatRequest,
 } from "@aa/core";
@@ -29,6 +30,8 @@ export interface ModelDeps {
   readonly env: Environment;
   readonly log: AuditLog;
   readonly dryRun: boolean;
+  /** Model requests in flight at once (`--parallel N`); 1 by default. */
+  readonly parallel?: number;
 }
 
 /** The endpoints an entry calls: its chat model and, when it has one, its embedding model. */
@@ -89,13 +92,17 @@ const DRY_RUN_MODELS = (entry: MatrixEntry): EntryModels => ({
   serverVersion: () => "dry run, no model called",
 });
 
-/** Spaces calls at least `ms` apart, for a provider's requests-per-minute limit. */
+/**
+ * Spaces calls at least `ms` apart, for a provider's requests-per-minute limit. Each caller takes
+ * its start time before it waits, so calls made in parallel get slots of their own.
+ */
 function pacer(ms: number): () => Promise<void> {
   let next = 0;
   return async () => {
-    const wait = next - performance.now();
+    const start = Math.max(next, performance.now());
+    next = start + ms;
+    const wait = start - performance.now();
     if (wait > 0) await Bun.sleep(wait);
-    next = performance.now() + ms;
   };
 }
 
@@ -130,6 +137,7 @@ export async function entryModels(
       policy: deps.policy,
       audit,
       env: deps.env,
+      parallel: parallelOf(deps.parallel),
     });
     if (!client.ok) return client;
     const port = client.value;

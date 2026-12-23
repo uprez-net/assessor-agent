@@ -1,6 +1,7 @@
 import {
   aaError,
   err,
+  type ModelEndpoint,
   type ModelProvider,
   ok,
   PROVIDER_BASES,
@@ -26,9 +27,11 @@ export type { ProviderBase };
  * How the API key can be sent, one entry per style. Every provider's OpenAI-compatible endpoint
  * (Anthropic's, Gemini's and Azure OpenAI's v1 API included) takes it as
  * `Authorization: Bearer <key>`. A new style (such as `x-api-key`) is added here and in
- * `authHeaders`; the transport and redaction tests run over every entry (#114).
+ * `authHeaders`; the transport and redaction tests run over every entry (#114). `goog-api-key`
+ * is only for Gemini's native model list (`x-goog-api-key`), which the model picker reads for
+ * token limits (#264); every model call still goes to the OpenAI-compatible path as a bearer.
  */
-export const AUTH_STYLES = ["bearer"] as const;
+export const AUTH_STYLES = ["bearer", "goog-api-key"] as const;
 export type AuthStyle = (typeof AUTH_STYLES)[number];
 
 /** Whether the provider serves `/v1/embeddings`: `if_offered` depends on the server. */
@@ -43,6 +46,11 @@ export interface ProviderProfile {
   readonly keyVariable: string | null;
   readonly auth: AuthStyle;
   readonly embeddings: EmbeddingsSupport;
+  /**
+   * True when the provider forwards the OpenAI `dimensions` field of an embeddings request, so a
+   * Matryoshka model whose profile takes it returns the stored length itself (decision 0011).
+   */
+  readonly embeddingDimensions: boolean;
   /**
    * True when the provider honours `response_format: { type: "json_schema" }`. Otherwise it is
    * not sent: the schema goes in a JSON-only instruction instead (A1-T3, `#src/structured.ts`),
@@ -65,6 +73,7 @@ const localServer = (provider: ModelProvider): ProviderProfile => ({
   keyVariable: null,
   auth: "bearer",
   embeddings: "yes",
+  embeddingDimensions: false,
   jsonSchema: true,
   maxTokensField: "max_tokens",
   seed: true,
@@ -84,7 +93,18 @@ const localServer = (provider: ModelProvider): ProviderProfile => ({
  * - `gemini`: supports `json_schema` structured output and `/embeddings` on its OpenAI
  *   endpoint; `seed` is not documented there, so not sent.
  * - `openrouter`: `json_schema` and `seed` depend on the model it routes to, so neither is
- *   assumed; it has no embeddings endpoint.
+ *   assumed unless the model's own `supported_parameters` say so (recorded as the endpoint's
+ *   `facts` when it is picked from the list, #266); it serves `/embeddings` (checked on
+ *   22 December 2026, with its embedding models at `/embeddings/models`).
+ * - `vercel-gateway` (checked 22 December 2026 against its public `GET /models`): bearer auth
+ *   with `AI_GATEWAY_API_KEY`; `/embeddings` (with `dimensions`); `response_format: json_schema`
+ *   on most language models (each lists `structured_outputs` in `supported_parameters`, so a
+ *   model's own entry decides when it is known); `max_tokens`; no model lists `seed`, so it is
+ *   not sent; `temperature` on most, and a model marked otherwise has it left out.
+ * - `dimensions` on embeddings: documented by OpenAI, OpenRouter (its embeddings request schema)
+ *   and the Vercel AI Gateway ("auto-mapped to each provider's expected field"), checked on
+ *   22 December 2026; Gemini's OpenAI-compatible page shows none (its native API calls it
+ *   `output_dimensionality`), so it is not sent there and the vector is shortened when stored.
  * - `openai-compatible` (Groq, Mistral, Together, Azure OpenAI, ...): only the common core of the
  *   request is assumed, so neither `json_schema` nor `seed` is sent.
  * A server that refuses `json_schema` with HTTP 400 anyway is asked once more with the
@@ -99,6 +119,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "OPENAI_API_KEY",
     auth: "bearer",
     embeddings: "yes",
+    embeddingDimensions: true,
     jsonSchema: true,
     maxTokensField: "max_completion_tokens",
     seed: true,
@@ -109,6 +130,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "ANTHROPIC_API_KEY",
     auth: "bearer",
     embeddings: "no",
+    embeddingDimensions: false,
     jsonSchema: false,
     maxTokensField: "max_tokens",
     seed: false,
@@ -119,6 +141,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: "GEMINI_API_KEY",
     auth: "bearer",
     embeddings: "yes",
+    embeddingDimensions: false,
     jsonSchema: true,
     maxTokensField: "max_tokens",
     seed: false,
@@ -128,8 +151,20 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     base: PROVIDER_BASES.openrouter,
     keyVariable: "OPENROUTER_API_KEY",
     auth: "bearer",
-    embeddings: "no",
+    embeddings: "yes",
+    embeddingDimensions: true,
     jsonSchema: false,
+    maxTokensField: "max_tokens",
+    seed: false,
+    temperature: true,
+  },
+  "vercel-gateway": {
+    base: PROVIDER_BASES["vercel-gateway"],
+    keyVariable: "AI_GATEWAY_API_KEY",
+    auth: "bearer",
+    embeddings: "yes",
+    embeddingDimensions: true,
+    jsonSchema: true,
     maxTokensField: "max_tokens",
     seed: false,
     temperature: true,
@@ -139,6 +174,7 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
     keyVariable: null,
     auth: "bearer",
     embeddings: "if_offered",
+    embeddingDimensions: false,
     jsonSchema: false,
     maxTokensField: "max_tokens",
     seed: false,
@@ -150,11 +186,37 @@ export const PROVIDER_REGISTRY: Readonly<Record<ModelProvider, ProviderProfile>>
 export const providerProfile = (provider: ModelProvider): ProviderProfile =>
   PROVIDER_REGISTRY[provider];
 
+/** The request options one model's calls take, and its own cap on the reply's length. */
+export interface RequestShape
+  extends Pick<ProviderProfile, "jsonSchema" | "maxTokensField" | "seed" | "temperature"> {
+  readonly maxOutputTokens?: number;
+}
+
+/**
+ * The shape of `endpoint`'s requests: the provider's row, with what the model's own list entry
+ * said where it was recorded (`facts`, #266). A model that is known to refuse `json_schema`,
+ * `seed` or `temperature` does not get it; a provider row that does not send one is never
+ * overridden into sending it unless the model says it takes it.
+ */
+export function requestShape(endpoint: Pick<ModelEndpoint, "provider" | "facts">): RequestShape {
+  const row = providerProfile(endpoint.provider);
+  const facts = endpoint.facts ?? {};
+  return {
+    jsonSchema: facts.supportsJsonSchema ?? row.jsonSchema,
+    maxTokensField: row.maxTokensField,
+    seed: facts.supportsSeed ?? row.seed,
+    temperature: facts.supportsTemperature ?? row.temperature,
+    ...(facts.maxOutputTokens !== undefined && { maxOutputTokens: facts.maxOutputTokens }),
+  };
+}
+
 /** The request headers that carry `key` in `style`. */
 export function authHeaders(style: AuthStyle, key: string): Readonly<Record<string, string>> {
   switch (style) {
     case "bearer":
       return { authorization: `Bearer ${key}` };
+    case "goog-api-key":
+      return { "x-goog-api-key": key };
   }
 }
 
@@ -164,7 +226,7 @@ const NO_EMBEDDINGS = aaError(
 );
 
 /**
- * Refuses a provider with no embeddings endpoint (`anthropic`, `openrouter`) for the embeddings
+ * Refuses a provider with no embeddings endpoint (`anthropic`) for the embeddings
  * role; the chat and embeddings providers are configured separately, so a hosted chat model can
  * pair with local embeddings. `if_offered` passes: the server decides.
  */

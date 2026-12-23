@@ -50,7 +50,7 @@ permissions:
 jobs:
   tune:
     name: tune ${{ inputs.tier }} on Modal
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     environment: runner
     timeout-minutes: 360
     env:

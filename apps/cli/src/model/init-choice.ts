@@ -9,9 +9,17 @@ import {
   type Result,
 } from "@aa/core";
 import { checkEmbeddingsProvider, isHostedEndpoint, providerProfile } from "@aa/llm";
-import { askModelChoice, type ChoiceDeps, type ModelChoiceOptions } from "#src/model/choice.ts";
+import {
+  askModelChoice,
+  type ChoiceDeps,
+  listingKey,
+  type ModelChoice,
+  type ModelChoiceOptions,
+} from "#src/model/choice.ts";
 import { baselineConfig, withRole } from "#src/model/config.ts";
-import { askHostedConsent, MODEL_HELP, providerHint } from "#src/model/explain.ts";
+import { askHostedConsent, noEmbeddings, providerHint } from "#src/model/explain.ts";
+import { askModel } from "#src/model/model-question.ts";
+import type { Listing } from "#src/model/offered.ts";
 import { type PreparedConfig, prepareConfig } from "#src/model/record.ts";
 
 /** `aa init`'s model options: `--provider` and `--allow-hosted` with the shared choice options. */
@@ -90,34 +98,52 @@ async function hostedConsent(
 }
 
 /**
- * At a terminal, after a hosted chat model that offers embeddings: the same provider for search
- * embeddings (its model name asked, the chat key reused), or the local server (null).
+ * At a terminal, after a hosted chat model: the same provider for search embeddings (the model
+ * picked from its list of embeddings models, its usual one first, the chat key reused), or the
+ * local server (null). A provider with no embeddings (Anthropic) is said so in one line.
  */
 async function askEmbeddings(
-  chat: ModelEndpoint,
+  chat: ModelChoice,
+  listing: Listing,
   context: InitModelContext,
 ): Promise<Result<ModelEndpoint | null>> {
-  if (!isHostedEndpoint(chat.baseUrl) || !checkEmbeddingsProvider(chat.provider).ok) {
+  const { endpoint } = chat;
+  if (!isHostedEndpoint(endpoint.baseUrl)) return ok(null);
+  if (!checkEmbeddingsProvider(endpoint.provider).ok) {
+    context.warn(noEmbeddings(endpoint.provider));
     return ok(null);
   }
   const where = await context.prompter.select({
     message: "Search embeddings",
     help: EMBEDDINGS_HELP,
     choices: [
-      { value: SAME, label: `${chat.provider} too`, hint: "the same key; excerpts are sent there" },
+      {
+        value: SAME,
+        label: `${endpoint.provider} too`,
+        hint: "the same key; excerpts are sent there",
+      },
       { value: LOCAL, label: "the local model server", hint: `at ${context.endpoint}` },
     ],
     initialValue: SAME,
   });
   if (!where.ok || where.value === LOCAL) return where.ok ? ok(null) : where;
-  const model = await context.prompter.text({
-    message: "Embeddings model name",
-    help: MODEL_HELP,
-    validate: (name) =>
-      ModelName.safeParse(name.trim()).success ? undefined : "Type a model name",
-  });
+  const question = {
+    endpoint,
+    apiKey: listingKey(endpoint.apiKey, chat.typedKey, context.env),
+    prompter: context.prompter,
+    warn: context.warn,
+  };
+  const model = await askModel(question, undefined, { ...listing, role: "embeddings" });
   if (!model.ok) return model;
-  return ok({ ...chat, model: ModelName.parse(model.value.trim()) });
+  // The chat model's facts are not the embeddings model's: only the endpoint and key are shared.
+  const { provider, baseUrl, apiKey } = endpoint;
+  return ok({
+    provider,
+    baseUrl,
+    apiKey,
+    model: ModelName.parse(model.value.name),
+    ...(model.value.facts !== undefined && { facts: model.value.facts }),
+  });
 }
 
 /**
@@ -143,10 +169,19 @@ export async function askInitModel(
   }
   const allowHosted = consent.value === true;
   const baseUrl = options.baseUrl ?? (isLocal(provider.value) ? context.endpoint : undefined);
-  const choice = await askModelChoice(provider.value, { ...options, baseUrl }, context);
+  const listing: Listing = {
+    role: "chat",
+    policy: {
+      classification: context.classification,
+      insecureLan: context.insecureLan,
+      allowHosted,
+    },
+    env: context.env,
+  };
+  const choice = await askModelChoice(provider.value, { ...options, baseUrl }, context, listing);
   if (!choice.ok) return choice;
   const embeddings = context.prompter.interactive
-    ? await askEmbeddings(choice.value.endpoint, context)
+    ? await askEmbeddings(choice.value, listing, context)
     : ok(null);
   if (!embeddings.ok) return embeddings;
   const baseline: ProviderConfig = baselineConfig(context.endpoint);

@@ -119,7 +119,7 @@ describe("OCR limits", () => {
     ]);
     const eml = sampleEml({ name: "scan.png", type: "image/png", bytes: huge });
     const mail = expectOk(await parseWithOcr(engine, eml));
-    expect(mail.segments[0]?.text).toContain("Synthetic body line.");
+    expect(mail.segments.map((segment) => segment.text)).toContain("Synthetic body line.");
     expect(mail.entries?.map((e) => [e.path[0], e.status])).toEqual([["scan.png", "failed"]]);
     expect(errorCode(await parseWithOcr(engine, huge))).toBe("SECURITY_LIMIT_EXCEEDED");
   });

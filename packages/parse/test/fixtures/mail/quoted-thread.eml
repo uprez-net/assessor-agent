@@ -1,0 +1,22 @@
+From: Ann Lee <ann@example.test>
+To: Ben Ito <ben@example.test>
+Subject: Re: Backup restore test
+Date: Wed, 4 Nov 2026 10:00:00 +1100
+Message-ID: <msg-3@example.test>
+In-Reply-To: <msg-2@example.test>
+References: <msg-1@example.test> <msg-2@example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=iso-8859-1
+Content-Transfer-Encoding: quoted-printable
+
+The restore test passed on 2 November; the r=E9sum=E9 is attached to SYN-77.
+
+Regards,
+Ann
+
+On Tue, 3 Nov 2026 at 16:00, Ben Ito <ben@example.test> wrote:
+> Did the quarterly restore test pass?
+>
+> On Mon, 2 Nov 2026, Ann Lee wrote:
+>> The restore test is scheduled for Monday.
+

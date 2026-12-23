@@ -51,11 +51,11 @@ Six targets, all first class. A feature is not done until it passes on all six.
 
 | Target | Bun compile target | CI runner (smoke tests) | Keychain backend | Notes |
 |---|---|---|---|---|
-| Linux x64 | `bun-linux-x64` | `ubuntu-24.04` | libsecret via `Bun.secrets`; passphrase on headless servers | Main build host; all six binaries are cross-compiled here |
-| Linux arm64 | `bun-linux-arm64` | `ubuntu-24.04-arm` | as above | Also ship `-musl` variants for Alpine-style servers |
+| Linux x64 | `bun-linux-x64` | `blacksmith-4vcpu-ubuntu-2404` | libsecret via `Bun.secrets`; passphrase on headless servers | Main build host; all six binaries are cross-compiled here |
+| Linux arm64 | `bun-linux-arm64` | `blacksmith-4vcpu-ubuntu-2404-arm` | as above | Also ship `-musl` variants for Alpine-style servers |
 | macOS x64 | `bun-darwin-x64` | `macos-15-intel` | Keychain | Signed and notarized |
-| macOS arm64 | `bun-darwin-arm64` | `macos-15` | Keychain | Signed and notarized; JIT entitlement required |
-| Windows x64 | `bun-windows-x64` | `windows-latest` | Credential Manager (`persist: "local"`) | Authenticode signed; icon and metadata set on a Windows runner |
+| macOS arm64 | `bun-darwin-arm64` | `blacksmith-6vcpu-macos-26` | Keychain | Signed and notarized; JIT entitlement required |
+| Windows x64 | `bun-windows-x64` | `blacksmith-4vcpu-windows-2025` | Credential Manager (`persist: "local"`) | Authenticode signed; icon and metadata set on a Windows runner |
 | Windows arm64 | `bun-windows-arm64` | `windows-11-arm` | Credential Manager | Native since Bun 1.4 |
 
 **Build rules**
@@ -663,3 +663,24 @@ Decided by the product owner on 21 December 2026 (epic #229); the details are in
 - The approved dependency list gains `react-dom` 19.3.1, `@tauri-apps/api` 2.13.0 and, for types, `@types/react-dom` 19.3.0; the Rust side pins the Tauri 2 crates and plugins listed in decision 0010, and CI pins the Rust toolchain (1.97.0) and `tauri-driver` (2.2.0). Nothing else is added without a new approval.
 - The webview loads only bundled assets under a strict CSP, has no updater, telemetry or update check, keeps no engagement data in webview storage, and its capabilities allow exactly: the sidecar, file and folder dialogs, and reveal in folder.
 - Hosted providers keep Amendment A1's rules in the app: NC only, behind an audited consent, refused with exit code 2 for OS, P, S and TS in the UI and again by the sidecar.
+
+## Amendment A5 (22 December 2026): answers in parts, provider model lists, embedding profiles and richer ingestion
+
+Decided by the product owner on 22 December 2026 (epic #275, milestone v0.5.0). The details are in [decision 0011](decisions/0011-answers-providers-ingest.md). Where this amendment and an earlier section disagree, this amendment wins.
+
+- **Answers.**
+  - `aa ask` answers in parts (ask@4). Each part cites and is checked on its own. A part that fails its check after the retry is dropped, and the answer is `partial`, saying how many parts were dropped and why. Quote verification is unchanged.
+  - A question about policy currency is judged as of a cutoff: `--as-of`, else the assessment date, else today. The answer states it.
+  - A correction from the policy review check is shown as a labelled note under the model's text. It never replaces that text, and the model still sets no outcome.
+- **Providers.**
+  - The Vercel AI Gateway is a hosted provider under Amendment A1's rules.
+  - Models are picked from the provider's own list, by role. Local servers are only read: nothing loads or unloads a model.
+  - `--parallel N` (1 to 16) is added. SR-9's default of one request at a time stands.
+- **Embeddings.**
+  - Each model family has a profile: query and document prefixes, and whether its vectors may be cut.
+  - Only Matryoshka-trained models are cut to 512 dimensions. Others are stored whole, up to 4,096.
+  - A vector index from before v0.5.0 is refused for vector search until `aa index rebuild`. Keyword search keeps working.
+- **Ingestion.**
+  - Files are parsed by up to `--parse-workers N` sandbox children and recorded in walk order. The default stays within P6's ingest budget of 600 MB.
+  - Chunk context headers (file, label, heading path) are kept in the sealed `chunk_contexts` table. Search, embeddings, proposals and answers read them; quote checks never do.
+- **Dependencies.** The approved dependency list gains `lucide-react` 1.95.0 (ISC), for the desktop webview only.

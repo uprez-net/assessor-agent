@@ -4,6 +4,7 @@ import { EngagementId } from "#src/ids.ts";
 import { ParseFailure } from "#src/parse.ts";
 import { Classification } from "#src/schemas/ism.ts";
 import { Count } from "#src/schemas/records.ts";
+import { KeywordOnlyReason } from "#src/schemas/search.ts";
 
 /**
  * Why the folder walk left a path out (`aa ingest`): a symbolic link or junction (never followed,
@@ -89,5 +90,16 @@ export const IngestReport = z.strictObject({
    * error's code. The evidence is stored, and the next `aa search` indexes the chunks (#127).
    */
   notIndexed: AaErrorCode.optional(),
+  /**
+   * Chunks this run embedded for search by meaning (#269), so the first question does not embed
+   * the corpus; absent when embedding did not run.
+   */
+  embedded: Count.optional(),
+  /**
+   * Why the new chunks were not all embedded: why search keeps to the keyword leg (`--no-embed`
+   * is `requested`), `stopped` when Ctrl-C ended the run with chunks still to embed, or the
+   * error's code. The evidence is stored either way, and the next search embeds what is missing.
+   */
+  notEmbedded: z.union([KeywordOnlyReason, z.literal("stopped"), AaErrorCode]).optional(),
 });
 export type IngestReport = z.infer<typeof IngestReport>;

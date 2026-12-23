@@ -21,8 +21,12 @@ export {
 export {
   type EvidenceParser,
   evidenceParser,
+  FILE_PEAK_BYTES,
+  INGEST_MEMORY_BYTES,
   INGEST_OUTPUT_BYTES,
+  MAX_PARSE_WORKERS,
   type MediaTypeClaim,
+  parseWorkersOf,
   sandboxParser,
 } from "#src/parser.ts";
 export {

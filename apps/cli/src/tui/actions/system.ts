@@ -17,6 +17,7 @@ import {
 import { rulesSet, rulesShow, scopeSet, scopeShow } from "#src/tui/actions/controls.ts";
 import { chooseModel } from "#src/tui/actions/models.ts";
 import { opened } from "#src/tui/actions/opened.ts";
+import { forgetTurns } from "#src/tui/chat.ts";
 
 const GROUP = "App";
 
@@ -207,10 +208,16 @@ export const SYSTEM_ACTIONS: readonly TuiAction[] = [
     (c) => c.store.append({ kind: "output", title: "Keys", text: keymapText(), tone: "plain" }),
     { engagement: false, keywords: "keys keyboard shortcuts" },
   ),
-  appAction("clear", "Clear the conversation (nothing is kept)", "clear", (c) => c.store.clear(), {
-    shortcut: "Ctrl-L",
-    engagement: false,
-  }),
+  appAction(
+    "clear",
+    "Clear the conversation (nothing is kept)",
+    "clear",
+    (c) => {
+      c.store.clear();
+      if (c.opened !== null) forgetTurns(c.opened);
+    },
+    { shortcut: "Ctrl-L", engagement: false },
+  ),
   appAction("lock", "Lock the engagement", "lock", (c) => c.app.lock()),
   appAction("switch", "Switch engagement", "switch", (c) => c.app.switchEngagement(), {
     keywords: "open other engagement picker",

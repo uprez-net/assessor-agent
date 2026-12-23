@@ -48,6 +48,8 @@ export interface MatrixOptions {
   /** Runs everything but the model calls, with an offline stand-in model, and reads no key. */
   readonly dryRun?: boolean;
   readonly questions?: boolean;
+  /** Controls proposed at once and model requests in flight (`--parallel N`); 1 by default. */
+  readonly parallel?: number;
   /** Where API keys are read from (the variables the matrix names) and proxy settings checked. */
   readonly env: Environment;
   /** Only the bundled pack is accepted; anything else is refused (`checkSyntheticPack`). */
@@ -84,7 +86,8 @@ function runOne(
 ): Promise<Result<EvalRun>> {
   return withPackEngagement(labels, entry.chat.baseUrl, async (engagement) => {
     const { policy, env, dryRun = false } = options;
-    const models = await entryModels(entry, { policy, env, dryRun, log: engagement.log });
+    const parallel = options.parallel ?? 1;
+    const models = await entryModels(entry, { policy, env, dryRun, log: engagement.log, parallel });
     if (!models.ok) return models;
     const all = controls.length === labels.controls.length;
     return runEntry(engagement, labels, models.value, {
@@ -94,6 +97,7 @@ function runOne(
       controls,
       scope: all ? undefined : controls.map((control) => control.ismId),
       questions: options.questions === true && !dryRun,
+      parallel,
     });
   });
 }

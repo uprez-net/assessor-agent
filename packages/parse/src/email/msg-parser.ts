@@ -1,9 +1,10 @@
 import { err, ok, type Result } from "@aa/core";
 import type { FieldsData } from "@kenjiuno/msgreader";
+import { chosenBody } from "#src/email/body.ts";
 import { cfbChains } from "#src/email/cfb-chains.ts";
-import { htmlToText } from "#src/email/html-text.ts";
-import { formatMailbox, messageSegments } from "#src/email/message-text.ts";
+import { type AttachmentNote, formatMailbox, messageSegments } from "#src/email/message-text.ts";
 import { MsgReader } from "#src/email/msg-reader.ts";
+import { INLINE_IMAGE_MAX_BYTES, isTnefOrSmime } from "#src/email/parts.ts";
 import { PARSE_ERRORS } from "#src/errors.ts";
 import { mediaTypeForName } from "#src/media-types.ts";
 import type { ContainerParser } from "#src/tree/context.ts";
@@ -14,14 +15,35 @@ const recipients = (data: FieldsData, type: "to" | "cc") =>
     .map((recipient) => formatMailbox(recipient.name, recipient.email))
     .join(", ");
 
-/** The plain body; failing that, the HTML body converted by string rules. */
-async function bodyText(data: FieldsData): Promise<string> {
-  if (data.body) return data.body;
-  const html = data.bodyHtml ?? (data.html ? new TextDecoder().decode(data.html) : undefined);
-  return html ? htmlToText(html) : "";
+/** The plain body, or the HTML body when the plain one is missing or a stub (`chosenBody`). */
+const bodyText = (data: FieldsData): Promise<string> =>
+  chosenBody(
+    data.body,
+    data.bodyHtml ?? (data.html ? new TextDecoder().decode(data.html) : undefined),
+  );
+
+/**
+ * A header of the transport headers Outlook kept (`PidTagTransportMessageHeaders`), its folded
+ * lines joined; undefined when the message kept none or lacks this one.
+ */
+function transportHeader(headers: string | undefined, name: string): string | undefined {
+  if (headers === undefined) return undefined;
+  const unfolded = headers.replace(/\r?\n[ \t]+/g, " ");
+  const line = unfolded
+    .split(/\r?\n/)
+    .find((l) => l.toLowerCase().startsWith(`${name.toLowerCase()}:`));
+  return line?.slice(name.length + 1).trim() || undefined;
 }
 
 type Reader = InstanceType<typeof MsgReader>;
+/** As for `.eml` (#271): TNEF and S/MIME recorded unread, small hidden inline images skipped. */
+function msgAttachmentFate(attachment: FieldsData, name: string): "read" | "unsupported" | "skip" {
+  if (isTnefOrSmime(name, attachment.attachMimeTag)) return "unsupported";
+  const inline =
+    attachment.pidContentId !== undefined &&
+    (attachment.attachmentHidden === true || (attachment.attachMimeTag ?? "").startsWith("image/"));
+  return inline && (attachment.contentLength ?? 0) <= INLINE_IMAGE_MAX_BYTES ? "skip" : "read";
+}
 
 /**
  * The message, once its header fits the file, no two of its chains share a sector and no
@@ -59,17 +81,22 @@ export const parseMsg: ContainerParser = async (bytes, ctx) => {
   const message = readMessage(bytes);
   if (!message.ok) return message;
   const { reader, data } = message.value;
-  const segments = messageSegments({
-    from: formatMailbox(data.senderName, data.senderEmail),
-    to: recipients(data, "to"),
-    cc: recipients(data, "cc"),
-    date: data.messageDeliveryTime ?? data.clientSubmitTime,
-    subject: data.subject,
-    body: await bodyText(data),
+  const attachments = (data.attachments ?? []).map((attachment, i) => {
+    const listed = attachment.fileName || `attachment-${i + 1}`;
+    return { attachment, listed, fate: msgAttachmentFate(attachment, listed) };
   });
-  for (const [i, attachment] of (data.attachments ?? []).entries()) {
+  const notes: AttachmentNote[] = [];
+  for (const { attachment, listed, fate } of attachments) {
+    if (fate === "skip") continue;
+    if (fate === "unsupported") {
+      notes.push({ name: listed, sizeBytes: attachment.contentLength ?? 0 });
+      const recorded = ctx.recordUnread(listed, "unsupported");
+      if (!recorded.ok) return recorded;
+      continue;
+    }
     const file = readAttachment(reader, attachment);
-    const name = file?.fileName || attachment.fileName || `attachment-${i + 1}`;
+    const name = file?.fileName || listed;
+    notes.push({ name, sizeBytes: file?.content.byteLength ?? 0 });
     if (file === undefined) {
       const recorded = ctx.recordUnread(name, "failed");
       if (!recorded.ok) return recorded;
@@ -83,5 +110,19 @@ export const parseMsg: ContainerParser = async (bytes, ctx) => {
     });
     if (!added.ok) return added;
   }
+  const headers = data.headers;
+  const segments = messageSegments({
+    from: formatMailbox(data.senderName, data.senderSmtpAddress ?? data.senderEmail),
+    replyTo: transportHeader(headers, "Reply-To"),
+    to: recipients(data, "to"),
+    cc: recipients(data, "cc"),
+    date: data.messageDeliveryTime ?? data.clientSubmitTime,
+    subject: data.subject,
+    messageId: data.messageId ?? transportHeader(headers, "Message-ID"),
+    inReplyTo: transportHeader(headers, "In-Reply-To"),
+    references: transportHeader(headers, "References"),
+    attachments: notes,
+    body: await bodyText(data),
+  });
   return ok(segments);
 };

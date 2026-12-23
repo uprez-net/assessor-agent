@@ -22,6 +22,8 @@ export const FieldChoice = z
     label,
     /** A second, dimmer line of detail, such as "hosted" or "the current choice". */
     hint: label.optional(),
+    /** Short tags drawn beside the label, such as a model's kind or "loaded" (#265). */
+    badges: z.array(z.string().min(1).max(40)).max(4).readonly().optional(),
   })
   .readonly();
 export type FieldChoice = z.infer<typeof FieldChoice>;

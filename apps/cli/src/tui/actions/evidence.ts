@@ -2,12 +2,13 @@ import { Classification, MAX_SEARCH_HITS } from "@aa/core";
 import { checkEvidencePath, checkIngestOptions } from "@aa/ingest";
 import { parseQuery } from "@aa/search";
 import { rebuildIndex, renderRebuildText } from "#src/commands/index-rebuild.ts";
-import { ingestInto } from "#src/commands/ingest.ts";
+import { ingestInto, PARSE_WORKERS_HELP, parseWorkers } from "#src/commands/ingest.ts";
 import { renderIngestText } from "#src/ingest/render.ts";
 import { parseLimit } from "#src/options.ts";
 import { renderSearchText } from "#src/search/render.ts";
 import { runSearch } from "#src/search/run.ts";
 import {
+  type ActionContext,
   flagOf,
   optionalText,
   report,
@@ -16,7 +17,7 @@ import {
   textOf,
 } from "#src/tui/action.ts";
 import { opened } from "#src/tui/actions/opened.ts";
-import { parsedField } from "#src/tui/fields.ts";
+import { parallelField, parsedField, withParallel } from "#src/tui/fields.ts";
 
 const GROUP = "Evidence";
 
@@ -62,6 +63,20 @@ const ingest: TuiAction = {
       label: "Include hidden files and folders",
       hint: "names starting with a dot are skipped otherwise",
     },
+    {
+      kind: "toggle",
+      name: "noEmbed",
+      label: "Do not embed the new chunks now",
+      hint: "faster ingest; the first search embeds them instead",
+    },
+    parallelField,
+    {
+      kind: "text",
+      name: "parseWorkers",
+      label: "Files parsed at once",
+      placeholder: "1",
+      hint: PARSE_WORKERS_HELP,
+    },
   ],
   async run(context, values) {
     const engagement = opened(context);
@@ -74,17 +89,35 @@ const ingest: TuiAction = {
     const checked = checkIngestOptions(options, engagement.manifest.classification);
     const found = checked.ok ? await checkEvidencePath(path) : checked;
     if (!found.ok) return showError(context, "Ingest", found.error);
+    const deps = withParallel(context.deps, values);
+    if (!deps.ok) return showError(context, "Ingest", deps.error);
+    const workers = parsedField(values, "parseWorkers", "Files parsed at once", parseWorkers);
+    if (!workers.ok) return showError(context, "Ingest", workers.error);
     context.work.stage("Copying, hashing and parsing each file in the sandbox");
-    const result = await ingestInto(engagement, context.deps, {
+    const result = await ingestInto(engagement, deps.value, {
       path,
       ...options,
       includeHidden: flagOf(values, "hidden"),
       signal: context.work.signal,
       onProgress: (done, total) => context.work.progress(done, total),
+      embed: !flagOf(values, "noEmbed"),
+      parallel: deps.value.parallel,
+      parseWorkers: workers.value,
+      onEmbedProgress: embeddingProgress(context),
     });
     report(context, "Ingest", result, renderIngestText);
   },
 };
+
+/** Shows the embedding step and its chunk count in the work panel, once it starts. */
+function embeddingProgress(context: ActionContext) {
+  let started = false;
+  return (done: number, total: number) => {
+    if (!started) context.work.stage("Embedding the chunks for search by meaning");
+    started = true;
+    context.work.progress(done, total);
+  };
+}
 
 const search: TuiAction = {
   id: "search",
@@ -151,11 +184,14 @@ const indexRebuild: TuiAction = {
   group: GROUP,
   slash: "reindex",
   keywords: "aa index rebuild embeddings vectors",
-  fields: [],
-  async run(context) {
+  fields: [parallelField],
+  async run(context, values) {
     const engagement = opened(context);
+    const deps = withParallel(context.deps, values);
+    if (!deps.ok) return showError(context, "Index", deps.error);
     context.work.stage("Rebuilding the keyword and vector indexes");
-    report(context, "Index", await rebuildIndex(engagement, context.deps), renderRebuildText);
+    const rebuilt = await rebuildIndex(engagement, deps.value, embeddingProgress(context));
+    report(context, "Index", rebuilt, renderRebuildText);
   },
 };
 

@@ -2,6 +2,7 @@ import {
   aaError,
   type Chunk,
   type ChunkId,
+  contextualText,
   type EvidenceFileId,
   err,
   MAX_SEARCH_HITS,
@@ -19,16 +20,26 @@ import {
   heldUntilLock,
   type IndexKey,
 } from "@aa/crypto";
-import { CHUNKS_TABLE, type EngagementStore, type IndexEntry } from "@aa/store";
+import {
+  CHUNK_CONTEXTS_TABLE,
+  CHUNKS_TABLE,
+  type EngagementStore,
+  type IndexEntry,
+} from "@aa/store";
+import { contextsOf, topSettled, weightedScore, withContexts } from "#src/contexts.ts";
 import { type KeywordQuery, queryTokens } from "#src/query.ts";
 import { matchText } from "#src/spans.ts";
 import { tokenise } from "#src/tokenise.ts";
 
-/** One keyword hit: the chunk (its text decrypted), its bm25 score and the matched spans. */
+/**
+ * One keyword hit: the chunk (its text decrypted), its bm25 score, the matched spans in its text,
+ * and its context header when it has one (#272), which the model reads as span metadata.
+ */
 export interface KeywordHit {
   readonly chunk: Chunk;
   readonly score: number;
   readonly spans: readonly TextSpan[];
+  readonly context?: string | undefined;
 }
 
 export interface KeywordSearchOptions {
@@ -113,13 +124,16 @@ async function indexBatch(
   ids: readonly ChunkId[],
 ): Promise<Result<number>> {
   const entries: IndexEntry[] = [];
+  const contexts = await contextsOf(store, ids);
+  if (!contexts.ok) return contexts;
   for (const id of ids) {
     const chunk = await store.get(CHUNKS_TABLE, id);
     if (!chunk.ok) return chunk;
     if (chunk.value === null) continue;
+    const text = contextualText(chunk.value.text, contexts.value.get(id)?.context);
     const tokens = await blindAll(
       blind,
-      tokenise(chunk.value.text).map((token) => token.text),
+      tokenise(text).map((token) => token.text),
     );
     if (!tokens.ok) return tokens;
     entries.push({ chunkId: id, tokens: tokens.value });
@@ -157,8 +171,12 @@ async function search(
   const tokens = await blindAll(blinder(key), queryTokens(query));
   if (!tokens.ok) return tokens;
   const page = query.phrases.length > 0 ? Math.max(limit, PHRASE_PAGE) : limit;
+  // Candidates are read past `limit` until the quoted weight can no longer change the top
+  // `limit` (or `MAX_SEARCH_HITS` more were read), and cut only after weighting (#271).
   const hits: KeywordHit[] = [];
-  for (let offset = 0; hits.length < limit; offset += page) {
+  const weighted: number[] = [];
+  let settled = false;
+  for (let offset = 0; !settled; offset += page) {
     const ranked = store.searchIndex.query({
       tokens: tokens.value,
       match,
@@ -168,16 +186,22 @@ async function search(
     });
     if (!ranked.ok) return ranked;
     for (const { chunkId, score } of ranked.value) {
+      settled = hits.length >= limit + MAX_SEARCH_HITS || topSettled(weighted, limit, score);
+      if (settled) break;
       const chunk = await store.get(CHUNKS_TABLE, chunkId);
       if (!chunk.ok) return chunk;
       if (chunk.value === null) continue;
-      const found = matchText(chunk.value.text, query, match);
-      if (found.hit) hits.push({ chunk: chunk.value, score, spans: found.spans });
-      if (hits.length === limit) break;
+      const context = await store.get(CHUNK_CONTEXTS_TABLE, chunkId);
+      if (!context.ok) return context;
+      const found = matchText(chunk.value.text, query, match, context.value?.context);
+      if (!found.hit) continue;
+      hits.push({ chunk: chunk.value, score, spans: found.spans });
+      weighted.push(weightedScore(score, context.value));
     }
     if (ranked.value.length < page) break;
   }
-  return ok(hits);
+  const ranked = await withContexts(store, hits);
+  return ranked.ok ? ok(ranked.value.slice(0, limit)) : ranked;
 }
 
 /** The keyword index of `store`, whose engagement `session` has unlocked. */

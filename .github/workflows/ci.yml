@@ -20,6 +20,11 @@
 # Tests and builds start together; smoke waits only for the builds. verify, build and the smoke
 # jobs keep the names main's ruleset requires.
 #
+# Runners: Blacksmith (blacksmith-* labels; its GitHub app must be installed on this repository)
+# for Linux x64 and arm64, Windows x64 and Apple Silicon macOS. Blacksmith has no Intel Mac and
+# no Windows arm64, so a job that runs a bun-darwin-x64 binary stays on GitHub's macos-15-intel,
+# and one that runs a bun-windows-arm64 binary on GitHub's windows-11-arm.
+#
 # Smoke runners need no Bun and no checkout: they only run the downloaded binary, which is the
 # point of "one executable per platform" (principle P6).
 name: CI
@@ -55,7 +60,7 @@ env:
 jobs:
   scope:
     name: scope
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
       contents: read
@@ -84,7 +89,7 @@ jobs:
     needs: scope
     # Every pull request into main is a release (docs/release.md): its changelog check always runs.
     if: needs.scope.outputs.verify == 'true' || github.base_ref == 'main'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       # All actions use majors that run on Node 24 (Node 20 is deprecated on runners).
@@ -120,7 +125,7 @@ jobs:
     name: test (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: scope
     if: needs.scope.outputs.verify == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -171,7 +176,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, windows-latest]
+        runner: [blacksmith-6vcpu-macos-26, blacksmith-4vcpu-windows-2025]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -200,9 +205,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: linux, runner: ubuntu-24.04 }
-          - { os: macos, runner: macos-15 }
-          - { os: windows, runner: windows-latest }
+          - { os: linux, runner: blacksmith-4vcpu-ubuntu-2404 }
+          - { os: macos, runner: blacksmith-6vcpu-macos-26 }
+          - { os: windows, runner: blacksmith-4vcpu-windows-2025 }
     defaults:
       run:
         shell: bash
@@ -257,7 +262,7 @@ jobs:
     name: desktop end to end (linux)
     needs: scope
     if: needs.scope.outputs.verify == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -313,7 +318,7 @@ jobs:
     name: verify
     needs: [scope, static, test, sandbox, desktop, desktop-e2e]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
       - name: scope, static checks, every test shard, the sandbox, desktop and desktop end-to-end runs passed or were not needed
@@ -327,7 +332,7 @@ jobs:
     name: compile (${{ matrix.target }})
     needs: scope
     if: needs.scope.outputs.build == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -375,7 +380,7 @@ jobs:
     name: build (all targets)
     needs: [scope, compile]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
       - name: every target compiled or none was needed
@@ -399,11 +404,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, target: bun-linux-x64, binary: aa }
-          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, binary: aa }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, target: bun-linux-x64, binary: aa }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, target: bun-linux-arm64, binary: aa }
           - { runner: macos-15-intel, target: bun-darwin-x64, binary: aa }
-          - { runner: macos-15, target: bun-darwin-arm64, binary: aa }
-          - { runner: windows-latest, target: bun-windows-x64, binary: aa.exe }
+          - { runner: blacksmith-6vcpu-macos-26, target: bun-darwin-arm64, binary: aa }
+          - { runner: blacksmith-4vcpu-windows-2025, target: bun-windows-x64, binary: aa.exe }
           - { runner: windows-11-arm, target: bun-windows-arm64, binary: aa.exe }
     defaults:
       run:
@@ -502,8 +507,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, target: bun-linux-x64-musl }
-          - { runner: ubuntu-24.04-arm, target: bun-linux-arm64-musl }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, target: bun-linux-x64-musl }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, target: bun-linux-arm64-musl }
     defaults:
       run:
         shell: bash
@@ -580,7 +585,7 @@ jobs:
     name: record the passed tree
     needs: [scope, verify, build, smoke, smoke-musl]
     if: ${{ always() && needs.scope.outputs.verify == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
       - env:
