@@ -95,6 +95,25 @@ describe("FR-48 matrix lint", () => {
     expect(output.findings.map((f) => [f.kind, f.subject])).toEqual([["malformed-id", "R-15"]]);
   });
 
+  test("ASD's annex words are outcomes too, and its principle rows are not malformed ids", async () => {
+    // #225: an annex in ASD's December 2026 template grades with its own Assessment Outcome list.
+    const output = await run(
+      annex(
+        ["ISM-0001", "Fully Effective", "POL-001", "Good", "Seen in the policy."],
+        ["ISM-0002", "Fully Effective", "Screenshot", "Poor", "A screenshot of the setting."],
+        ["ISM-0003", "not effective", "POL-001", "Good", "MFA is off for admins."],
+        ["GOV-01", "Partially Effective", "POL-002", "Good", "Roles are partly assigned."],
+      ),
+    );
+    expect(output.findings.map((f) => [f.kind, f.subject, f.quotes.map((q) => q.quote)])).toEqual([
+      ["effective-on-poor-evidence", "ISM-0002", ["Poor"]],
+      ["inconsistent-term", "ISM-0003", ["not effective"]],
+    ]);
+    expect(output.findings[1]?.detail).toBe(
+      "not effective is written Not Effective in ASD's annex template.",
+    );
+  });
+
   test("an invalid rule set is refused, not half applied", async () => {
     const result = await matrixLint.run({
       ...annex(),
