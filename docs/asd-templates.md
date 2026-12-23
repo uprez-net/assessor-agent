@@ -18,7 +18,8 @@ its sign-off.
 | IRAP Assessment Report Template (Word) | "ASD Report template version V1.0 - 2025"; template history 0.1 (July 2022), 1.0 (February 2025) | <https://www.cyber.gov.au/sites/default/files/2025-02/IRAP-Assessment-Report-Template-V1.0_2025.docx> | The report's sections and its tables. Attachment A is the controls matrix, which the template points to but does not contain. |
 | IRAP Common Assessment Framework (PDF) | v1.0, April 2025; replaces the IRAP Assessment Process Guide (July 2022) | <https://www.cyber.gov.au/sites/default/files/2025-04/IRAP%20common%20assessment%20framework.pdf> | What the controls matrix must hold, the outcome terms, evidence quality, assessment methods and degrees. Requirement IRAP-AR-0045 has assessors use ASD's report template. |
 | Cloud Security Assessment Report Template (Word) | V1.0, 6 July 2022 | <https://www.cyber.gov.au/sites/default/files/2023-03/Cloud-Security-Assessment-Report-Template-06-July-2022.docx> | The older cloud template. The 2025 template above has taken in its system and control-overview tables; kept here only to explain older reports. |
-| Cloud Controls Matrix (CCM, Excel) | Not confirmed | ASD's cloud services page says the latest CCM is on the ISM page | **Not retrieved.** cyber.gov.au refused this environment's network and browser, so the matrix file's own columns could not be read. See "Still open". |
+| System Security Plan Annex Template (Excel) | December 2026, published with the ISM on 18 December 2026 | The ISM page on cyber.gov.au; copy provided by the product owner | The annex's columns and its lists of Responsibility, Implementation Status, Implementation Source and Assessment Outcome. `aa` reads an annex in this shape and writes a second matrix sheet in it ([decision 0012](decisions/0012-ism-december-2026-and-ssp-annex.md)). |
+| Cloud Controls Matrix (CCM, Excel) | Not confirmed | ASD's cloud services page says the latest CCM is on the ISM page | **Not retrieved.** cyber.gov.au refused this environment's network (17 December 2026) and its browser (23 December 2026), so the matrix file's own columns could not be read. See "Still open". |
 
 Retrieved on 17 December 2026. The two Word templates and the framework PDF were read through a
 fetched copy, because direct downloads from cyber.gov.au were refused from the build
@@ -38,7 +39,8 @@ The answer is not clear enough to redistribute the files, so only this reference
   for personal, non-commercial or in-organisation use, and not on other websites.
 
 A public repository is "another website", and the current report template has no CC BY
-statement, so the files stay out. Assessors download them from cyber.gov.au. If ASD's terms are
+statement, so the files stay out. The December 2026 SSP annex template is not committed either;
+the code holds only its column names and the words of its lists, which it must match. Assessors download them from cyber.gov.au. If ASD's terms are
 confirmed as CC BY 4.0 for the templates, the files can be added under `docs/` with attribution
 ("© Commonwealth of Australia, Australian Signals Directorate").
 
@@ -61,7 +63,7 @@ needs a written justification.
 | Assessment method: Examine, Interview or Test | Assessment method | Matches (#172): any of the three |
 | Evidence gathered | Evidence references | Matches |
 | Evidence quality: Excellent, Good, Fair, Poor | Evidence quality | Matches the framework's four terms |
-| Assessment degree: Basic, Focused, Comprehensive | none | Deferred (19 December 2026): whether the matrix carries it per control needs the CCM file; see "Still open" |
+| Assessment degree: Basic, Focused, Comprehensive | none (one per assessment, in the report) | Settled (23 December 2026, #225): one degree for the whole assessment, given with `aa export --degree` and stated in the report draft's 6.1 |
 | (not asked for) | Assessor decision, Decided by, Decided at | Ours: the audit trail of who decided what. Keep, or move to a second sheet, at the adviser's choice |
 
 The columns are in this order (the product owner's choice, 19 December 2026, implementation
@@ -73,6 +75,21 @@ The control's details are a record of their own (`ControlDetails` in `@aa/core`)
 added, the newest per control counting, sealed in the engagement like a decision; recording them
 is audited as `control.details_recorded` with the names of the fields set, never their text.
 Like every other exported text, they pass the redaction check before an export is written.
+
+### The second sheet: ASD's SSP annex template
+
+`controls-matrix.xlsx` has a second sheet, "System security plan annex", with the same decided
+rows in the columns of ASD's System Security Plan Annex Template (December 2026): Guideline,
+Section, Topic, Identifier, Revision, Updated, NC, OS, P, S, TS, Description, Responsibility,
+Implementation Status, Implementation Source, Assessment Outcome, Assessment Comments. The CSV
+holds the matrix alone. How our outcomes and responsibilities become the template's words, and
+why Partially Effective is never written, is in [decision 0012](decisions/0012-ism-december-2026-and-ssp-annex.md).
+The template has no column for the implementation description, the assessment method, the
+evidence or its quality; those stay on the first sheet.
+
+An annex an entity hands over in this template is read by its Assessment Outcome and Assessment
+Comments columns, not its Implementation Status, and matrix lint accepts the template's outcome
+words and its principle rows (GOV-01 and the like).
 
 ## Report draft: ASD's sections and ours
 
@@ -87,7 +104,7 @@ report (its notice says so). This table maps them.
 | 3 Executive summary, 3.1 Strengths and weaknesses | "3 Executive summary", "3.1 and 7.1 Strengths", "3.1 and 7.1 Weaknesses" | Matches; the purpose and the system are a note for the assessor |
 | 4 Introduction (background, provider, platform) | none | Assessor-written |
 | 5 System details (boundary, dependencies and inheritance, locations, regions, services, applications) | The executive summary's note asks the assessor to describe the system | Assessor-written |
-| 6 Assessment details: 6.1 methodology, 6.2 sampling and evidence collection, 6.3 boundary and exclusions | "6.2 Sampling and evidence collection" (Evidence name, Evidence type, Evidence description); "6.3 Assessment boundary and exclusions"; "6.3 Limitations" | Matches (#173). The type is the kind the documents-reviewed rule reads from the title or file type, else "Document"; the description holds the document id, version, approval date, marking, file and SHA-256. 6.1 is assessor-written |
+| 6 Assessment details: 6.1 methodology, 6.2 sampling and evidence collection, 6.3 boundary and exclusions | "6.1 Assessment methodology"; "6.2 Sampling and evidence collection" (Evidence name, Evidence type, Evidence description); "6.3 Assessment boundary and exclusions"; "6.3 Limitations" | Matches (#173). The type is the kind the documents-reviewed rule reads from the title or file type, else "Document"; the description holds the document id, version, approval date, marking, file and SHA-256. 6.1 states the assessment degree given with `aa export --degree` (#225), else asks for it; the rest of 6.1 is assessor-written |
 | 7 System overview: 7.1 strengths and weaknesses, 7.2 to 7.7 security culture, governance, environments, administration | The 3.1 sections, titled for 7.1 too | 7.2 to 7.7 are assessor-written narrative |
 | 7.8 Control overview: four tables (below) | "7.8 Control overview" | Matches (#173), see below |
 | 8 Detailed findings, 8.1 Assessment of ISM guidelines | "8.1 Assessment of ISM guidelines": one table per ISM guideline, with outcome, implementation, responsibility, method and justification | Matches (#173) |
@@ -116,10 +133,6 @@ review in #161:
 - #173: report draft sections and control-overview tables in ASD's layout. Done.
 
 ## Still open
-
-- **Assessment degree.** Deferred by the product owner (19 December 2026): the framework defines
-  Basic, Focused and Comprehensive, but whether the matrix records a degree per control, or one
-  per assessment in the report, is to be settled from the CCM file in the adviser's review (#161).
 
 - **Controls matrix file.** Someone with access to cyber.gov.au downloads the current Cloud
   Controls Matrix from the ISM page and checks its columns against the table above, as part of

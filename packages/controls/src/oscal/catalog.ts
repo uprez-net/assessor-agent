@@ -4,7 +4,8 @@ import { ismIdFromOscal, isPrincipleId } from "#src/oscal/ids.ts";
 import type { OscalControl, OscalGroup, OscalPart, OscalProp } from "#src/oscal/schema.ts";
 
 /**
- * OSCAL prop and part names in ASD's ISM catalogue, as checked against release 2026.09.4. ASD's
+ * OSCAL prop and part names in ASD's ISM catalogue, as checked against releases 2026.09.4 and
+ * 2026.12.18 (which no longer marks Essential Eight maturity levels, so `essentialEight` is empty). ASD's
  * own props carry its namespace; OSCAL's (`sort-id`, `label`) carry none and are not read. The
  * guidance is each group's `overview` part (ASD writes no guidance on a control itself).
  */
@@ -57,6 +58,7 @@ function toControl(control: OscalControl, ancestors: readonly OscalGroup[]): Res
     applicability: propValues(control.props, PROP.applicability),
     essentialEight: propValues(control.props, PROP.essentialEight),
     family: ancestors[0]?.title,
+    ...(ancestors.length > 2 ? { section: ancestors[1]?.title } : {}),
     topic: ancestors.at(-1)?.title,
   });
   return parsed.success

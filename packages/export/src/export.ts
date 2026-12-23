@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { AuditLog } from "@aa/audit";
 import type { IsmSource } from "@aa/controls";
 import {
+  type AssessmentDegree,
   aaError,
   type ClockPort,
   type DocumentsReviewedRow,
@@ -50,6 +51,8 @@ export interface ExportInput {
   readonly justifications: readonly JustificationRow[];
   /** The redaction check, run on every piece of free text before it is written (FR-49). */
   readonly screen: RedactionScreen;
+  /** The assessment's degree, for the report draft's methodology (#225); unset, it asks. */
+  readonly degree?: AssessmentDegree | undefined;
 }
 
 const NOTHING_DECIDED = aaError(
@@ -74,6 +77,7 @@ async function deliverables(
     decided,
     documentsReviewed: input.documentsReviewed,
     at: at.toString(),
+    degree: input.degree,
   });
   const docx = await reportDocx(draft);
   if (!docx.ok) return docx;
@@ -106,7 +110,13 @@ async function storeDeliverables(input: ExportInput): Promise<Result<ExportRepor
   const names = files.value.map(([name]) => name);
   const audited = await input.log.append("assessor", {
     action: "export.stored",
-    payload: { files: names, rows: rows.length, undecided: pending, label },
+    payload: {
+      files: names,
+      rows: rows.length,
+      undecided: pending,
+      label,
+      ...(input.degree === undefined ? {} : { degree: input.degree }),
+    },
   });
   if (!audited.ok) return audited;
   return ok({
@@ -120,6 +130,7 @@ async function storeDeliverables(input: ExportInput): Promise<Result<ExportRepor
     written: false,
     redactions: redactions.value,
     unjustified: unjustifiedControls(decided),
+    ...(input.degree === undefined ? {} : { degree: input.degree }),
   });
 }
 

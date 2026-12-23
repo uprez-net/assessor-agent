@@ -33,6 +33,37 @@ describe("proposed column mapping", () => {
     });
   });
 
+  test("ASD's December 2026 annex template reads its outcome and comments, not its status", () => {
+    // #225: the template's Implementation Status says whether a control is in place, while its
+    // Assessment Outcome is the assessor's finding. The outcome is the one the matrix grades.
+    expect(
+      proposeColumnMapping([
+        "Guideline",
+        "Section",
+        "Topic",
+        "Identifier",
+        "Revision",
+        "Updated",
+        "NC",
+        "OS",
+        "P",
+        "S",
+        "TS",
+        "Description",
+        "Responsibility",
+        "Implementation Status",
+        "Implementation Source",
+        "Assessment Outcome",
+        "Assessment Comments",
+      ]),
+    ).toMatchObject({
+      controlId: "Identifier",
+      title: "Topic",
+      status: "Assessment Outcome",
+      justification: "Assessment Comments",
+    });
+  });
+
   test("other layouts map by the words their headers use", () => {
     expect(
       proposeColumnMapping([

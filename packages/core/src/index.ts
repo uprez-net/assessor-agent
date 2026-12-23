@@ -63,6 +63,7 @@ export * from "#src/schemas/rules-annex.ts";
 export * from "#src/schemas/seal.ts";
 export * from "#src/schemas/search.ts";
 export * from "#src/schemas/setup.ts";
+export * from "#src/schemas/ssp-annex.ts";
 export * from "#src/schemas/support.ts";
 export * from "#src/schemas/tuning.ts";
 export * from "#src/schemas/vector.ts";

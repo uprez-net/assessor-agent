@@ -14,7 +14,11 @@ import {
 } from "#src/index.ts";
 import { CANARY, decidedEngagement, EXPORTED_AT, source } from "./matrix-support.ts";
 
-/** The synthetic engagement's report draft in Markdown, its engagement id written `<engagement>`. */
+/**
+ * The synthetic engagement's report draft in Markdown, its engagement id written `<engagement>`.
+ * After a deliberate change, regenerate it (`AA_UPDATE_GOLDEN=1 bun test report`) and review
+ * the diff.
+ */
 const GOLDEN = join(import.meta.dir, "golden", "report-draft.md");
 
 const APPENDIX: DocumentsReviewedRow[] = [
@@ -65,7 +69,28 @@ describe("the report draft (P6-T2, FR-33, FR-49, principle P4)", () => {
   test("the Markdown reads as the golden draft", async () => {
     const rows = await decided();
     const markdown = reportMarkdown(draftOf(rows)).replaceAll(rows.engagementId, "<engagement>");
+    if (process.env.AA_UPDATE_GOLDEN === "1") await Bun.write(GOLDEN, markdown);
     expect(markdown).toBe(await Bun.file(GOLDEN).text());
+  });
+
+  test("6.1 states the assessment's one degree, or asks the assessor for it (#225)", async () => {
+    const rows = await decided();
+    const methodology = (markdown: string) =>
+      markdown.slice(markdown.indexOf("## 6.1"), markdown.indexOf("## 6.2"));
+    const given = reportMarkdown(
+      reportDraft({
+        decided: rows,
+        documentsReviewed: APPENDIX,
+        at: EXPORTED_AT,
+        degree: "Focused",
+      }),
+    );
+    expect(methodology(given)).toContain(
+      "The assessment was carried out to the Focused degree of the IRAP Common Assessment Framework, for every control in scope.",
+    );
+    expect(methodology(reportMarkdown(draftOf(rows)))).toContain(
+      "state the assessment's degree (Basic, Focused or Comprehensive)",
+    );
   });
 
   test("has the ASD template's sections in its order, each marked as a draft (#173)", async () => {
@@ -75,6 +100,7 @@ describe("the report draft (P6-T2, FR-33, FR-49, principle P4)", () => {
       "3 Executive summary",
       "3.1 and 7.1 Strengths",
       "3.1 and 7.1 Weaknesses",
+      "6.1 Assessment methodology",
       "6.2 Sampling and evidence collection",
       "6.3 Assessment boundary and exclusions",
       "6.3 Limitations",

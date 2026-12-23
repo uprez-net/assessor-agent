@@ -17,7 +17,7 @@ import {
 import { WrappedKey } from "#src/key-wraps.ts";
 import { err, ok, type Result } from "#src/result.ts";
 import { AgentToolName, ProposalStatus } from "#src/schemas/agent.ts";
-import { AssessmentOutcome, DecisionAction } from "#src/schemas/assessment.ts";
+import { AssessmentDegree, AssessmentOutcome, DecisionAction } from "#src/schemas/assessment.ts";
 import { EndpointProbedPayload, ModelCalledPayload } from "#src/schemas/audit-model-call.ts";
 import { ControlDetailsField } from "#src/schemas/control-details.ts";
 import { ExportName } from "#src/schemas/controls-matrix.ts";
@@ -241,7 +241,8 @@ export const AuditEvent = z.discriminatedUnion("action", [
   /**
    * `aa export` (P6-T1, FR-32): the controls matrix was built from the assessors' decisions and
    * stored, encrypted, in the engagement's `exports/`. Which files, how many rows, how many
-   * controls in scope had no decision (`--partial`) and the label the matrix carries (SR-12).
+   * controls in scope had no decision (`--partial`), the label the matrix carries (SR-12), and
+   * the assessment degree the report draft states, when the assessor gave one (#225).
    */
   event(
     "export.stored",
@@ -250,6 +251,7 @@ export const AuditEvent = z.discriminatedUnion("action", [
       rows: Count,
       undecided: Count,
       label: Classification,
+      degree: AssessmentDegree.optional(),
     }),
   ),
   /**

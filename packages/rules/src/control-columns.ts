@@ -50,7 +50,15 @@ const HEADERS: readonly (readonly [ControlColumn, readonly string[], RegExp])[] 
   ["statement", ["implementation statement", "statement", "implementation"], /\bstatement\b/],
   [
     "justification",
-    ["justification", "rationale", "reason", "assessor comments", "assessor comment"],
+    [
+      "justification",
+      "rationale",
+      "reason",
+      "assessor comments",
+      "assessor comment",
+      "assessment comments",
+      "assessment comment",
+    ],
     /\bjustif|\brationale\b/,
   ],
   [
@@ -90,6 +98,14 @@ const HEADERS: readonly (readonly [ControlColumn, readonly string[], RegExp])[] 
   ],
 ];
 
+/**
+ * Headers that name a control's assessed outcome. ASD's System security plan annex template
+ * (December 2026) has both "Implementation Status" (what the system owner decided) and
+ * "Assessment Outcome" (the assessor's result); the outcome is the status the rules read, so a
+ * sheet with one of these headers takes it for the status column wherever it stands (#225).
+ */
+const OUTCOME_HEADERS: readonly string[] = ["assessment outcome", "outcome", "effectiveness"];
+
 /** The field `header` names, if any: an exact known header first, then a telling word. */
 function fieldOf(header: string, taken: ReadonlySet<ControlColumn>): ControlColumn | undefined {
   const key = headerKey(header);
@@ -105,8 +121,10 @@ function fieldOf(header: string, taken: ReadonlySet<ControlColumn>): ControlColu
  * read with it until the assessor confirms a mapping (`RuleInput.columnMappings`).
  */
 export function proposeColumnMapping(headers: readonly string[]): ColumnMapping {
-  const mapping: ColumnMapping = {};
+  const outcome = headers.find((header) => OUTCOME_HEADERS.includes(headerKey(header)));
+  const mapping: ColumnMapping = outcome === undefined ? {} : { status: outcome };
   for (const header of headers) {
+    if (header === outcome) continue;
     const field = fieldOf(header, new Set(Object.keys(mapping) as ControlColumn[]));
     if (field !== undefined) mapping[field] = header;
   }

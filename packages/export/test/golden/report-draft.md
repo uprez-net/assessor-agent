@@ -48,6 +48,14 @@ _Draft: not yet approved by the assessor._
 
 _For the assessor: describe the impact of each weakness. Assessors do not rate risk._
 
+## 6.1 Assessment methodology
+
+_Draft: not yet approved by the assessor._
+
+_For the assessor: state the assessment's degree (Basic, Focused or Comprehensive), or give it with aa export --degree._
+
+_For the assessor: describe the methodology, the assessment team and the site visits._
+
 ## 6.2 Sampling and evidence collection
 
 _Draft: not yet approved by the assessor._

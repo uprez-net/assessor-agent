@@ -37,7 +37,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 | `aa map` / `aa ask` | Proposed outcomes and answers with verified evidence quotes and source locations | yes |
 | `aa review` | Keyboard-driven review screen: accept, edit or reject each proposal, with a justification for each edit and reject; `d` records a control's implementation, responsibility, assessment methods and remediation | no |
 | `aa rfi` | RFI log and chase list | no |
-| `aa export --out <path>` | Controls matrix (XLSX) and report drafts (DOCX, Markdown) | no |
+| `aa export --out <path>` | Controls matrix (XLSX, with a sheet in ASD's SSP annex columns) and report drafts (DOCX, Markdown); `--degree` states the assessment's degree | no |
 | `aa seal` / `aa audit verify` | Sign the engagement and verify it offline | no |
 | `aa doctor` | Check the bundle, platform, keychain, SQLite, folder permissions and model endpoint | no |
 | `aa support` | Prepare an issue report with no client data; nothing is sent | no |

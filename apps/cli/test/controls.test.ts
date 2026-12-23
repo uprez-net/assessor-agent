@@ -59,11 +59,11 @@ describe("aa controls list with no ISM release bundled (in process)", () => {
 });
 
 describe("aa controls list (end to end, the bundled release)", () => {
-  test("--class NC --json lists ASD's release 2026.09.4 from the embedded files", async () => {
+  test("--class NC --json lists the newest bundled release, ASD's 2026.12.18, from the embedded files", async () => {
     const { code, stdout, stderr } = await runAa(["controls", "list", "--class", "NC", "--json"]);
     expect([code, stderr]).toEqual([0, ""]);
     const document = ControlsListJson.parse(JSON.parse(stdout));
-    expect([document.ismVersion, document.controls.length]).toEqual(["2026.09.4", 1017]);
+    expect([document.ismVersion, document.controls.length]).toEqual(["2026.12.18", 1053]);
   });
 
   test("an unknown classification is a usage error", async () => {

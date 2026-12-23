@@ -48,8 +48,11 @@ export const EssentialEightLevel = z.enum(["ML1", "ML2", "ML3"]);
 export type EssentialEightLevel = z.infer<typeof EssentialEightLevel>;
 
 /**
- * One ISM control (BUILD-SPEC Appendix A). `family` is the guideline the control sits in and
- * `topic` the innermost group around it; `essentialEight` is empty for controls outside it.
+ * One ISM control (BUILD-SPEC Appendix A). `family` is the guideline the control sits in,
+ * `section` the group under the guideline where the catalogue nests deeper than that (ASD's
+ * annex template's "Section" column), and `topic` the innermost group around it;
+ * `essentialEight` is empty for controls outside it, and for every control from release
+ * 2026.12.18 on, which no longer marks it.
  */
 export const Control = z.strictObject({
   ismId: IsmId,
@@ -60,6 +63,7 @@ export const Control = z.strictObject({
   applicability: z.array(Classification),
   essentialEight: z.array(EssentialEightLevel),
   family: z.string().min(1),
+  section: z.string().min(1).optional(),
   topic: z.string().min(1),
 });
 export type Control = z.infer<typeof Control>;
