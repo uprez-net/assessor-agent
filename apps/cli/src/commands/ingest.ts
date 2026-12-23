@@ -25,7 +25,7 @@ import {
 } from "#src/options.ts";
 import { reportError, writeResult } from "#src/output.ts";
 import type { CommandDeps } from "#src/program.ts";
-import { embedChunks } from "#src/search/embed-chunks.ts";
+import { embedChunks, stoppedEmbedding } from "#src/search/embed-chunks.ts";
 
 /** The exit status of a process ended by SIGINT, as a shell reports it. */
 const INTERRUPTED = 130;
@@ -113,7 +113,11 @@ export async function ingestInto(
   if (!ingested.ok || request.signal.aborted) return ingested;
   const indexed = await indexChunks(opened);
   const report = afterIndexing(ingested.value, indexed);
-  if (request.signal.aborted) return ok(report);
+  if (request.signal.aborted) {
+    if (!request.embed) return ok(report);
+    const stopped = stoppedEmbedding(opened);
+    return stopped.ok ? ok({ ...report, ...stopped.value }) : stopped;
+  }
   const { parallel } = request;
   const embedded = await embedChunks(opened, { ...deps, parallel }, !request.embed, {
     parallel,

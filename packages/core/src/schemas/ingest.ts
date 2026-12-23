@@ -97,9 +97,9 @@ export const IngestReport = z.strictObject({
   embedded: Count.optional(),
   /**
    * Why the new chunks were not all embedded: why search keeps to the keyword leg (`--no-embed`
-   * is `requested`), or the error's code. The evidence is stored either way, and the next search
-   * embeds what is missing.
+   * is `requested`), `stopped` when Ctrl-C ended the run with chunks still to embed, or the
+   * error's code. The evidence is stored either way, and the next search embeds what is missing.
    */
-  notEmbedded: z.union([KeywordOnlyReason, AaErrorCode]).optional(),
+  notEmbedded: z.union([KeywordOnlyReason, z.literal("stopped"), AaErrorCode]).optional(),
 });
 export type IngestReport = z.infer<typeof IngestReport>;

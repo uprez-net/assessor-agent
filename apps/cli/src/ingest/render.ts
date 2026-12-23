@@ -28,6 +28,8 @@ const PROBLEM: Record<IngestProblem["status"], string> = {
 function notEmbeddedLine(why: NonNullable<IngestReport["notEmbedded"]>): string {
   if (why === "requested")
     return "Not embedded now (--no-embed): the first search embeds the new chunks.";
+  if (why === "stopped")
+    return "Not all embedded: the run was stopped. The next search embeds the rest.";
   const reason = KeywordOnlyReason.safeParse(why);
   return reason.success
     ? `Not all embedded: ${KEYWORD_ONLY[reason.data]}. The next search tries again.`

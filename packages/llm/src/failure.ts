@@ -48,16 +48,38 @@ export class ReplyShapeError extends Error {
 const MAX_PROBLEMS = 3;
 
 /**
- * Why a reply failed its check, by field path and the kind of problem only: zod's messages for
- * these schemas name the expected and received types, never the values, so no reply text (which
- * may quote evidence) reaches the message. Null for anything else thrown.
+ * What each kind of zod problem means, in fixed words: zod's own messages can quote the reply (an
+ * unknown key is named in its message), and a reply may quote evidence.
+ */
+const PROBLEM_KIND: Readonly<Record<z.core.$ZodIssue["code"], string>> = {
+  invalid_type: "wrong type",
+  too_big: "too big or too long",
+  too_small: "too small or too short",
+  invalid_format: "wrong format",
+  not_multiple_of: "not an allowed step",
+  unrecognized_keys: "has fields the schema does not allow",
+  invalid_union: "matches none of the allowed forms",
+  invalid_key: "has a key that is not allowed",
+  invalid_element: "has an element that is not allowed",
+  invalid_value: "not an allowed value",
+  custom: "fails a check",
+};
+
+/** A path segment as the schema names it: an index, or a field name; anything else is hidden. */
+const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
+const segment = (key: PropertyKey): string =>
+  typeof key === "number" || (typeof key === "string" && FIELD_NAME.test(key)) ? String(key) : "…";
+
+/**
+ * Why a reply failed its check, by field path and a fixed name for the kind of problem only, so no
+ * reply text (which may quote evidence) reaches the message. Null for anything else thrown.
  */
 export function replyProblem(thrown: unknown): string | null {
   if (thrown instanceof ReplyShapeError) return thrown.message;
   if (!(thrown instanceof z.ZodError)) return null;
   const problems = thrown.issues.slice(0, MAX_PROBLEMS).map((issue) => {
-    const path = issue.path.map(String).join(".");
-    return `${path === "" ? "the reply" : path}: ${issue.message}`;
+    const path = issue.path.map(segment).join(".");
+    return `${path === "" ? "the reply" : path}: ${PROBLEM_KIND[issue.code]}`;
   });
   const more = thrown.issues.length - problems.length;
   return more > 0 ? `${problems.join("; ")}; and ${more} more` : problems.join("; ");

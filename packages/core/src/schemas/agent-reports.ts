@@ -47,6 +47,8 @@ export type AnswerDraft = z.infer<typeof AnswerDraft>;
 
 /** The most parts an answer is given in (ask@4, #273). */
 export const MAX_ANSWER_PARTS = 8;
+/** An answer's citations, every shown part's together: each part may cite `MAX_CITATIONS`. */
+export const MAX_ANSWER_CITATIONS = MAX_ANSWER_PARTS * MAX_CITATIONS;
 /** The longest part of an answer, so the parts together fit `MAX_ANSWER_CHARS`. */
 export const MAX_ANSWER_PART_CHARS = 1000;
 /** The longest answer shown: its parts joined, each with the correction code added to it. */
@@ -150,7 +152,8 @@ const answerFields = {
   notShown: PartsDraft.shape.notShown,
   /** Only for `partial`: how many parts were withheld. */
   dropped: Count.max(MAX_ANSWER_PARTS).optional(),
-  citations: z.array(AskCitation).max(MAX_CITATIONS),
+  /** Every shown part's citations, in order. */
+  citations: z.array(AskCitation).max(MAX_ANSWER_CITATIONS),
   /** The evidence spans the model was given. */
   spans: Count,
   model: ModelName,

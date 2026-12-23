@@ -7,6 +7,7 @@ import {
   type Chunk,
   ChunkId,
   EngagementId,
+  MAX_CITATIONS,
   ok,
 } from "@aa/core";
 import { throwingLlm } from "@aa/core/testing";
@@ -81,6 +82,21 @@ describe("answerQuestion", () => {
     expect(answer).toMatchObject({ status: "answered", answer: long });
     expect(answer.parts?.map((part) => part.text)).toEqual([long]);
     const report = AskReport.safeParse({ ...answer, engagementId: EngagementId.generate() });
+    expect(report.success).toBe(true);
+  });
+
+  test("an answer whose parts cite more than 20 spans together is still a valid report", async () => {
+    const { answer } = await ask([{ draft: GOOD }]);
+    const [part] = answer.parts ?? [];
+    const [citation] = answer.citations;
+    if (part === undefined || citation === undefined) throw new Error("expected a cited part");
+    const full = { ...part, citations: Array.from({ length: MAX_CITATIONS }, () => citation) };
+    const report = AskReport.safeParse({
+      ...answer,
+      parts: [full, full],
+      citations: [...full.citations, ...full.citations],
+      engagementId: EngagementId.generate(),
+    });
     expect(report.success).toBe(true);
   });
 

@@ -27,8 +27,8 @@ const decode = (text: string) =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
 
-/** Word allows 63 columns; a larger span in a hostile file is cut to this. */
-const MAX_SPAN = 64;
+/** Word allows 63 columns; a wider `colspan` in a hostile file is cut to this. */
+const MAX_COLSPAN = 64;
 
 interface Cell {
   text: string;
@@ -41,9 +41,13 @@ interface Cell {
 const COLSPAN = /\bcolspan\s*=\s*"?(\d+)/i;
 const ROWSPAN = /\browspan\s*=\s*"?(\d+)/i;
 
-/** A merge attribute of a cell's tag, from 1 to `MAX_SPAN`; 1 when absent. */
-const span = (attributes: string, attribute: RegExp) =>
-  Math.min(Math.max(1, Number(attribute.exec(attributes)?.[1] ?? 1)), MAX_SPAN);
+/**
+ * A merge attribute of a cell's tag, at least 1 and at most `max`; 1 when absent. A row span is
+ * not cut: mammoth counts every continuation row, and a column's cover is one counter, so a long
+ * span costs nothing.
+ */
+const span = (attributes: string, attribute: RegExp, max = Number.POSITIVE_INFINITY) =>
+  Math.min(Math.max(1, Number(attribute.exec(attributes)?.[1] ?? 1)), max);
 
 /** The column each cell starts in, once the cells merged down from rows above are skipped. */
 function columnsOf(rows: readonly Cell[][]): number[][] {
@@ -141,7 +145,7 @@ export function docxHtmlSegments(html: string): ParsedSegment[] {
     } else if (tag === "table" && closing === "") tables.push([]);
     else if (tag === "tr" && closing === "") tables.at(-1)?.push([]);
     else if ((tag === "td" || tag === "th") && closing === "" && tables.length === 1) {
-      const colspan = span(attributes, COLSPAN);
+      const colspan = span(attributes, COLSPAN, MAX_COLSPAN);
       const rowspan = span(attributes, ROWSPAN);
       cell = { text: "", first: line + 1, last: line + 1, colspan, rowspan };
       tables.at(-1)?.at(-1)?.push(cell);

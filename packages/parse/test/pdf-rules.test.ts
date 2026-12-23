@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { aaError, err, ok } from "@aa/core";
+import { aaError, err, ok, PARSE_LIMITS, type ParseLimits } from "@aa/core";
 import { inflateSync } from "fflate";
+import { PARSE_ERRORS } from "#src/errors.ts";
 import type { OcrEngine } from "#src/ocr/engine.ts";
 import { encodePng } from "#src/ocr/png.ts";
 import { pdfLeafParser, pdfParser } from "#src/pdf.ts";
@@ -47,6 +48,12 @@ describe("encodePng", () => {
     const rows = inflateSync(png.subarray(41 + 2, 41 + idatLength - 4));
     expect([...rows]).toEqual([0, 1, 2, 3, 4, 5, 6, 0, 7, 8, 9, 10, 11, 12]);
   });
+});
+
+/** A leaf context with the walk's limits, `changes` applied. */
+const within = (changes: Partial<ParseLimits>) => ({
+  guard: <T>(run: () => Promise<T>) => run(),
+  limits: { ...PARSE_LIMITS, ...changes },
 });
 
 describe("PDF pages with no text", () => {
@@ -101,6 +108,49 @@ describe("PDF pages with no text", () => {
       close: async () => undefined,
     };
     expect(await pdfLeafParser(engine).parse(scan)).toEqual(err(failure));
+  });
+
+  test("each scanned image has the whole OCR allowance, not what an earlier page left", async () => {
+    const timeouts: number[] = [];
+    const engine: OcrEngine = {
+      async recognize(_png, timeoutMs) {
+        timeouts.push(timeoutMs);
+        await Bun.sleep(20);
+        return ok([{ lines: ["Synthetic scanned line."], confidence: 80 }]);
+      },
+      close: async () => undefined,
+    };
+    const twoPages = imagePdf(4, 4, "0x0x".repeat(4), undefined, 2);
+    expectOk(await pdfLeafParser(engine).parse(twoPages, within({ maxOcrMs: 1_000 })));
+    expect(timeouts).toEqual([1_000, 1_000]);
+  });
+
+  /** An engine that counts its calls and reads nothing. */
+  const counting = () => {
+    const engine = {
+      calls: 0,
+      recognize: async () => {
+        engine.calls++;
+        return ok([]);
+      },
+      close: async () => undefined,
+    };
+    return engine;
+  };
+
+  test("a scan wider than a side may be breaks the image limit, and is never read", async () => {
+    const engine = counting();
+    const wide = inlineImagePdf(20, 1, "00".repeat(20));
+    const parsed = await pdfLeafParser(engine).parse(wide, within({ maxImageSide: 16 }));
+    expect(parsed).toEqual(err(PARSE_ERRORS.imageLimit));
+    expect(engine.calls).toBe(0);
+  });
+
+  test("a scan over the pixel limit is never decoded, so never read", async () => {
+    const engine = counting();
+    const parsed = await pdfLeafParser(engine).parse(scan, within({ maxImagePixels: 15 }));
+    expect(expectOk(parsed).segments).toEqual([]);
+    expect(engine.calls).toBe(0);
   });
 
   test("give no text without OCR, and a PDF of scanned pages only needs OCR, as an image does", async () => {

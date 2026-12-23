@@ -181,8 +181,9 @@ export async function answerQuestion(input: AskInput, question: string): Promise
   const previous = parts ? (input.previous ?? []).slice(-MAX_FOLLOW_UP_TURNS) : [];
   const asOf = assessmentCutoff(question, input.asOf) ?? input.defaultAsOf;
   if (sources.files.length === 0) return ok({ ...noAnswer(input, 0, asOf), status: "no-files" });
-  // A follow-up is searched and review-checked with the question before it, which names its subject.
-  const subject = [previous.at(-1)?.question, question].filter((q) => q !== undefined).join("\n");
+  // A follow-up is searched and review-checked with the question before it, which names its
+  // subject. Its own words go first: the broad keyword query keeps only the first 64 terms.
+  const subject = [question, previous.at(-1)?.question].filter((q) => q !== undefined).join("\n");
   const hits = await sources.search(subject, ASK_CANDIDATES, { prioritizeIdentifiers: true });
   if (!hits.ok) return hits;
   const spans = await askSpans(hits.value, sources.evidence);

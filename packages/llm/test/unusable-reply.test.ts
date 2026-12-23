@@ -48,6 +48,31 @@ describe("a structured reply that cannot be used says why", () => {
     expect(reply.error.message).not.toContain("Effective");
   });
 
+  test("an unknown field is named by kind only, never by the key the reply sent", async () => {
+    const { server, client } = setup({}, "openai-compatible");
+    const extra = JSON.stringify({
+      outcome: "Effective",
+      spans: ["span-1"],
+      SYNTHETIC_CANARY: true,
+    });
+    server.script(completion(extra), completion(extra));
+    const reply = await client.chat({ messages: USER, schema: Verdict });
+    if (reply.ok) throw new Error("expected a failure");
+    expect(reply.error.message).toContain("the reply: has fields the schema does not allow");
+    expect(reply.error.message).not.toContain("SYNTHETIC_CANARY");
+  });
+
+  test("a path segment that is not a field name is hidden", async () => {
+    const Named = z.strictObject({ values: z.record(z.string(), z.number()) });
+    const { server, client } = setup({}, "openai-compatible");
+    const bad = JSON.stringify({ values: { "Logs are kept for seven years": "x" } });
+    server.script(completion(bad), completion(bad));
+    const reply = await client.chat({ messages: USER, schema: Named });
+    if (reply.ok) throw new Error("expected a failure");
+    expect(reply.error.message).toContain("values.…: wrong type");
+    expect(reply.error.message).not.toContain("seven");
+  });
+
   test("a second reply that is not JSON at all keeps the plain reason", async () => {
     const { server, client } = setup({}, "openai-compatible");
     server.script(completion("not json"), completion("still not json"));

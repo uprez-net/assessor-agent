@@ -105,6 +105,8 @@ export const GuiRequest = z.discriminatedUnion("request", [
   request("cancel", {}),
   request("answerPrompt", { promptId: z.int().positive(), answer: GuiPromptAnswer }),
   request("ask", { question: z.string().max(100_000), asOf: PlainDate.optional() }),
+  /** Clear conversation: the follow-up turns kept for the open engagement are dropped too. */
+  request("clearConversation", {}),
   request("review.decide", { decision: ReviewDecisionRequest }),
   request("review.details", { details: ReviewDetailsRequest }),
   request("review.close", {}),
@@ -134,6 +136,7 @@ export const GUI_CONTROL_REQUESTS: ReadonlySet<GuiRequestKind> = new Set([
   "review.details",
   "review.close",
   "activity",
+  "clearConversation",
   "setIdleMinutes",
   "setAssessor",
   "lock",

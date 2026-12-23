@@ -59,26 +59,38 @@ function writePdf(objects: ReadonlyMap<number, string>, info?: number): Uint8Arr
 }
 
 /**
- * A one-page PDF whose page is only an image (a scan, with no text): `grey` is its pixels, one
- * ASCII byte each so the file stays text, `width` by `height`. `title` goes in its Info.
+ * A PDF of `pages` pages that are each only one image (a scan, with no text): `grey` is its
+ * pixels, one ASCII byte each so the file stays text, `width` by `height`. `title` goes in its
+ * Info.
  */
-export function imagePdf(width: number, height: number, grey: string, title?: string): Uint8Array {
+export function imagePdf(
+  width: number,
+  height: number,
+  grey: string,
+  title?: string,
+  pages = 1,
+): Uint8Array {
+  const pageIds = Array.from({ length: pages }, (_, i) => 3 + i * 2);
+  const imageId = 3 + pages * 2;
+  const kids = pageIds.map((id) => `${id} 0 R`).join(" ");
   const objects = new Map<number, string>([
     [1, "<< /Type /Catalog /Pages 2 0 R >>"],
-    [2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"],
-    [
-      3,
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>",
-    ],
+    [2, `<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`],
   ]);
   const content = `q ${width} 0 0 ${height} 72 600 cm /Im1 Do Q`;
-  objects.set(4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  for (const id of pageIds) {
+    objects.set(
+      id,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im1 ${imageId} 0 R >> >> /Contents ${id + 1} 0 R >>`,
+    );
+    objects.set(id + 1, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  }
   objects.set(
-    5,
+    imageId,
     `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${grey.length} >>\nstream\n${grey}\nendstream`,
   );
-  if (title !== undefined) objects.set(6, `<< /Title ${pdfString(title)} >>`);
-  return writePdf(objects, title === undefined ? undefined : 6);
+  if (title !== undefined) objects.set(imageId + 1, `<< /Title ${pdfString(title)} >>`);
+  return writePdf(objects, title === undefined ? undefined : imageId + 1);
 }
 
 /** A one-page PDF whose content stream is `content` alone, with `xobjects` in its resources. */

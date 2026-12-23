@@ -79,15 +79,19 @@ describe("sync with parallel batches", () => {
     const base = wordEmbedder();
     const gates = [0, 1, 2].map(() => Promise.withResolvers<void>());
     let call = 0;
+    // No gate opens before all three batches are inside `embed`, so they finish in reverse.
+    const allStarted = Promise.withResolvers<void>();
     const embedder: Embedder = {
       async embed(request) {
         const mine = gates[call++];
+        if (call === gates.length) allStarted.resolve();
         await mine?.promise;
         return base.embedder.embed(request);
       },
     };
     const index = unwrap(await openVectorIndex(store, session));
     const syncing = index.sync(embedder, EXPECTED, { parallel: 3 });
+    await allStarted.promise;
     // The third batch is let go first, then the second, then the first.
     for (const gate of [...gates].reverse()) {
       gate.resolve();

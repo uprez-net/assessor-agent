@@ -49,6 +49,17 @@ describe("docxHtmlSegments", () => {
     ]);
   });
 
+  test("a row span past 64 rows still covers its column; a column span is cut at 64", () => {
+    const below = Array.from({ length: 65 }, (_, i) => `<tr><td><p>Owner ${i + 1}</p></td></tr>`);
+    const html =
+      "<table><tr><td><p>System</p></td><td><p>Owner</p></td></tr>" +
+      `<tr><td rowspan="66"><p>A</p></td><td><p>Owner 0</p></td></tr>${below.join("")}</table>`;
+    const texts = docxHtmlSegments(html).map((segment) => segment.text);
+    expect(texts.at(-1)).toBe("Owner: Owner 65");
+    const wide = '<table><tr><td colspan="9999"><p>All</p></td><td><p>Next</p></td></tr></table>';
+    expect(docxHtmlSegments(wide).map((segment) => segment.text)).toEqual(["All | Next"]);
+  });
+
   test("a table inside a cell is read as that cell's text; empty paragraphs still count", () => {
     const html =
       "<p></p><table><tr><td><p>Outer</p></td></tr><tr><td><table><tr><td><p>inner a</p></td><td><p>inner b</p></td></tr></table></td></tr></table>";

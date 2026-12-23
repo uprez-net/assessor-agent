@@ -73,6 +73,28 @@ describe("aa ingest embeds the new chunks", () => {
     );
   }, 60_000);
 
+  test("a stop before the chunks are embedded says so, and the next search embeds them", async () => {
+    const { w, id, ingest } = await world();
+    // Ctrl-C while the model's probe is answered: no batch starts after it.
+    server.script(
+      embeddings(
+        (text) => {
+          process.emit("SIGINT");
+          return Array.from(wordVector(text));
+        },
+        { model: "synthetic-embed-q8" },
+      ),
+    );
+    const run = await ingest();
+    const report = IngestReport.parse(JSON.parse(run.stdout));
+    expect(report).toMatchObject({ embedded: 0, notEmbedded: "stopped" });
+    expect(server.requests).toHaveLength(1);
+    answer(3);
+    const found = await w.run(["search", "patched", "--engagement", id, "--json"]);
+    expect(searchReport(found.stdout)).toMatchObject({ mode: "hybrid" });
+    expect(searchReport(found.stdout).embedded).toBeGreaterThan(0);
+  }, 60_000);
+
   test("a security refusal of the embeddings model exits 2; the evidence stays stored", async () => {
     const { w, id } = await world();
     const root = await evidencePack(PACK);

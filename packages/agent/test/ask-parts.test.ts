@@ -131,7 +131,7 @@ describe("answerQuestion under ask@4", () => {
       question: "And on servers?",
     });
     expect(sent.previous).toEqual(previous.slice(1));
-    expect(searches).toEqual(["Question 3?\nAnd on servers?"]);
+    expect(searches).toEqual(["And on servers?\nQuestion 3?"]);
   });
 
   test("each span goes with its page and context header; a quote from the header is refused", async () => {

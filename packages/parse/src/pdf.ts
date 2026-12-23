@@ -16,6 +16,7 @@ import { splitLines } from "#src/lines.ts";
 import { MEDIA } from "#src/media-types.ts";
 import type { OcrEngine } from "#src/ocr/engine.ts";
 import { ocrSegments } from "#src/ocr/image-parser.ts";
+import { breaksImageLimits } from "#src/ocr/image-size.ts";
 import { encodePng } from "#src/ocr/png.ts";
 import { itemsText, largestImage, type PaintOps } from "#src/pdf-page.ts";
 import { blockSegments } from "#src/text/blocks.ts";
@@ -44,31 +45,29 @@ interface ReadDocument {
   readonly segments: ParsedSegment[];
 }
 
-/** OCR for pages with no text, and how much of its time budget is left (#271). */
+/** OCR for pages with no text (#271), inside the walk's image limits. */
 interface PageOcr {
   readonly engine: OcrEngine;
   readonly limits: ParseLimits;
-  spentMs: number;
 }
 
 /**
- * A page with no text read by OCR from the largest image it paints, inside the walk's image
- * limits; the whole document shares one OCR time budget (`maxOcrMs`), so the sandbox's own
- * timeout is never the limit. A page with no image to read, or one over the limits, is left
- * without text; an error from the engine fails the document, as it fails an image file.
+ * A page with no text read by OCR from the largest image it paints. PDF.js reads each image's
+ * size from its dictionary and never decodes one over the pixel limit (it drops it, and says so
+ * nowhere this code can see, so such a page is left without text); an image over the side limit
+ * breaks the image limit before it is encoded or read, as an image file does. Each image has the
+ * whole OCR allowance (`maxOcrMs`); the file's own timeout still bounds the document. A page with
+ * no image is left without text; an error from the engine fails the document.
  */
 async function ocrPage(
   page: PDFPageProxy,
   ocr: PageOcr,
   paintOps: PaintOps,
 ): Promise<Result<ParsedSegment[]>> {
-  const left = ocr.limits.maxOcrMs - ocr.spentMs;
-  if (left <= 0) return ok([]);
   const image = await largestImage(page, paintOps);
-  if (image === undefined || image.width * image.height > ocr.limits.maxImagePixels) return ok([]);
-  const started = performance.now();
-  const read = await ocr.engine.recognize(encodePng(image), left);
-  ocr.spentMs += performance.now() - started;
+  if (image === undefined) return ok([]);
+  if (breaksImageLimits(image, ocr.limits)) return err(PARSE_ERRORS.imageLimit);
+  const read = await ocr.engine.recognize(encodePng(image), ocr.limits.maxOcrMs);
   return read.ok ? ok(ocrSegments(read.value)) : read;
 }
 
@@ -118,15 +117,17 @@ async function readDocument(
 
 /**
  * Opens the document, reads every page, and always destroys the document. PDF.js takes ownership
- * of the buffer it is given and refuses a Node Buffer, so it gets a plain copy.
+ * of the buffer it is given and refuses a Node Buffer, so it gets a plain copy. With OCR, PDF.js
+ * decodes no image over the pixel limit.
  */
 async function readPages(
   bytes: Uint8Array,
   ocr: PageOcr | undefined,
 ): Promise<Result<ReadDocument>> {
   const { getDocument, OPS } = await import("unpdf/pdfjs");
+  const maxImageSize = ocr?.limits.maxImagePixels ?? -1;
   const open = fromThrowable(getDocument, toUnreadable);
-  const opening = open({ ...PDFJS_OPTIONS, data: new Uint8Array(bytes) });
+  const opening = open({ ...PDFJS_OPTIONS, data: new Uint8Array(bytes), maxImageSize });
   if (!opening.ok) return opening;
   const task = opening.value;
   try {
@@ -175,7 +176,7 @@ export function pdfLeafParser(engine?: OcrEngine): LeafParser {
     async parse(bytes, ctx) {
       const guard = ctx?.guard ?? PASS_THROUGH_GUARD;
       const limits = ctx?.limits ?? PARSE_LIMITS;
-      const ocr = engine === undefined ? undefined : { engine, limits, spentMs: 0 };
+      const ocr = engine === undefined ? undefined : { engine, limits };
       const read = await guard(() => readPages(bytes, ocr), PARSE_ERRORS.unreadable);
       if (!read.ok) return read;
       const { title, segments } = read.value;

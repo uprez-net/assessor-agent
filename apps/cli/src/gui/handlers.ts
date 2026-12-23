@@ -7,7 +7,7 @@ import { engagementHandlers } from "#src/gui/lifecycle.ts";
 import { type Handler, on, type RequestContext } from "#src/gui/session.ts";
 import { assessorName } from "#src/review/run.ts";
 import { ASSESSOR_KEY } from "#src/tui/action.ts";
-import { chat } from "#src/tui/chat.ts";
+import { chat, forgetTurns } from "#src/tui/chat.ts";
 import { NEEDS_ENGAGEMENT } from "#src/tui/session.ts";
 
 export const NO_ACTION = aaError("USER_NOT_FOUND", "There is no such action");
@@ -140,6 +140,10 @@ export const GUI_HANDLERS: Readonly<Record<GuiRequest["request"], Handler>> = {
     const name = assessorName(request.name);
     if (!name.ok) return context.fail(name.error);
     context.session.remembered.set(ASSESSOR_KEY, name.value);
+  }),
+  clearConversation: on<"clearConversation">(async (_request, context) => {
+    const opened = context.session.opened();
+    if (opened !== null) forgetTurns(opened);
   }),
   activity: on<"activity">(async (_request, context) => {
     context.session.touch();

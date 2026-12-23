@@ -150,6 +150,28 @@ describe("chat in the app", () => {
     ]);
   });
 
+  test("Clear (Ctrl-L, /clear) drops the turns too: the next question has none before it", async () => {
+    const setup = await rulesWorld("--endpoint", server.baseUrl);
+    server.script(syntheticModel(), syntheticModel());
+    const terminal = drivenTerminal(async (a) => {
+      await opened(a);
+      a.controller.submit("When is the access policy review due?");
+      await a.idle();
+      a.controller.invoke("clear", {});
+      await a.idle();
+      a.controller.submit("And who approved it?");
+      await a.idle();
+      a.controller.quit();
+    });
+    await setup.world.run(["tui", "--engagement", setup.id], { appTerminal: terminal });
+    expect(terminal.failure()).toBeUndefined();
+    const previous = server.requests.map((request) => {
+      const { messages } = request.body as { messages: { role: string; content: string }[] };
+      return JSON.parse(messages.find((m) => m.role === "user")?.content ?? "{}").previous;
+    });
+    expect(previous).toEqual([undefined, undefined]);
+  });
+
   test("with no evidence ingested it points to /ingest and never calls the model", async () => {
     const world = await newWorld();
     const { engagementId } = await world.init("--endpoint", server.baseUrl);

@@ -129,7 +129,8 @@ const isIntIn = (value: number, min: number, max: number) =>
 
 /**
  * Why a structured reply that did not parse is unusable; off the schema, which fields were wrong
- * (by path and kind of problem only, as `replyProblem` gives them), so a run says what to fix.
+ * (by path and a fixed name for the kind of problem, as `replyProblem` gives them), so a run
+ * says what to fix.
  */
 function unusable(reply: ChatReply, problem: string | null) {
   if (reply.finishReason === "length") return REPLY_CUT_OFF;

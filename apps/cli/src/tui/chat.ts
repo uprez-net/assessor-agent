@@ -32,6 +32,11 @@ const byLine = (report: AskReport): string =>
  */
 const TURNS = new WeakMap<OpenEngagement, AskTurn[]>();
 
+/** Clear conversation (Ctrl-L, `/clear`, the app's Clear): the next question has no turns before it. */
+export const forgetTurns = (opened: OpenEngagement): void => {
+  TURNS.delete(opened);
+};
+
 function remember(opened: OpenEngagement, question: string, report: AskReport): void {
   if (report.status !== "answered" && report.status !== "partial") return;
   const answer = shownAnswerText(report);
