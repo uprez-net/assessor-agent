@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox, Input } from "#src/ui/input.tsx";
 
 export interface DestroyForm {
   readonly typed: string;
@@ -57,7 +59,7 @@ export function DestroyDialog({
           <label htmlFor={`${id}-typed`} className="field-label">
             Type the engagement's name, or its id, to confirm
           </label>
-          <input
+          <Input
             id={`${id}-typed`}
             value={form.typed}
             autoComplete="off"
@@ -65,18 +67,14 @@ export function DestroyDialog({
           />
         </div>
         <label className="field-toggle">
-          <input
-            type="checkbox"
-            checked={form.recovery}
-            onChange={(e) => set({ recovery: e.target.checked })}
-          />
+          <Checkbox checked={form.recovery} onChange={(e) => set({ recovery: e.target.checked })} />
           Use the recovery code instead of the passphrase
         </label>
         <div className="field">
           <label htmlFor={`${id}-secret`} className="field-label">
             {form.recovery ? "Recovery code" : "Passphrase"}
           </label>
-          <input
+          <Input
             id={`${id}-secret`}
             type="password"
             autoComplete="off"
@@ -89,7 +87,7 @@ export function DestroyDialog({
             <label htmlFor={`${id}-key`} className="field-label">
               The engagement's public key
             </label>
-            <input
+            <Input
               id={`${id}-key`}
               value={form.publicKey}
               onChange={(e) => set({ publicKey: e.target.value })}
@@ -100,16 +98,16 @@ export function DestroyDialog({
           </div>
         )}
         <div className="form-actions">
-          <button
+          <Button
             type="submit"
-            className="button button-danger"
+            variant="destructive"
             disabled={busy || form.typed.trim() === "" || form.secret === ""}
           >
             Destroy for good
-          </button>
-          <button type="button" className="button button-quiet" onClick={onClose}>
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

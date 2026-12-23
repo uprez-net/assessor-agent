@@ -4,6 +4,8 @@ import { Dialog } from "#src/kit/Dialog.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
 import { cancel, type PromptDialogProps, type PromptFormProps } from "#src/kit/prompt-props.ts";
 import { SelectPrompt } from "#src/kit/SelectPrompt.tsx";
+import { Button } from "#src/ui/button.tsx";
+import { Input } from "#src/ui/input.tsx";
 
 /** A danger confirm's button names the act: the question's words up to its question mark. */
 export const actOf = (title: string): string => {
@@ -36,7 +38,7 @@ export function TextPrompt({
         <label className="field-label" htmlFor={`prompt-${prompt.promptId}`}>
           {label ?? (masked ? "Answer (hidden as you type)" : "Answer")}
         </label>
-        <input
+        <Input
           id={`prompt-${prompt.promptId}`}
           type={masked ? "password" : "text"}
           autoComplete="off"
@@ -56,12 +58,10 @@ export function TextPrompt({
         )}
       </div>
       <div className="form-actions">
-        <button type="submit" className="button">
-          {submitLabel}
-        </button>
-        <button type="button" className="button button-quiet" onClick={() => onAnswer(cancel)}>
+        <Button type="submit">{submitLabel}</Button>
+        <Button variant="secondary" onClick={() => onAnswer(cancel)}>
           {cancelLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -90,22 +90,20 @@ export function PromptDialog({ prompt, onAnswer }: PromptDialogProps) {
   else
     body = (
       <div className="form-actions">
-        <button
-          type="button"
-          className={`button${danger ? " button-danger" : ""}`}
+        <Button
+          variant={danger ? "destructive" : "default"}
           data-autofocus={prompt.initial !== false ? "" : undefined}
           onClick={() => onAnswer({ ok: true, value: true })}
         >
           {danger ? actOf(prompt.title) : "Yes"}
-        </button>
-        <button
-          type="button"
-          className="button button-quiet"
+        </Button>
+        <Button
+          variant="secondary"
           data-autofocus={prompt.initial === false ? "" : undefined}
           onClick={() => onAnswer({ ok: true, value: false })}
         >
           No
-        </button>
+        </Button>
       </div>
     );
   return (

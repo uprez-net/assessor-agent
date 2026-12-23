@@ -1,32 +1,48 @@
-/* Guided setup in its own pane (issue 260): step states, provider cards, results, footer. */
-
+/* Guided setup in its own pane (issue 260): the step rail, provider cards, findings and footer. */
+.steps-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  color: var(--text-muted);
+  list-style: none;
+}
+.steps-rail li[aria-current="step"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.86rem;
+}
+.step-number svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
 .step-done {
   color: var(--ok);
 }
 .step-done .step-number {
   border-color: var(--ok);
   background: var(--ok-soft);
-  color: var(--ok);
-}
-.step-number svg {
-  width: 0.9rem;
-  height: 0.9rem;
 }
 .steps-rail .step-current .step-number {
-  background: var(--primary);
   border-color: var(--primary);
+  background: var(--primary);
   color: var(--primary-text);
-}
-
-.setup-page > .panel-title {
-  margin-top: 0;
 }
 
 .setup-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
   align-items: center;
+  gap: 0.5rem;
   margin: 1.25rem 0 0;
   padding: 1rem 0 0;
   border: 0;
@@ -34,31 +50,18 @@
 }
 .setup-question {
   flex-basis: 100%;
-  padding: 0;
   margin-bottom: 0.25rem;
+  padding: 0;
   font-weight: 600;
 }
-
 .setup-finding .output-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
   align-items: center;
+  gap: 0.5rem;
 }
 .setup-next {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-  margin: 0.75rem 0 0;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  background: var(--info-soft);
-  color: var(--text);
-}
-.setup-next svg {
-  flex: none;
-  margin-top: 0.15rem;
-  color: var(--info);
+  margin-top: 0.75rem;
 }
 
 .provider-group {
@@ -68,8 +71,8 @@
 }
 .provider-group legend {
   display: flex;
-  gap: 0.4rem;
   align-items: center;
+  gap: 0.4rem;
   margin-bottom: 0.5rem;
 }
 .provider-cards {
@@ -80,17 +83,20 @@
 .provider-card {
   position: relative;
   display: grid;
+  align-content: start;
   gap: 0.35rem;
   padding: 0.85rem 1rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
   background: var(--surface);
-  color: var(--text);
   cursor: pointer;
+}
+.provider-card:hover {
+  background: var(--surface-2);
 }
 .provider-card input {
   position: absolute;
-  top: 0.9rem;
+  top: 0.95rem;
   right: 0.9rem;
 }
 .provider-card:focus-within {
@@ -104,8 +110,8 @@
 }
 .provider-card-name {
   display: flex;
-  gap: 0.4rem;
   align-items: center;
+  gap: 0.4rem;
   padding-right: 1.5rem;
   font-weight: 600;
 }
@@ -116,6 +122,5 @@
   color: var(--warning);
 }
 .provider-card-note {
-  font-size: 0.85rem;
-  color: var(--text);
+  font-size: 0.93rem;
 }

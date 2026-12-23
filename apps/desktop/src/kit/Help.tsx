@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Icon } from "#src/kit/icons.tsx";
 import { AppContext } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /**
  * In-place help (#258): a tooltip for short words on hover and keyboard focus, and an info button
@@ -129,9 +130,9 @@ export function InfoButton({
           </span>
         )}
         {entry !== undefined && app !== null && (
-          <button
-            type="button"
-            className="link-button"
+          <Button
+            variant="link"
+            size="inline"
             onKeyDown={closeOnEscape}
             onClick={() => {
               setOpen(false);
@@ -139,7 +140,7 @@ export function InfoButton({
             }}
           >
             <Icon name="glossary" /> Open the glossary
-          </button>
+          </Button>
         )}
       </span>
     </span>

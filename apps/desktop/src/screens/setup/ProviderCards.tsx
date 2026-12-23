@@ -4,6 +4,8 @@ import { HOSTED_SETUP_NOTE, PROVIDER_CARDS, PROVIDER_HELP } from "@aa/ui/pure";
 import { useState } from "react";
 import { Icon } from "#src/kit/icons.tsx";
 import type { PromptDialogProps } from "#src/kit/prompt-props.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Radio } from "#src/ui/input.tsx";
 
 /** The two groups of cards, with the providers the flow offers in each, in its order. */
 export const providerGroups = (offered: readonly string[]) =>
@@ -61,8 +63,7 @@ export function ProviderCards({ prompt, onAnswer, onPicked }: ProviderCardsProps
                   className={`provider-card${picked === provider ? " provider-card-picked" : ""}`}
                   data-provider={provider}
                 >
-                  <input
-                    type="radio"
+                  <Radio
                     name={`prompt-${prompt.promptId}`}
                     value={provider}
                     checked={picked === provider}
@@ -86,18 +87,14 @@ export function ProviderCards({ prompt, onAnswer, onPicked }: ProviderCardsProps
         </p>
       )}
       <div className="setup-footer">
-        <button type="submit" className="button">
+        <Button type="submit">
           <Icon name="chevron-right" />
           Continue
-        </button>
-        <button
-          type="button"
-          className="button button-quiet"
-          onClick={() => onAnswer({ ok: false })}
-        >
+        </Button>
+        <Button variant="secondary" onClick={() => onAnswer({ ok: false })}>
           <Icon name="chevron-left" />
           Back
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -684,3 +684,11 @@ Decided by the product owner on 22 December 2026 (epic #275, milestone v0.5.0). 
   - Files are parsed by up to `--parse-workers N` sandbox children and recorded in walk order. The default stays within P6's ingest budget of 600 MB.
   - Chunk context headers (file, label, heading path) are kept in the sealed `chunk_contexts` table. Search, embeddings, proposals and answers read them; quote checks never do.
 - **Dependencies.** The approved dependency list gains `lucide-react` 1.95.0 (ISC), for the desktop webview only.
+
+## Amendment A6 (23 December 2026): the desktop app's design system
+
+Approved by the product owner. The details are in decision 0013.
+
+- **Dependencies.** The approved dependency list gains `radix-ui` 1.9.1, `clsx` 2.1.1 and `tailwind-merge` 3.7.3 (MIT) and `class-variance-authority` 0.7.1 (Apache-2.0), for the desktop webview only, and `tailwindcss` 4.3.5 and `tw-animate-css` 1.5.0 (MIT), for its build only.
+- **No native binary.** Tailwind is compiled by its core package in the existing Bun build. `@tailwindcss/cli` and `bun-plugin-tailwind` are not approved.
+- **The content security policy is unchanged.** Parts of Radix that add `<style>` elements while they run are not used.

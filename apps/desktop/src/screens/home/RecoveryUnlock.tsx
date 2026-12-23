@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
+import { Button } from "#src/ui/button.tsx";
+import { Input } from "#src/ui/input.tsx";
 
 /** Open an engagement with its recovery code (P14-T6), as `aa unlock --recovery`. */
 export function RecoveryUnlock({
@@ -27,7 +29,7 @@ export function RecoveryUnlock({
           <label htmlFor={id} className="field-label">
             Recovery code
           </label>
-          <input
+          <Input
             id={id}
             type="password"
             autoComplete="off"
@@ -36,12 +38,12 @@ export function RecoveryUnlock({
           />
         </div>
         <div className="form-actions">
-          <button type="submit" className="button" disabled={busy || code.trim() === ""}>
+          <Button type="submit" disabled={busy || code.trim() === ""}>
             Open
-          </button>
-          <button type="button" className="button button-quiet" onClick={onClose}>
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

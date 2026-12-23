@@ -2,6 +2,7 @@ import { Badge } from "#src/kit/Badge.tsx";
 import { Icon, type IconName } from "#src/kit/icons.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Screen } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
 
 const NEXT: readonly {
   readonly screen: Screen;
@@ -30,15 +31,10 @@ export function OpenEngagement() {
       </p>
       <div className="form-actions">
         {NEXT.map((next) => (
-          <button
-            key={next.screen}
-            type="button"
-            className="button button-quiet"
-            onClick={() => app.go(next.screen)}
-          >
+          <Button key={next.screen} variant="secondary" onClick={() => app.go(next.screen)}>
             <Icon name={next.icon} />
             {next.label}
-          </button>
+          </Button>
         ))}
       </div>
     </section>

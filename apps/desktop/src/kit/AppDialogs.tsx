@@ -4,6 +4,8 @@ import { Dialog } from "#src/kit/Dialog.tsx";
 import { GlossaryList } from "#src/kit/Glossary.tsx";
 import { DESKTOP_KEYS } from "#src/kit/keys.ts";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Input } from "#src/ui/input.tsx";
 
 /** The keyboard map: the desktop app's own keys, then the terminal app's (one definition). */
 export function HelpSheet() {
@@ -12,15 +14,17 @@ export function HelpSheet() {
   const words = query.toLowerCase();
   return (
     <>
-      <label className="field-label" htmlFor="help-search">
-        Search the shortcuts
-      </label>
-      <input
-        id="help-search"
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <div className="field">
+        <label className="field-label" htmlFor="help-search">
+          Search the shortcuts
+        </label>
+        <Input
+          id="help-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
       {sections.map((section) => {
         const keys = section.keys.filter((k) =>
           `${k.keys} ${k.does}`.toLowerCase().includes(words),
@@ -67,36 +71,28 @@ export function AppDialogs() {
             A local-first assistant for IRAP assessors. Nothing leaves this computer except calls to
             the model server an engagement names. No telemetry, and no update checks.
           </p>
-          <button type="button" className="button" onClick={close}>
-            Close
-          </button>
+          <Button onClick={close}>Close</Button>
         </Dialog>
       );
     case "help":
       return (
         <Dialog title="Help and shortcuts" onClose={close} wide>
           <HelpSheet />
-          <button type="button" className="button" onClick={close}>
-            Close
-          </button>
+          <Button onClick={close}>Close</Button>
         </Dialog>
       );
     case "glossary":
       return (
         <Dialog title="Glossary" onClose={close} wide>
           <GlossaryList term={dialog.term} />
-          <button type="button" className="button" onClick={close}>
-            Close
-          </button>
+          <Button onClick={close}>Close</Button>
         </Dialog>
       );
     case "engineStopped":
       return (
         <Dialog title="The engine stopped" danger>
           <p>The engine stopped. Your engagement was locked. Work in hand was not retried.</p>
-          <button type="button" className="button" onClick={() => void app.restartEngine()}>
-            Restart the engine
-          </button>
+          <Button onClick={() => void app.restartEngine()}>Restart the engine</Button>
         </Dialog>
       );
     case "closeWhileWorking":
@@ -104,12 +100,12 @@ export function AppDialogs() {
         <Dialog title="Work is still running" onClose={close} danger>
           <p>Stop the work and lock the engagement, or keep working?</p>
           <div className="form-actions">
-            <button type="button" className="button button-danger" onClick={() => app.quit()}>
+            <Button variant="destructive" onClick={() => app.quit()}>
               Stop, lock and quit
-            </button>
-            <button type="button" className="button button-quiet" onClick={close} data-autofocus="">
+            </Button>
+            <Button variant="secondary" onClick={close} data-autofocus="">
               Keep working
-            </button>
+            </Button>
           </div>
         </Dialog>
       );

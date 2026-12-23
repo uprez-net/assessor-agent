@@ -3,6 +3,8 @@ import { choiceText, fuzzyFilter } from "@aa/ui/pure";
 import { useState } from "react";
 import { Badge, type BadgeTone } from "#src/kit/Badge.tsx";
 import { cancel, type PromptFormProps } from "#src/kit/prompt-props.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Input, Radio } from "#src/ui/input.tsx";
 
 /** Lists longer than this get a filter box, as the terminal's dropdowns filter as you type. */
 const FILTER_FROM = 10;
@@ -41,7 +43,7 @@ function ChoiceRow({
 }) {
   return (
     <label className="choice">
-      <input type="radio" name={name} value={choice.value} checked={picked} onChange={onPick} />
+      <Radio name={name} value={choice.value} checked={picked} onChange={onPick} />
       <span>{choice.label}</span>
       {choice.badges?.map((badge) => (
         <Badge key={badge} tone={BADGE_TONES[badge] ?? "neutral"}>
@@ -84,7 +86,7 @@ export function SelectPrompt({
       }}
     >
       {choices.length > FILTER_FROM && (
-        <input
+        <Input
           type="search"
           className="choice-filter"
           aria-label="Filter the choices"
@@ -109,12 +111,7 @@ export function SelectPrompt({
         {shown.length === 0 && <p className="choice-hint">Nothing matches.</p>}
         {prompt.custom !== undefined && (
           <label className="choice">
-            <input
-              type="radio"
-              name={name}
-              checked={picked === CUSTOM}
-              onChange={() => setPicked(CUSTOM)}
-            />
+            <Radio name={name} checked={picked === CUSTOM} onChange={() => setPicked(CUSTOM)} />
             <span>{prompt.custom}</span>
           </label>
         )}
@@ -124,7 +121,7 @@ export function SelectPrompt({
           <label className="field-label" htmlFor={`${name}-own`}>
             Your own value
           </label>
-          <input id={`${name}-own`} value={own} onChange={(e) => setOwn(e.target.value)} />
+          <Input id={`${name}-own`} value={own} onChange={(e) => setOwn(e.target.value)} />
         </div>
       )}
       {prompt.error !== undefined && (
@@ -133,12 +130,12 @@ export function SelectPrompt({
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button" disabled={submitted === undefined}>
+        <Button type="submit" disabled={submitted === undefined}>
           {submitLabel}
-        </button>
-        <button type="button" className="button button-quiet" onClick={() => onAnswer(cancel)}>
+        </Button>
+        <Button variant="secondary" onClick={() => onAnswer(cancel)}>
           {cancelLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );

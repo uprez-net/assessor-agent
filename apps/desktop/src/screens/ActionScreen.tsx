@@ -3,6 +3,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Icon, type IconName } from "#src/kit/icons.tsx";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
 import { useAppState } from "#src/shell/context.ts";
+import { Segmented } from "#src/ui/segmented.tsx";
 
 export interface ActionChoice {
   readonly id: string;
@@ -55,22 +56,21 @@ export function ActionScreen({
   const description = actions.find((action) => action.id === chosen)?.description;
   return (
     <>
-      <fieldset className="switcher">
-        <legend className="visually-hidden">{label}</legend>
-        {choices.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            className="switcher-item"
-            aria-pressed={c.id === chosen}
-            disabled={known.size > 0 && !known.has(c.id)}
-            onClick={() => setChosen(c.id)}
-          >
-            {c.icon !== undefined && <Icon name={c.icon} />}
-            {c.label}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented
+        label={label}
+        value={chosen}
+        onChange={setChosen}
+        items={choices.map((c) => ({
+          id: c.id,
+          disabled: known.size > 0 && !known.has(c.id),
+          label: (
+            <>
+              {c.icon !== undefined && <Icon name={c.icon} />}
+              {c.label}
+            </>
+          ),
+        }))}
+      />
       {description !== undefined && <p className="tab-description">{description}</p>}
       {choice !== undefined && (
         <ActionPanel

@@ -1,5 +1,6 @@
 import { GLOSSARY } from "@aa/ui/pure";
 import { useState } from "react";
+import { Input } from "#src/ui/input.tsx";
 
 /**
  * The glossary (#258): every word the app uses, said once in plain English (`@aa/ui`'s GLOSSARY,
@@ -16,7 +17,7 @@ export function GlossaryList({ term }: { term?: string | undefined }) {
       <label className="field-label" htmlFor="glossary-search">
         Search the glossary
       </label>
-      <input
+      <Input
         id="glossary-search"
         type="search"
         value={query}

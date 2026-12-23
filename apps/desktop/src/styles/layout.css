@@ -1,20 +1,107 @@
 /*
- * The layout of issue 255: the grouped navigation with its tints, the slim header and its details
- * popover, screen intros, "More options" and the provider note. Colours come only from the
- * tokens in app.css, so the light, dark and contrast themes and the contrast test cover them.
+ * The window (issue 255, issue 284): the sidebar, the slim header, the pane and the status strip.
+ * A screen is a readable column that scrolls, or (`main-fill`) takes the whole pane and scrolls
+ * inside itself.
  */
+.app {
+  display: grid;
+  grid-template-columns: 14.5rem 1fr;
+  height: 100vh;
+}
+.pane {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  min-width: 0;
+  min-height: 0;
+}
 
-/* Navigation groups, each with a heading and a tint on its current item. */
-.nav-group {
-  margin-bottom: 1rem;
+/* The sidebar: quiet headings, and the group's tint on the current item's icon only. */
+.nav {
+  padding: 0.6rem 0.6rem;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+  overflow-y: auto;
+}
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.15rem 0.5rem 0.6rem;
+  font-weight: 600;
+}
+.nav-brand img {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: var(--radius-sm);
+}
+.nav-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.1rem;
+  margin-bottom: 0.5rem;
+  padding: 0 0.4rem 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nav-search:hover {
+  background: var(--surface-2);
+}
+.nav-search kbd {
+  margin-left: auto;
+  font-size: 0.8rem;
 }
 .nav-heading {
-  margin: 0 0.75rem 0.35rem;
-  font-size: 0.78rem;
+  margin: 0.5rem 0.6rem 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+.nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav .tooltip-anchor {
+  display: flex;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 1.95rem;
+  padding: 0.15rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-item:hover {
+  background: var(--surface-2);
+}
+.nav-item[aria-current="page"] {
+  background: var(--primary-soft);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--nav-tint, var(--text-muted));
+}
+.nav-item[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.nav-icon {
+  color: var(--text-muted);
+}
+.nav-item[aria-current="page"] .nav-icon {
+  color: var(--nav-tint);
 }
 .nav-engagement {
   --nav-tint: var(--tint-engagement);
@@ -28,125 +115,101 @@
 .nav-app {
   --nav-tint: var(--tint-app);
 }
-.nav-item {
-  gap: 0.55rem;
-}
-.nav-icon {
-  color: var(--nav-tint, var(--text-muted));
-}
-.nav-item[aria-current="page"] {
-  box-shadow: inset 3px 0 0 var(--nav-tint, var(--accent));
-}
 
 /* The slim header: one line at 900 by 600; the rest in a popover. */
 .header {
-  flex-wrap: nowrap;
+  display: flex;
+  align-items: center;
   gap: 0.6rem;
-  padding: 0.55rem 1.25rem;
+  min-height: 3rem;
+  padding: 0.3rem 0.75rem 0.3rem 1.25rem;
+  border-bottom: 1px solid var(--border);
 }
 .header-title {
   min-width: 0;
   overflow: hidden;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.header-note {
+  color: var(--text-muted);
+}
+.header-spacer {
+  flex: 1;
 }
 .header-badge,
 .header-details {
   position: relative;
   flex: none;
 }
-.header-popover {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.35rem);
-  z-index: 20;
-  min-width: 18rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
+/* A screen: its title, its one-line intro and its content. */
+.main {
+  min-height: 0;
+  overflow: auto;
 }
-.header-popover[hidden] {
-  display: none;
+.main-inner {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3rem;
 }
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.3rem 1rem;
-  margin: 0 0 0.75rem;
+.main-fill {
+  overflow: hidden;
 }
-.facts-row {
-  display: contents;
+.main-fill .main-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: none;
+  padding: 1rem 1.25rem 0;
 }
-.facts dt {
-  color: var(--text-muted);
+.fill-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
-.facts dd {
-  margin: 0;
+.fill-column {
+  width: 100%;
+  max-width: 52rem;
+  margin: 0 auto;
 }
-.facts dd.is-warning {
-  color: var(--warning);
-  font-weight: 600;
-}
-
-/* A screen's title, icon and one-line intro. */
 .screen-title {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  gap: 0.55rem;
+  margin: 0 0 0.25rem;
+  font-size: 1.43rem;
+  font-weight: 600;
+}
+.screen-title .icon {
+  color: var(--text-muted);
 }
 .screen-intro {
   margin: 0 0 1.5rem;
   color: var(--text-muted);
 }
-.switcher-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+.main-fill .screen-title {
+  font-size: 1.14rem;
 }
-.tab-description {
-  margin: -0.75rem 0 1.25rem;
-  color: var(--text-muted);
-}
-
-/* Optional fields folded away; the provider note in place of an address. */
-.more-options {
-  margin: 0.25rem 0 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-}
-.more-options > summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.more-options[open] > summary {
+.main-fill .screen-intro {
   margin-bottom: 0.75rem;
 }
-.field-note {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-  margin: 0 0 1rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.5rem;
-  background: var(--info-soft);
-  color: var(--text);
-}
-.field-note .icon {
-  flex: none;
-  margin-top: 0.15rem;
-  color: var(--info);
-}
 
-/* Home's first steps when nothing is open. */
-.get-started ol {
-  margin: 0 0 1rem;
-  padding-left: 1.25rem;
+/* The status strip: the work in hand, its progress and Stop. */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 1.9rem;
+  padding: 0.2rem 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.86rem;
 }
-.get-started li {
-  margin-bottom: 0.35rem;
+.strip-progress {
+  width: 12rem;
+  height: 0.5rem;
+}
+progress {
+  accent-color: var(--info);
 }

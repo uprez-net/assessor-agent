@@ -93,9 +93,23 @@ pub fn locate() -> Option<PathBuf> {
     install_roots().iter().find_map(|root| in_root(root))
 }
 
+/// A command that runs the engine at `path`. `aa` is a console program, so on Windows it is told
+/// to open no console window; the parse workers it starts share its hidden console (#290).
+fn engine_command(path: &Path) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut command = Command::new(path);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 /// The version `aa --version` prints, trimmed.
 pub fn version_of(path: &Path) -> Option<String> {
-    let output = Command::new(path)
+    let output = engine_command(path)
         .arg("--version")
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -161,7 +175,7 @@ impl Sidecar {
             .unwrap()
             .clone()
             .ok_or(std::io::ErrorKind::NotFound)?;
-        let mut command = Command::new(path);
+        let mut command = engine_command(&path);
         command.arg("__gui");
         if let Some(dir) = self.data_dir.lock().unwrap().as_ref() {
             command.arg("--data-dir").arg(dir);

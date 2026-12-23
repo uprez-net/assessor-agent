@@ -5,6 +5,7 @@ import { InfoButton } from "#src/kit/Help.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { ActionScreen, type ChosenTab } from "#src/screens/ActionScreen.tsx";
 import { useAppState } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** The two roles a model plays, as the header names them. */
 const ROLES = [
@@ -42,32 +43,23 @@ export function ModelsScreen() {
               description={what}
               actions={
                 <>
-                  <button
-                    type="button"
-                    className="button button-quiet"
-                    onClick={() => setTab({ id: "models" })}
-                  >
+                  <Button variant="secondary" onClick={() => setTab({ id: "models" })}>
                     <Icon name="edit" />
                     Change<span className="visually-hidden"> the {title.toLowerCase()}</span>
-                  </button>
+                  </Button>
                   {role === "chat" && (
-                    <button
-                      type="button"
-                      className="button button-quiet"
-                      onClick={() => setTab({ id: "model-test" })}
-                    >
+                    <Button variant="secondary" onClick={() => setTab({ id: "model-test" })}>
                       <Icon name="verify" />
                       Test<span className="visually-hidden"> the chat model</span>
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
-                    className="button button-quiet"
+                  <Button
+                    variant="secondary"
                     onClick={() => setTab({ id: "model-forget-key", initial: { role } })}
                   >
                     <Icon name="key" />
                     Forget key<span className="visually-hidden"> of the {title.toLowerCase()}</span>
-                  </button>
+                  </Button>
                 </>
               }
             >

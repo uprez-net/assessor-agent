@@ -3,6 +3,7 @@ import { actionText, fuzzyFilter } from "@aa/ui/pure";
 import { useId, useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
+import { Input } from "#src/ui/input.tsx";
 
 export interface PaletteProps {
   readonly actions: readonly GuiActionSpec[];
@@ -66,7 +67,7 @@ export function Palette({ actions, engagementOpen, onRun, onClose }: PaletteProp
       <label htmlFor={`${listId}-query`} className="visually-hidden">
         Search the actions
       </label>
-      <input
+      <Input
         id={`${listId}-query`}
         className="palette-input"
         role="combobox"

@@ -13,6 +13,8 @@ import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { recall, reportOf } from "#src/screens/ask/ask.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Input, Textarea } from "#src/ui/input.tsx";
 
 /** The one line saying the evidence search ran by keyword alone, and why (#269). */
 function SearchNote({ reason }: { reason: KeywordOnlyReason | undefined }) {
@@ -126,29 +128,36 @@ export function Conversation() {
   };
   return (
     <div className="conversation">
-      <ol className="turns" aria-label="Conversation" aria-live="polite">
-        {turns.map((turn) => (
-          <li key={turn.id} className="turn">
-            <p className="turn-question">
-              <span className="visually-hidden">You asked: </span>
-              {turn.question}
-            </p>
-            <div className="turn-reply">
-              <span className="visually-hidden">Answer: </span>
-              <Answer turn={turn} />
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div ref={end} />
-      {turns.length === 0 && (
-        <p className="empty">
-          Ask about the evidence. Every answer quotes it, and every quote is checked against its
-          source.
-        </p>
-      )}
+      <section
+        className="fill-scroll"
+        aria-label="Questions and answers"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)
+        tabIndex={0}
+      >
+        <ol className="turns fill-column" aria-label="Conversation" aria-live="polite">
+          {turns.map((turn) => (
+            <li key={turn.id} className="turn">
+              <p className="turn-question">
+                <span className="visually-hidden">You asked: </span>
+                {turn.question}
+              </p>
+              <div className="turn-reply">
+                <span className="visually-hidden">Answer: </span>
+                <Answer turn={turn} />
+              </div>
+            </li>
+          ))}
+        </ol>
+        {turns.length === 0 && (
+          <p className="empty fill-column">
+            Ask about the evidence. Every answer quotes it, and every quote is checked against its
+            source.
+          </p>
+        )}
+        <div ref={end} />
+      </section>
       <form
-        className="composer"
+        className="composer fill-column"
         onSubmit={(event) => {
           event.preventDefault();
           send();
@@ -157,9 +166,10 @@ export function Conversation() {
         <label htmlFor={inputId} className="visually-hidden">
           Question
         </label>
-        <textarea
+        <Textarea
           id={inputId}
           rows={2}
+          className="min-h-0 resize-none border-0 bg-transparent px-2 focus-visible:outline-none"
           value={question}
           placeholder="Ask a question about the evidence"
           onChange={(e) => setQuestion(e.target.value)}
@@ -182,22 +192,26 @@ export function Conversation() {
             }
           }}
         />
-        <label className="field">
-          Assessment cutoff (optional)
-          <input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
-        </label>
         <div className="composer-actions">
-          <button type="submit" className="button" disabled={busy || question.trim() === ""}>
-            Ask
-          </button>
-          <button
-            type="button"
-            className="button button-quiet"
+          <label className="composer-cutoff">
+            Assessment cutoff (optional)
+            <Input
+              type="date"
+              className="w-auto"
+              value={asOf}
+              onChange={(event) => setAsOf(event.target.value)}
+            />
+          </label>
+          <Button
+            variant="secondary"
             disabled={turns.length === 0}
             onClick={() => app.clearConversation()}
           >
             Clear conversation
-          </button>
+          </Button>
+          <Button type="submit" disabled={busy || question.trim() === ""}>
+            Ask
+          </Button>
         </div>
       </form>
     </div>

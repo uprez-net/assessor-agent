@@ -8,6 +8,8 @@ import {
   pathKindOf,
   splitFields,
 } from "#src/kit/fields.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox, Input, NativeSelect } from "#src/ui/input.tsx";
 
 /** Opens the native dialog a path field asks for; resolves with the path, or null. */
 export async function browseFor(kind: PathKind, title: string): Promise<string | null> {
@@ -58,9 +60,8 @@ export function Field({ field, value, problem, onChange, browse = browseFor }: F
   if (field.kind === "toggle") {
     return (
       <div className="field field-toggle">
-        <input
+        <Checkbox
           {...common}
-          type="checkbox"
           checked={value === true}
           onChange={(e) => onChange(e.target.checked)}
         />
@@ -75,7 +76,7 @@ export function Field({ field, value, problem, onChange, browse = browseFor }: F
   }
   if (field.kind === "select") {
     control = (
-      <select
+      <NativeSelect
         {...common}
         value={typeof value === "string" ? value : ""}
         onChange={(e) => onChange(e.target.value)}
@@ -85,13 +86,13 @@ export function Field({ field, value, problem, onChange, browse = browseFor }: F
             {choice.hint === undefined ? choice.label : `${choice.label} (${choice.hint})`}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     );
   } else {
     const kind = pathKindOf(field);
     control = (
       <span className="field-row">
-        <input
+        <Input
           {...common}
           type="text"
           value={typeof value === "string" ? value : ""}
@@ -100,16 +101,15 @@ export function Field({ field, value, problem, onChange, browse = browseFor }: F
           onChange={(e) => onChange(e.target.value)}
         />
         {kind !== undefined && (
-          <button
-            type="button"
-            className="button button-quiet"
+          <Button
+            variant="secondary"
             onClick={async () => {
               const path = await browse(kind, field.label);
               if (path !== null) onChange(path);
             }}
           >
             Browse<span className="visually-hidden"> for {field.label}</span>
-          </button>
+          </Button>
         )}
       </span>
     );
@@ -191,13 +191,13 @@ export function GeneratedForm({
         </details>
       )}
       <div className="form-actions">
-        <button type="submit" className="button" disabled={busy === true}>
+        <Button type="submit" disabled={busy === true}>
           {submitLabel}
-        </button>
+        </Button>
         {onCancel !== undefined && (
-          <button type="button" className="button button-quiet" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </form>

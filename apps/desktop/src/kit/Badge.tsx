@@ -1,5 +1,23 @@
+import { cva } from "class-variance-authority";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "#src/kit/icons.tsx";
+
+/** shadcn/ui's badge, with a tone per status (decision 0013). */
+const badgeVariants = cva(
+  "inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-px text-[0.86rem] font-medium whitespace-nowrap contrast-theme:border-current",
+  {
+    variants: {
+      tone: {
+        neutral: "bg-secondary",
+        primary: "bg-secondary",
+        ok: "bg-ok-soft text-ok",
+        warning: "bg-warning-soft text-warning",
+        danger: "bg-danger-soft text-destructive",
+        info: "bg-info-soft text-link",
+      },
+    },
+  },
+);
 
 /** A badge's tint: one of the soft tokens (#259). The words inside always say what it means. */
 export type BadgeTone = "neutral" | "primary" | "ok" | "warning" | "danger" | "info";
@@ -15,7 +33,7 @@ export function Badge({
   children: ReactNode;
 }) {
   return (
-    <span className={`badge badge-${tone}`}>
+    <span data-tone={tone} className={badgeVariants({ tone })}>
       {icon !== undefined && <Icon name={icon} />}
       {children}
     </span>

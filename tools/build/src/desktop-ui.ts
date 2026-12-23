@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DIST } from "#src/command.ts";
 import { staysInRealDist } from "#src/paths.ts";
 import { REPO_ROOT } from "#src/run.ts";
+import { tailwindPlugin } from "#src/tailwind.ts";
 
 /** Where the desktop webview's assets go; `tauri.conf.json` reads them from here (`frontendDist`). */
 export const DESKTOP_UI_OUT = `${DIST}/desktop-ui`;
@@ -13,7 +14,8 @@ const EXIT_BUILD_FAILED = 3;
 
 /**
  * Bundles the desktop webview to static assets with Bun's own bundler: no bundler is added and
- * nothing is fetched. Minified, with no source map shipped, so the app holds only what it runs.
+ * nothing is fetched. Its stylesheet is
+ * compiled by Tailwind (decision 0013). Minified, with no source map shipped, so the app holds only what it runs.
  */
 export async function buildDesktopUi(root: string = REPO_ROOT): Promise<boolean> {
   if (!staysInRealDist(root, DESKTOP_UI_OUT)) {
@@ -28,6 +30,7 @@ export async function buildDesktopUi(root: string = REPO_ROOT): Promise<boolean>
     target: "browser",
     minify: true,
     sourcemap: "none",
+    plugins: [tailwindPlugin(root)],
     define: { "process.env.NODE_ENV": '"production"' },
   });
   for (const log of built.logs) process.stderr.write(`${String(log)}\n`);

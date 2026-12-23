@@ -14,6 +14,28 @@ export function addedIds(
   return new Set(after.filter((item) => !known.has(item.id)).map((item) => item.id));
 }
 
+/** The stored media types in the words an assessor uses (#287). */
+const TYPE_WORDS: Readonly<Record<string, string>> = {
+  "text/plain": "Text",
+  "text/csv": "CSV",
+  "text/markdown": "Markdown",
+  "application/pdf": "PDF",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint",
+  "application/zip": "ZIP archive",
+  "message/rfc822": "Email",
+  "application/vnd.ms-outlook": "Outlook email",
+  "image/png": "PNG image",
+  "image/jpeg": "JPEG image",
+  "image/gif": "GIF image",
+  "image/tiff": "TIFF image",
+  "application/octet-stream": "Unknown",
+};
+
+/** A file's type in words; a type with none keeps its media type. */
+export const typeWords = (mediaType: string): string => TYPE_WORDS[mediaType] ?? mediaType;
+
 /** Why a file needs a look, in words, or undefined when it parsed. */
 export function lookReason(item: EvidenceLibraryItem): string | undefined {
   switch (item.parseStatus) {

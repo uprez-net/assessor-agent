@@ -24,6 +24,8 @@ import {
   withClassification,
   withProvider,
 } from "#src/screens/home/new-engagement.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox, Input, NativeSelect } from "#src/ui/input.tsx";
 
 export interface NewEngagementProps {
   readonly busy: boolean;
@@ -103,7 +105,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           help={NAME_HELP}
           problem={shown.name}
         >
-          <input
+          <Input
             id={`${id}-name`}
             value={form.name}
             onChange={(e) => set({ name: e.target.value })}
@@ -111,7 +113,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           />
         </Row>
         <Row id={`${id}-class`} label="System classification" help={CLASSIFICATION_HELP}>
-          <select
+          <NativeSelect
             id={`${id}-class`}
             value={form.classification}
             onChange={(e) =>
@@ -123,7 +125,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
                 {choice.label} ({choice.hint})
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Row>
         <Row
           id={`${id}-provider`}
@@ -131,7 +133,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           help={PROVIDER_HELP}
           problem={shown.provider}
         >
-          <select
+          <NativeSelect
             id={`${id}-provider`}
             value={form.provider}
             onChange={(e) => setForm((f) => withProvider(f, ModelProvider.parse(e.target.value)))}
@@ -152,7 +154,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
                 ))}
               </optgroup>
             )}
-          </select>
+          </NativeSelect>
         </Row>
         {ask === "local" && (
           <Row
@@ -161,7 +163,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
             help={LOCAL_SERVER_HELP}
             problem={shown.endpoint}
           >
-            <input
+            <Input
               id={`${id}-endpoint`}
               value={form.endpoint}
               onChange={(e) => set({ endpoint: e.target.value })}
@@ -181,7 +183,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
             help={`${BASE_URL_HELP} NC engagements only: you are asked to agree before anything is sent.`}
             problem={shown.baseUrl}
           >
-            <input
+            <Input
               id={`${id}-base-url`}
               value={form.baseUrl}
               required
@@ -191,8 +193,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
         )}
         {ask !== "pinned" && (
           <label className="field-toggle">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={form.insecureLan}
               onChange={(e) => set({ insecureLan: e.target.checked })}
             />
@@ -202,7 +203,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
         <details className="more-options" open={moreOpen || undefined}>
           <summary>More options</summary>
           <Row id={`${id}-model`} label="Model name" help={MODEL_HELP} problem={shown.model}>
-            <input
+            <Input
               id={`${id}-model`}
               value={form.model}
               placeholder="Chosen next from the provider's list if left empty"
@@ -216,7 +217,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
               help={KEY_ENV_HELP}
               problem={shown.keyEnv}
             >
-              <input
+              <Input
                 id={`${id}-key-env`}
                 value={form.keyEnv}
                 placeholder="Asked next if left empty"
@@ -231,7 +232,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           help="It protects the engagement's keys. It is sent once to the engine and never kept by the app."
           problem={shown.passphrase}
         >
-          <input
+          <Input
             id={`${id}-pass`}
             type="password"
             autoComplete="new-password"
@@ -240,7 +241,7 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           />
         </Row>
         <Row id={`${id}-repeat`} label="Repeat the passphrase" problem={shown.repeat}>
-          <input
+          <Input
             id={`${id}-repeat`}
             type="password"
             autoComplete="new-password"
@@ -249,23 +250,19 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
           />
         </Row>
         <label className="field-toggle">
-          <input
-            type="checkbox"
-            checked={form.recovery}
-            onChange={(e) => set({ recovery: e.target.checked })}
-          />
+          <Checkbox checked={form.recovery} onChange={(e) => set({ recovery: e.target.checked })} />
           Make a recovery key
           {form.recovery ? " (recommended)" : " (turning it off is not recommended)"}
         </label>
         <span className="field-hint">{RECOVERY_HELP}</span>
         <div className="form-actions">
-          <button type="submit" className="button" disabled={busy}>
+          <Button type="submit" disabled={busy}>
             <Icon name="add" />
             Create the engagement
-          </button>
-          <button type="button" className="button button-quiet" onClick={onClose}>
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

@@ -93,6 +93,17 @@ describe("the app controller", () => {
     expect(app.ui.get().dialog).toEqual({ kind: "about" });
   });
 
+  test("dismissing a notice takes away that one only", async () => {
+    const transport = fakeTransport();
+    transport.reply = () => [];
+    const app = new AppController(transport, memoryStorage(done));
+    await app.boot();
+    for (const text of ["one", "two"]) transport.line({ event: "notice", text, tone: "info" });
+    const [first] = app.state.get().log;
+    app.dismiss(first?.id ?? -1);
+    expect(app.state.get().log.map((entry) => entry.text)).toEqual(["two"]);
+  });
+
   test("Clear conversation empties it and has the engine drop its follow-up turns", async () => {
     const transport = fakeTransport();
     transport.reply = () => [];

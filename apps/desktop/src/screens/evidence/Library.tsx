@@ -2,7 +2,7 @@ import type { EvidenceLibraryItem } from "@aa/core";
 import { DataTable } from "#src/kit/DataTable.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { dayOf, sizeText } from "#src/kit/format.ts";
-import { lookReason } from "#src/screens/evidence/library.ts";
+import { lookReason, typeWords } from "#src/screens/evidence/library.ts";
 
 /**
  * The Evidence library (P14-T8): every stored file, with search, sort and the column chooser;
@@ -32,7 +32,12 @@ export function Library({
       }
       columns={[
         { key: "name", label: "Name", value: (item) => item.name },
-        { key: "type", label: "Type", value: (item) => item.mediaType },
+        {
+          key: "type",
+          label: "Type",
+          value: (item) => typeWords(item.mediaType),
+          render: (item) => <span title={item.mediaType}>{typeWords(item.mediaType)}</span>,
+        },
         {
           key: "size",
           label: "Size",
