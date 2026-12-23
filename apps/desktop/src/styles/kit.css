@@ -188,8 +188,10 @@
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
-.dialog .field > input,
-.dialog .field > select {
+.dialog .field input,
+.dialog .field select,
+.dialog .field textarea,
+.dialog .field button {
   scroll-margin-bottom: 5rem;
 }
 

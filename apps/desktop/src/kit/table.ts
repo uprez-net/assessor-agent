@@ -44,6 +44,13 @@ export function compareCells(a: Cell, b: Cell): number {
   return collator.compare(String(a), String(b));
 }
 
+/**
+ * Where the chosen row is among the rows shown, by its key: -1 when it is filtered out, so nothing
+ * acts on a row that is not marked. Until one is chosen, the first row is.
+ */
+export const chosenPosition = (shown: readonly string[], chosen: string | null): number =>
+  chosen === null ? Math.min(0, shown.length - 1) : shown.indexOf(chosen);
+
 /** The row indices that contain every word of `filter`, sorted by `key` in `direction`. */
 export function arrangeRows<T>(
   rows: readonly T[],

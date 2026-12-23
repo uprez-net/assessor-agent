@@ -13,11 +13,12 @@ import {
   type ReviewState,
   refilter,
   refused,
+  resized,
   STATUS_FILTERS,
   type StatusFilter,
   selectedItem,
 } from "@aa/ui/pure";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { ControlList, LIST_ROWS } from "#src/screens/review/ControlList.tsx";
@@ -78,6 +79,23 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
     setState(pressKey(cleared, { input: text }).state);
   };
   const item = selectedItem(state);
+  const onRows = useCallback((rows: number) => setState((was) => resized(was, rows)), []);
+  const region = useRef<HTMLElement>(null);
+  const ismId = item?.control.ismId;
+  const { mode } = state;
+  const step = mode.kind === "details" ? mode.step : mode.kind;
+  const drawn = useRef({ ismId, step });
+  useLayoutEffect(() => {
+    const before = drawn.current;
+    drawn.current = { ismId, step };
+    const el = region.current;
+    if (el === null || (before.ismId === ismId && before.step === step)) return;
+    // Another control, or a form that has just opened, is shown from its top.
+    if (before.ismId !== ismId || step !== "browse") el.scrollTop = 0;
+    // A step replaces what had the focus, so keep it here, where the review keys work.
+    if (before.step !== step && !el.contains(document.activeElement))
+      el.focus({ preventScroll: true });
+  }, [ismId, step]);
   return (
     // The review keys work anywhere on the screen but in a text field, as in the terminal app.
     // biome-ignore lint/a11y/noStaticElementInteractions: a keyboard scope for the review keys; every key also has a button
@@ -145,7 +163,11 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
         </p>
       )}
       <div className="review-body">
-        <ControlList state={state} onSelect={(cursor) => setState(moveTo(state, cursor))} />
+        <ControlList
+          state={state}
+          onSelect={(cursor) => setState(moveTo(state, cursor))}
+          onRows={onRows}
+        />
         <div className="review-detail">
           {item === undefined ? (
             <EmptyState title="No control matches the filters" icon="search">
@@ -167,7 +189,7 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
                 ))}
               </div>
               <section
-                key={item.control.ismId}
+                ref={region}
                 className="review-scroll"
                 aria-label="The selected control"
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)

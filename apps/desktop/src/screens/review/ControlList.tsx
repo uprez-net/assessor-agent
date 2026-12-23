@@ -9,7 +9,7 @@ const ROW_REM = 3.75;
 /** The list's size until it has been measured, in pixels. */
 const UNMEASURED = { height: 520, row: 52 };
 
-/** How many rows Page Up and Page Down move, for the review state's paging. */
+/** The rows of a list not measured yet, for the review state's first paging step. */
 export const LIST_ROWS = Math.floor(UNMEASURED.height / UNMEASURED.row);
 
 /** The list's height and its rows', as the window and the text size make them. */
@@ -38,9 +38,12 @@ function useListSize(list: RefObject<HTMLDivElement | null>): typeof UNMEASURED 
 export function ControlList({
   state,
   onSelect,
+  onRows,
 }: {
   state: ReviewState;
   onSelect: (cursor: number) => void;
+  /** Told how many whole rows fit, so Page Up and Page Down move by what is on screen. */
+  onRows: (rows: number) => void;
 }) {
   const [scrollTop, setScrollTop] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -51,12 +54,21 @@ export function ControlList({
     if (el === null) return;
     const top = state.cursor * row;
     if (top < el.scrollTop) el.scrollTop = top;
-    else if (top + row > el.scrollTop + el.clientHeight) el.scrollTop = top + row - el.clientHeight;
-  }, [state.cursor, row]);
+    else if (top + row > el.scrollTop + height) el.scrollTop = top + row - height;
+  }, [state.cursor, row, height]);
+  const rows = Math.floor(height / row);
+  useLayoutEffect(() => onRows(rows), [onRows, rows]);
+  useLayoutEffect(() => {
+    // A focused row that scrolls out of the drawn range is removed; the list takes the focus then,
+    // so the review keys keep working.
+    if (range.end > 0 && document.activeElement === document.body)
+      list.current?.focus({ preventScroll: true });
+  }, [range.end]);
   return (
     <div
       ref={list}
       className="review-list"
+      tabIndex={-1}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
     >
       <ul aria-label="Controls" style={{ paddingTop: range.before, paddingBottom: range.after }}>

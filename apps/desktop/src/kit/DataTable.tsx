@@ -1,5 +1,11 @@
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
-import { arrangeRows, type Cell, type SortDirection, visibleRows } from "#src/kit/table.ts";
+import {
+  arrangeRows,
+  type Cell,
+  chosenPosition,
+  type SortDirection,
+  visibleRows,
+} from "#src/kit/table.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Checkbox, Input } from "#src/ui/input.tsx";
 import { Popover } from "#src/ui/popover.tsx";
@@ -55,7 +61,7 @@ export function DataTable<T>({
     () => new Set(columns.filter((c) => c.hidden !== true).map((c) => c.key)),
   );
   const [scrollTop, setScrollTop] = useState(0);
-  const [active, setActive] = useState(0);
+  const [chosen, setChosen] = useState<string | null>(null);
   const body = useRef<HTMLElement>(null);
   const visible = columns.filter((c) => shown.has(c.key));
   const order = useMemo(
@@ -69,11 +75,20 @@ export function DataTable<T>({
       ),
     [rows, columns, filter, sort],
   );
-  const current = rows[order[active] ?? order[0] ?? -1];
+  const rowAt = (position: number): T | undefined => rows[order[position] ?? -1];
+  const active = chosenPosition(
+    order.map((index) => rowKey(rows[index] as T)),
+    chosen,
+  );
+  const current = rowAt(active);
+  const choose = (position: number) => {
+    const row = rowAt(position);
+    if (row !== undefined) setChosen(rowKey(row));
+  };
   const range = visibleRows(order.length, ROW_HEIGHT, scrollTop, height);
   const move = (to: number) => {
     const next = Math.max(0, Math.min(order.length - 1, to));
-    setActive(next);
+    choose(next);
     const el = body.current;
     if (el === null) return;
     if (next * ROW_HEIGHT < el.scrollTop) el.scrollTop = next * ROW_HEIGHT;
@@ -81,7 +96,7 @@ export function DataTable<T>({
       el.scrollTop = (next + 1) * ROW_HEIGHT - height;
   };
   const openAt = (position: number) => {
-    const row = rows[order[position] ?? -1];
+    const row = rowAt(position);
     if (row !== undefined) onOpen?.(row);
   };
   const toggleSort = (key: string) =>
@@ -169,7 +184,7 @@ export function DataTable<T>({
             }}
             onClick={(event) => {
               const at = positionOf(event.target);
-              if (at !== null) setActive(at);
+              if (at !== null) choose(at);
             }}
             onDoubleClick={(event) => {
               const at = positionOf(event.target);

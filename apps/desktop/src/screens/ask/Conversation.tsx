@@ -117,8 +117,9 @@ export function Conversation() {
   const end = useRef<HTMLDivElement>(null);
   const asked = turns.map((turn) => turn.question);
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "end" });
-  });
+    // Only a new or changed turn moves the page: typing and notices keep the reader's place.
+    if (turns.length > 0) end.current?.scrollIntoView?.({ block: "end" });
+  }, [turns]);
   const send = () => {
     const text = question.trim();
     if (text === "" || busy) return;

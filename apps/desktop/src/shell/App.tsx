@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { Toasts } from "#src/kit/Feedback.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { Overlays } from "#src/kit/Overlays.tsx";
 import { SCREEN_VIEWS } from "#src/screens/index.tsx";
-import { useApp, useAppState, useSettings, useUi } from "#src/shell/context.ts";
+import { useApp, useSettings, useUi } from "#src/shell/context.ts";
 import { HeaderBar } from "#src/shell/HeaderBar.tsx";
 import { FILLS_PANE, SCREEN_ICONS, SCREEN_INTROS, SCREEN_LABELS } from "#src/shell/labels.ts";
 import { Nav } from "#src/shell/Nav.tsx";
+import { Notices } from "#src/shell/Notices.tsx";
 import { WorkStrip } from "#src/shell/WorkStrip.tsx";
 import { resolveTheme } from "#src/state/settings.ts";
 
@@ -36,7 +36,6 @@ function useAppearance(): void {
 export function App() {
   const app = useApp();
   const screen = useUi((ui) => ui.screen);
-  const log = useAppState((state) => state.log);
   useAppearance();
   useEffect(() => {
     const touch = () => app.activity();
@@ -66,7 +65,7 @@ export function App() {
             {View === undefined ? <p className="empty">This screen is not ready yet.</p> : <View />}
           </div>
         </main>
-        <Toasts entries={log} onDismiss={(id) => app.dismiss(id)} />
+        <Notices />
         <WorkStrip />
       </div>
       <Overlays />

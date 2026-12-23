@@ -7,7 +7,7 @@ import { isPaletteKey, paletteKeyLabel } from "#src/kit/keys.ts";
 import { paletteMatches } from "#src/kit/Palette.tsx";
 import { actOf } from "#src/kit/PromptDialog.tsx";
 import { submittedChoice } from "#src/kit/SelectPrompt.tsx";
-import { arrangeRows, compareCells, visibleRows } from "#src/kit/table.ts";
+import { arrangeRows, chosenPosition, compareCells, visibleRows } from "#src/kit/table.ts";
 import { took } from "#src/kit/WorkPanel.tsx";
 
 const text = (name: string, extra: Partial<FieldSpec> = {}): FieldSpec =>
@@ -98,6 +98,15 @@ describe("the data table's pure parts", () => {
       2, 0, 1,
     ]);
     expect(compareCells(undefined, 1)).toBe(1);
+  });
+});
+
+describe("the table's chosen row", () => {
+  test("is the first until one is chosen, follows its key, and is none when filtered out", () => {
+    expect(chosenPosition(["a", "b", "c"], null)).toBe(0);
+    expect(chosenPosition(["c", "a", "b"], "b")).toBe(2);
+    expect(chosenPosition(["a"], "b")).toBe(-1);
+    expect(chosenPosition([], null)).toBe(-1);
   });
 });
 
