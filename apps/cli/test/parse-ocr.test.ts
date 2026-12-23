@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bundledAssets, OCR_ASSETS, OCR_SELF_TEST_TEXT } from "@aa/assets";
 import { drawText, encodePng, goldenPath, OCR_GOLDEN } from "@aa/parse/testing";
@@ -74,8 +76,11 @@ describe("OCR in the compiled binary (worker thread and WASM core embedded)", ()
 });
 
 async function doctorOcrStatus(prefix: string[]): Promise<string | undefined> {
+  // A data folder of the test's own: inside `unshare -rn` the user is the namespace's root, whose
+  // home (/root) the real user cannot read.
+  const dataDir = await mkdtemp(join(tmpdir(), "aa-doctor-ocr-"));
   const child = Bun.spawn([...prefix, BINARY, "doctor", "--offline", "--json"], {
-    env: { PATH: process.env.PATH ?? "" },
+    env: { PATH: process.env.PATH ?? "", AA_DATA_DIR: dataDir },
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -85,6 +90,7 @@ async function doctorOcrStatus(prefix: string[]): Promise<string | undefined> {
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  await rm(dataDir, { recursive: true, force: true });
   const checks: DoctorCheckJson[] = stdout.trim() === "" ? [] : JSON.parse(stdout).checks;
   // A failure names the checks that failed, so a host that differs says how.
   const failed = checks.filter((c) => c.status === "failed").map((c) => `${c.name}: ${c.detail}`);
