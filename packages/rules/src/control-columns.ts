@@ -106,6 +106,14 @@ const HEADERS: readonly (readonly [ControlColumn, readonly string[], RegExp])[] 
  */
 const OUTCOME_HEADERS: readonly string[] = ["assessment outcome", "outcome", "effectiveness"];
 
+/**
+ * Headers that hold the assessor's justification when no header names one. ASD's Cloud controls
+ * matrix template (December 2026) puts it under a plain "Comments" header, the first of two (the
+ * second is guidance for consumers); a sheet with a justification header of its own keeps that
+ * one, wherever "Comments" stands (#225).
+ */
+const COMMENT_HEADERS: readonly string[] = ["implementation comments", "comments", "comment"];
+
 /** The field `header` names, if any: an exact known header first, then a telling word. */
 function fieldOf(header: string, taken: ReadonlySet<ControlColumn>): ControlColumn | undefined {
   const key = headerKey(header);
@@ -128,7 +136,10 @@ export function proposeColumnMapping(headers: readonly string[]): ColumnMapping 
     const field = fieldOf(header, new Set(Object.keys(mapping) as ControlColumn[]));
     if (field !== undefined) mapping[field] = header;
   }
-  return mapping;
+  const comments = headers.find((header) => COMMENT_HEADERS.includes(headerKey(header)));
+  return mapping.justification === undefined && comments !== undefined
+    ? { ...mapping, justification: comments }
+    : mapping;
 }
 
 /** The index of the header that names the control id column, if any. */

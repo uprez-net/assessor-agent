@@ -121,6 +121,20 @@ describe("FR-48 matrix lint", () => {
     );
   });
 
+  test("ASD's cloud controls matrix writes the framework's words in title case, and they pass (#225)", async () => {
+    const output = await run(
+      annex(
+        ["ISM-0001", "Alternate Control", "POL-001", "Good", "A steering committee covers this."],
+        ["ISM-0002", "No Visibility", "POL-002", "Good", "The provider gave no evidence."],
+        ["ISM-0003", "Not Implemented", "POL-003", "Good", "Logging is not yet set up."],
+        ["ISM-0004", "ALTERNATE CONTROL", "POL-004", "Good", "Covered by a manual review."],
+      ),
+    );
+    expect(output.findings.map((f) => [f.kind, f.subject, f.quotes.map((q) => q.quote)])).toEqual([
+      ["inconsistent-term", "ISM-0004", ["ALTERNATE CONTROL"]],
+    ]);
+  });
+
   test("an exported workbook's annex sheet repeats no control and copies no one's text (#225)", async () => {
     // `aa export` writes each control on the matrix sheet, then again on the annex sheet.
     const exported = {

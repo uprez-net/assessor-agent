@@ -50,6 +50,16 @@ const frameworkOutcomeOf = (cell: string) =>
   OUTCOMES.find((o) => o.toLowerCase() === cell.toLowerCase());
 
 /**
+ * An outcome as ASD's Cloud controls matrix template (December 2026) lists it: the framework's
+ * word with each word capitalised, "Alternate Control" for "Alternate control" (#225).
+ */
+const titleCase = (outcome: AssessmentOutcome) =>
+  outcome.replace(
+    /(^|\s)(\p{Ll})/gu,
+    (_, space: string, letter: string) => space + letter.toUpperCase(),
+  );
+
+/**
  * The framework's outcome a cell means: one of its own words, or the word ASD's System Security
  * Plan Annex Template uses for it (#225), so an annex in ASD's layout is graded the same way.
  */
@@ -81,8 +91,14 @@ const BUILT_IN: Readonly<Record<BuiltInLintCheck, BuiltIn>> = {
   "inconsistent-term": ({ cells }) => {
     const framework = frameworkOutcomeOf(cells.status);
     const annex = annexOutcomeOf(cells.status);
-    // "Not Assessed" is the framework's "Not assessed" in other case, but it is the annex's own word.
-    if (cells.status === "" || framework === cells.status || annex === cells.status)
+    // "Not Assessed" is the framework's "Not assessed" in other case, but it is the annex's own
+    // word, and ASD's Cloud controls matrix template writes each framework word in title case.
+    if (
+      cells.status === "" ||
+      framework === cells.status ||
+      annex === cells.status ||
+      (framework !== undefined && titleCase(framework) === cells.status)
+    )
       return undefined;
     const outcome = framework ?? annex;
     const where = framework === undefined ? "ASD's annex template" : "the assessment framework";
