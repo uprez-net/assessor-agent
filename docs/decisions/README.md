@@ -14,3 +14,4 @@ One file per decision, numbered in order (`0001-platform-spike.md`, ...). Each r
 - [0010](0010-desktop-app.md): a desktop app (Tauri, React) over the `aa` binary as a sidecar, and the P6 amendment for it (Phase 14).
 - [0011](0011-answers-providers-ingest.md): answers in parts (ask@4), provider model lists, embedding profiles and a forced index rebuild, richer ingestion, and lucide-react (v0.5.0).
 - [0012](0012-ism-december-2026-and-ssp-annex.md): the December 2026 ISM release beside September, ASD's SSP annex template read and written, and one assessment degree per assessment (#225).
+- [0013](0013-desktop-design-system.md): the desktop app's design tokens and controls follow shadcn's conventions without its packages (proposed, #289).

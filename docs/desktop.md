@@ -48,12 +48,18 @@ Setup stays reachable from Settings and System (**Run setup again**). It stores 
 
 ## The screens
 
-The sidebar groups the screens: **Engagement** (Home), **Work** (Evidence, Ask, Analysis, Review,
+The app has one look in light, dark and high contrast (decision 0013): neutral greys, one filled
+button for a view's main action, and colour only for a status, a link or the keyboard focus.
+Ask and Review use the whole window and scroll inside themselves; the other screens are one
+column. On Windows the engine runs with no terminal window of its own.
+
+At the top of the sidebar, **Run an action** opens the command palette. Below it the sidebar groups the screens: **Engagement** (Home), **Work** (Evidence, Ask, Analysis, Review,
 RFIs, Memory), **Deliver** (Outputs) and **App** (Models, Settings, System). Each screen has an
 icon, a one-line description under its title, and leads with its main task; each tab says what
 it does in one line. The ones that need an engagement open say so until one is. The header shows
 the engagement's name, its classification and Lock on one line; the ISM release, the models and
-the idle countdown are under its details button. With nothing open, Home shows **Get started**.
+the idle countdown are under its details button. Notices appear above the status line at the foot
+of the window and stay until you choose **Dismiss**. With nothing open, Home shows **Get started**.
 
 | Screen | What it does | Same as |
 |---|---|---|
@@ -69,14 +75,14 @@ the idle countdown are under its details button. With nothing open, Home shows *
 | Settings | Theme, text size, idle lock, data folder, your name, rule settings, setup again | `aa rules`, `aa setup` |
 | System | Checks of this machine, a support report with no client data, help and About | `aa doctor`, `aa support` |
 
-The command palette (Ctrl-K, or Cmd-K on a Mac) lists every action the terminal app has, found by
+The command palette (**Run an action**, Ctrl-K, or Cmd-K on a Mac) lists every action the terminal app has, found by
 the same fuzzy match. Each opens as a form with the same choices as its flags. Fields that are
 not needed are under **More options**; required fields and any problem stay in view.
 
 ## Adding evidence
 
 On the Evidence screen, drop files, folders or ZIP archives on the drop zone, choose them, or
-type or paste their paths into **Or type or paste paths**: one per line, with quotes around a
+open **Type or paste paths instead** and enter their paths: one per line, with quotes around a
 path removed. Enter or **Add** puts them in the list. Each item shows whether it is a folder, a
 ZIP archive or a file; a path that does not exist or cannot be read is flagged and is not sent.
 The options are shown before anything is listed, and a summary follows the run. The window never
