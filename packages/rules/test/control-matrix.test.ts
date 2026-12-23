@@ -173,6 +173,39 @@ describe("FR-42 client control matrix", () => {
     ]);
   });
 
+  test("an exported workbook gives one row per control; a standalone annex keeps its own (#225)", async () => {
+    const annexSheet = [
+      row("Identifier", "Assessment Outcome", "Assessment Comments"),
+      row("ISM-0430", "Effective", "Seen on site."),
+      row("ISM-1511", "Not effective", "No record kept."),
+    ];
+    const exported = workbook(
+      "controls-matrix.xlsx",
+      [
+        [
+          1,
+          [
+            row("Control", "Implementation status", "Evidence"),
+            row("ISM-0430", "Effective", "POL-001"),
+          ],
+        ],
+        [2, annexSheet],
+      ],
+      { cellRange: "A1:C9" },
+    );
+    const output = unwrap(await controlMatrix.run(inputOf(exported)));
+    expect(output.rows.map((r) => [r.ismId, r.status])).toEqual([
+      ["ISM-0430", "Effective"],
+      ["ISM-1511", "Not effective"],
+    ]);
+    const standalone = workbook("annex.xlsx", [[1, annexSheet]], { cellRange: "A1:C9" });
+    const alone = unwrap(await controlMatrix.run(inputOf(standalone)));
+    expect(alone.rows.map((r) => [r.ismId, r.status])).toEqual([
+      ["ISM-0430", "Effective"],
+      ["ISM-1511", "Not effective"],
+    ]);
+  });
+
   test("a row with one filled cell does not end a sheet's table", async () => {
     const rows = [
       HEADER,

@@ -191,22 +191,36 @@ function tableRows(table: TextTable, mapping: ColumnMapping, state: MappingState
  * Every control row of `document`, table by table: read with the mapping the assessor confirmed
  * for the file, or else with the one each table's headers suggest. A proposed table must give at
  * least one id with the ISM prefix or have an outcome (status) column, so a column of plain
- * numbers alone never makes a control sheet.
+ * numbers alone never makes a control sheet. A control read from one table is not read again from
+ * a later table of the same file: `aa export` writes each control on the controls matrix sheet and
+ * again on the annex sheet, and FR-42 keeps one row per control (#225).
  */
 export function controlRows(document: RuleDocument, input: RuleInput): ControlRow[] {
   const path = document.file.originalPath;
   const confirmed = input.columnMappings?.find((mapping) => mapping.path === path)?.columns;
   if (confirmed !== undefined) {
     const idHeader = confirmed.controlId?.toLowerCase() ?? "";
-    return textTables(document, (headers) => headers.includes(idHeader)).flatMap((table) =>
-      tableRows(table, confirmed, "confirmed"),
+    return firstTableWins(
+      textTables(document, (headers) => headers.includes(idHeader)).map((table) =>
+        tableRows(table, confirmed, "confirmed"),
+      ),
     );
   }
-  return textTables(document, (headers) => controlIdColumn(headers) !== undefined).flatMap(
-    (table) => {
+  return firstTableWins(
+    textTables(document, (headers) => controlIdColumn(headers) !== undefined).map((table) => {
       const rows = tableRows(table, proposeColumnMapping(table.headerCells), "proposed");
       const prefixed = rows.some((row) => row.ismId !== undefined && hasIsmPrefix(row.writtenAs));
       return prefixed || rows[0]?.mapped.has("status") === true ? rows : [];
-    },
+    }),
   );
+}
+
+/** Each table's rows, less the controls an earlier table already gave; a table's own repeats stay. */
+function firstTableWins(tables: readonly ControlRow[][]): ControlRow[] {
+  const seen = new Set<string>();
+  return tables.flatMap((rows) => {
+    const fresh = rows.filter((row) => !seen.has(row.ismId ?? row.writtenAs));
+    for (const row of rows) seen.add(row.ismId ?? row.writtenAs);
+    return fresh;
+  });
 }

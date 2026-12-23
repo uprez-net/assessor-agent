@@ -71,14 +71,22 @@ export function weaknesses(decided: DecidedControls): ReportSection {
  * The methodology's one fact `aa` holds: the degree the assessor chose for the whole assessment,
  * in the IRAP Common Assessment Framework's terms (#225). Without one, the assessor is asked.
  */
-export function methodology(degree: AssessmentDegree | undefined): ReportSection {
+export function methodology(
+  degree: AssessmentDegree | undefined,
+  undecided: number,
+): ReportSection {
+  // A partial draft leaves controls in scope undecided (6.3), so the degree covers only the rest.
+  const coverage =
+    undecided === 0
+      ? "for every control in scope"
+      : "for the controls in scope that were decided; section 6.3 lists those not covered";
   return section("6.1 Assessment methodology", [
     degree === undefined
       ? note(
           "For the assessor: state the assessment's degree (Basic, Focused or Comprehensive), or give it with aa export --degree.",
         )
       : text(
-          `The assessment was carried out to the ${degree} degree of the IRAP Common Assessment Framework, for every control in scope.`,
+          `The assessment was carried out to the ${degree} degree of the IRAP Common Assessment Framework, ${coverage}.`,
         ),
     note("For the assessor: describe the methodology, the assessment team and the site visits."),
   ]);

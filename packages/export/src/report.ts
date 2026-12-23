@@ -61,7 +61,7 @@ export function reportDraft(input: ReportInput): ReportDraft {
       executiveSummary(decided),
       strengths(decided),
       weaknesses(decided),
-      methodology(input.degree),
+      methodology(input.degree, input.decided.undecided.length),
       evidenceCollection(input.documentsReviewed),
       boundary(decided),
       limitations(decided),

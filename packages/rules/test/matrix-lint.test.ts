@@ -121,6 +121,56 @@ describe("FR-48 matrix lint", () => {
     );
   });
 
+  test("an exported workbook's annex sheet repeats no control and copies no one's text (#225)", async () => {
+    // `aa export` writes each control on the matrix sheet, then again on the annex sheet.
+    const exported = {
+      documents: [
+        workbook("controls-matrix.xlsx", [
+          [
+            1,
+            [
+              HEADER,
+              ["ISM-0001", "Effective", "POL-001", "Good", COPIED],
+              ["ISM-0002", "Effective", "POL-002", "Good", "Seen on site."],
+            ],
+          ],
+          [
+            2,
+            [
+              ["Identifier", "Assessment Outcome", "Assessment Comments"],
+              ["ISM-0001", "Effective", COPIED],
+              ["ISM-0002", "Effective", "Seen on site."],
+            ],
+          ],
+        ]),
+      ],
+    };
+    const output = await run(exported, {
+      checks: [
+        {
+          id: "cites-document",
+          column: "evidence",
+          pattern: "^[A-Z]{2,5}-\\d{3}$",
+          when: "does-not-match",
+          outcomes: ["Effective"],
+          severity: "error",
+          message: "An Effective row cites no document.",
+        },
+      ],
+    });
+    expect(output.findings).toEqual([]);
+  });
+
+  test("a control written twice is not copied from itself", async () => {
+    const output = await run(
+      annex(
+        ["ISM-0001", "Effective", "POL-001", "Good", COPIED],
+        ["ISM-0001", "Effective", "POL-001", "Good", COPIED],
+      ),
+    );
+    expect(output.findings.map((finding) => finding.kind)).not.toContain("copied-justification");
+  });
+
   test("an invalid rule set is refused, not half applied", async () => {
     const result = await matrixLint.run({
       ...annex(),

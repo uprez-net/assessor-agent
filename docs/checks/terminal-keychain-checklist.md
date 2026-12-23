@@ -42,11 +42,15 @@ Do this in each terminal in the table. On Windows, test both x64 and arm64 machi
      `Remove-Item Env:NO_COLOR`
    - cmd.exe: `set NO_COLOR=1`, and afterwards `set NO_COLOR=`
    - macOS Terminal: `NO_COLOR=1 aa review`
-7. Repeat steps 1 to 6 with `aa tui` instead of `aa review`. Also check:
-   - Ctrl-K opens the command palette and typing narrows it
-   - Ctrl-R opens the review screen
-   - Ctrl-L clears the conversation
-   - Ctrl-D on an empty input locks and quits
+7. Now run `aa tui`. It opens on the conversation screen, not the review screen.
+   - Check glyphs, colour and resize (steps 2, 3 and 5) on the conversation screen.
+   - Ctrl-K opens the command palette and typing narrows it; Esc closes it.
+   - Press Ctrl-R to open the review screen, then repeat the keys in step 4 there.
+   - Press Esc to close the review screen: you are back in the conversation, and `aa tui` is
+     still running.
+   - Ctrl-L clears the conversation.
+   - Ctrl-D on an empty input locks and quits `aa tui`.
+   - Quit, set `NO_COLOR` as in step 6, and run `aa tui` again: nothing is coloured.
 
 ### Results: terminals
 
@@ -80,7 +84,11 @@ an ad-hoc signed build shows how the prompt looks, but not how "Always allow" su
 2. Choose **Always allow**. Run `aa lock` and `aa unlock` again: there is no prompt this time.
 3. Install a newer signed build over it (or the same version, re-signed). Run `aa unlock`:
    note whether it prompts again, and what it says.
-4. Choose **Deny** once and check that `aa` falls back to asking for the passphrase.
+4. Bring the prompt back before testing Deny: run `aa lock`, open Keychain Access, find the `aa`
+   entry, and on its **Access Control** tab remove `aa` from the apps that are always allowed,
+   then save.
+5. Run `aa unlock`. When the prompt shows, choose **Deny**, and check that `aa` falls back to
+   asking for the passphrase.
 
 ### Windows, roaming profile
 
@@ -108,7 +116,7 @@ an ad-hoc signed build shows how the prompt looks, but not how "Always allow" su
 |---|---|---|---|---|
 | macOS: first prompt and Always allow | | | | |
 | macOS: after an update changes the signature | | | | |
-| macOS: Deny falls back to the passphrase | | | | |
+| macOS: Deny (after removing Always allow) falls back to the passphrase | | | | |
 | Windows: key does not roam | | | | |
 | Linux KDE Wallet: doctor and unlock | | | | |
 | Linux KDE Wallet: closed wallet | | | | |

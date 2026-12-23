@@ -99,7 +99,8 @@ const BUILT_IN: Readonly<Record<BuiltInLintCheck, BuiltIn>> = {
     const text = evenText(row.cells.justification);
     if (text.length < MIN_COPIED) return undefined;
     const original = rows.find((other) => evenText(other.cells.justification) === text);
-    return original === undefined || original === row
+    // Only another control's row counts: a control written twice says the same thing twice.
+    return original === undefined || controlName(original) === controlName(row)
       ? undefined
       : {
           quotes: [row.cells.justification],

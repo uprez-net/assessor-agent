@@ -79,7 +79,7 @@ describe("the report draft (P6-T2, FR-33, FR-49, principle P4)", () => {
       markdown.slice(markdown.indexOf("## 6.1"), markdown.indexOf("## 6.2"));
     const given = reportMarkdown(
       reportDraft({
-        decided: rows,
+        decided: { ...rows, undecided: [] },
         documentsReviewed: APPENDIX,
         at: EXPORTED_AT,
         degree: "Focused",
@@ -91,6 +91,20 @@ describe("the report draft (P6-T2, FR-33, FR-49, principle P4)", () => {
     expect(methodology(reportMarkdown(draftOf(rows)))).toContain(
       "state the assessment's degree (Basic, Focused or Comprehensive)",
     );
+  });
+
+  test("6.1 claims the degree only for the decided controls of a partial draft (#225)", async () => {
+    const rows = await decided();
+    expect(rows.undecided.length).toBeGreaterThan(0);
+    const markdown = reportMarkdown(
+      reportDraft({ decided: rows, documentsReviewed: APPENDIX, at: EXPORTED_AT, degree: "Basic" }),
+    );
+    const methodology = markdown.slice(markdown.indexOf("## 6.1"), markdown.indexOf("## 6.2"));
+    expect(methodology).toContain(
+      "The assessment was carried out to the Basic degree of the IRAP Common Assessment Framework, for the controls in scope that were decided; section 6.3 lists those not covered.",
+    );
+    expect(methodology).not.toContain("every control in scope");
+    for (const id of rows.undecided) expect(markdown).toContain(id);
   });
 
   test("has the ASD template's sections in its order, each marked as a draft (#173)", async () => {
