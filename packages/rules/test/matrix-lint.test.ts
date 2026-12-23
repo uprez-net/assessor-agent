@@ -103,14 +103,21 @@ describe("FR-48 matrix lint", () => {
         ["ISM-0002", "Fully Effective", "Screenshot", "Poor", "A screenshot of the setting."],
         ["ISM-0003", "not effective", "POL-001", "Good", "MFA is off for admins."],
         ["GOV-01", "Partially Effective", "POL-002", "Good", "Roles are partly assigned."],
+        ["ISM-0004", "Not Assessed", "POL-003", "Fair", "Out of this assessment's scope."],
+        ["ISM-0005", "Not Applicable", "POL-004", "Fair", "The system has no wireless network."],
+        ["ISM-0006", "not assessed", "POL-005", "Fair", "Deferred to the next assessment."],
       ),
     );
     expect(output.findings.map((f) => [f.kind, f.subject, f.quotes.map((q) => q.quote)])).toEqual([
       ["effective-on-poor-evidence", "ISM-0002", ["Poor"]],
       ["inconsistent-term", "ISM-0003", ["not effective"]],
+      ["inconsistent-term", "ISM-0006", ["not assessed"]],
     ]);
     expect(output.findings[1]?.detail).toBe(
       "not effective is written Not Effective in ASD's annex template.",
+    );
+    expect(output.findings[2]?.detail).toBe(
+      "not assessed is written Not assessed in the assessment framework.",
     );
   });
 

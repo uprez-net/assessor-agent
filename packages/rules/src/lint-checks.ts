@@ -80,8 +80,11 @@ const BUILT_IN: Readonly<Record<BuiltInLintCheck, BuiltIn>> = {
 
   "inconsistent-term": ({ cells }) => {
     const framework = frameworkOutcomeOf(cells.status);
-    const outcome = framework ?? annexOutcomeOf(cells.status);
-    if (cells.status === "" || outcome === cells.status) return undefined;
+    const annex = annexOutcomeOf(cells.status);
+    // "Not Assessed" is the framework's "Not assessed" in other case, but it is the annex's own word.
+    if (cells.status === "" || framework === cells.status || annex === cells.status)
+      return undefined;
+    const outcome = framework ?? annex;
     const where = framework === undefined ? "ASD's annex template" : "the assessment framework";
     return {
       quotes: [cells.status],
