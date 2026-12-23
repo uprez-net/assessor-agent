@@ -64,6 +64,15 @@ describe("rowSegment", () => {
     );
   });
 
+  test("puts a cell written on several lines on one line, so a two-line header stays one row (#225)", () => {
+    expect(
+      rowSegment(0, ["Identifier", "Implementation\nStatus", "Cloud -\r\n  Common ", "a\tb"]),
+    ).toEqual({
+      text: "Identifier\tImplementation Status\tCloud - Common \ta b",
+      cellRange: "A1:D1",
+    });
+  });
+
   test("leaves out a range beyond Excel's grid", () => {
     expect(rowSegment(0, rowOf({ 16384: "x" }))).toEqual({ text: "x" });
     expect(rowSegment(1_048_576, ["x"])).toEqual({ text: "x" });

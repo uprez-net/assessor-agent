@@ -42,13 +42,35 @@ function rowRange(row: number, firstCol: number, lastCol: number): string | unde
 export const LEADING_GAP_MAX = 64;
 
 /**
- * One spreadsheet row as a segment: the cells from column A (or, past `LEADING_GAP_MAX` empty
- * cells, from its first with text) to its last with text, joined with tabs. An empty cell, leading
- * or in between, stays an empty field, so a row lines up with its header (#141). That range is in
- * A1 notation. `row` is 0-based and `cells[col]` is the text of 0-based column `col`, "" when the
- * cell is empty; a row with no text gives undefined.
+ * A cell's text on one line: its line breaks and tabs, with the spaces around them, become one
+ * space, and a cell of line breaks alone is empty. A row is one line of cells split by tabs, and
+ * the rules read a table line by line, so a header written on two lines in its cell
+ * ("Implementation" over "Status", as in ASD's Cloud controls matrix template) would otherwise
+ * cut the header row in two (#225). It splits, then trims at the joins, in one pass: a pattern
+ * with spaces on both sides of the break would backtrack over a long run of spaces.
  */
-export function rowSegment(row: number, cells: readonly string[]): ParsedSegment | undefined {
+function oneLine(text: string): string {
+  if (!LINE_OR_TAB.test(text)) return text;
+  const parts = text.split(/[\r\n\t]+/);
+  const last = parts.length - 1;
+  return parts
+    .map((part, i) => (i > 0 ? part.trimStart() : part))
+    .map((part, i) => (i < last ? part.trimEnd() : part))
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
+const LINE_OR_TAB = /[\r\n\t]/;
+
+/**
+ * One spreadsheet row as a segment: the cells from column A (or, past `LEADING_GAP_MAX` empty
+ * cells, from its first with text) to its last with text, each on one line (`oneLine`), joined
+ * with tabs. An empty cell, leading or in between, stays an empty field, so a row lines up with
+ * its header (#141). That range is in A1 notation. `row` is 0-based and `written[col]` is the
+ * text of 0-based column `col`, "" when the cell is empty; a row with no text gives undefined.
+ */
+export function rowSegment(row: number, written: readonly string[]): ParsedSegment | undefined {
+  const cells = written.map(oneLine);
   const last = cells.findLastIndex((text) => text !== "");
   if (last < 0) return undefined;
   const first = cells.findIndex((text) => text !== "");

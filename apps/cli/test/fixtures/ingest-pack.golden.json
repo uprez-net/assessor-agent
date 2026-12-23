@@ -98,7 +98,7 @@
     "parseStatus": "parsed",
     "chunks": [
       {
-        "text": "Asset\tOwner\tPatched\tNotes\nsrv-app-01\tPlatform team\t2025-03-01\tRebooted after \"critical\" update\nsrv-db-02\tData team\t\tPending change window,\nsecond line of the note\nfw-edge-01\tNetwork team\t2025-02-20",
+        "text": "Asset\tOwner\tPatched\tNotes\nsrv-app-01\tPlatform team\t2025-03-01\tRebooted after \"critical\" update\nsrv-db-02\tData team\t\tPending change window, second line of the note\nfw-edge-01\tNetwork team\t2025-02-20",
         "lineStart": 1,
         "lineEnd": 7,
         "cellRange": "A1:D6",
