@@ -1,6 +1,6 @@
 [package]
 name = "assessor-agent-desktop"
-version = "0.5.0"
+version = "0.6.0"
 description = "Assessor Agent desktop app: a window over the aa engine (decision 0010)"
 edition = "2021"
 rust-version = "1.97"
