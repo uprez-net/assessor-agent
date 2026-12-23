@@ -56,13 +56,13 @@ What stops an unreviewed commit from being signed:
 3. **reproducible**: checks every file against its `SHA256SUMS`, then fails unless the two
    `SHA256SUMS` list the same files with the same SHA-256 (`bun run release compare`). This is the
    P7-T1 acceptance criterion "two clean builds produce identical hashes".
-4. **hardened-runtime** (`macos-15` for arm64, `macos-15-intel` for x64; every run, no secrets):
+4. **hardened-runtime** (`macos-26` for arm64, `macos-15-intel` for x64; every run, no secrets):
    signs each darwin binary ad hoc with the hardened runtime and
    `tools/release/macos/entitlements.plist`, then runs `aa --version` and `aa doctor --offline`.
    It fails unless the JIT is on (a DFG-compile probe). A notice records how the binary behaves
    with no entitlements at all. macOS does not withhold the JIT from an ad-hoc signature, so the
    real entitlement check is **signed-macos** on a tag run (see Decisions).
-5. **sign-macos** (`macos-15`, tag only, `release` environment, in `release-sign.yml`):
+5. **sign-macos** (`macos-15-intel`, tag only, `release` environment, in `release-sign.yml`):
    codesigns both darwin binaries with the hardened runtime and the entitlements file, then
    notarises them. Each part runs only when its secrets exist, and otherwise prints a notice and
    passes the binaries on unsigned. **signed-macos** (no secrets) then checks each binary on its
@@ -93,7 +93,7 @@ What stops an unreviewed commit from being signed:
    off".
 9. **installers** (every run that makes a draft, no secrets; decision 0009): builds every
    installer from the draft's binaries with `bun run release installer`, on `ubuntu-24.04` (the
-   `.deb`, `.rpm`, `.apk` and `install.sh` of the four Linux targets, with nfpm), `macos-15` (both
+   `.deb`, `.rpm`, `.apk` and `install.sh` of the four Linux targets, with nfpm), `macos-15-intel` (both
    `.pkg`, with `pkgbuild` and `productbuild`) and `windows-latest` (both `.msi`, with WiX). Each
    runner first builds the optional desktop app (Phase 14) with the pinned Rust toolchain and
    `cargo build --locked` for Linux x64, both macOS targets and Windows x64, and stages it with

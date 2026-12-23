@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { chosenBody } from "#src/email/body.ts";
 import { splitQuoted } from "#src/email/quoted.ts";
 import { MEDIA } from "#src/media-types.ts";
 import { readFixture } from "./support/fixtures.ts";
@@ -75,6 +76,13 @@ describe("email body and header", () => {
     expect(own.map((segment) => segment.text).join("\n")).toContain(
       "Please review the firewall change",
     );
+  });
+});
+
+describe("chosenBody", () => {
+  test("a stub plain part is kept when the HTML part has no readable text", async () => {
+    const plain = "Patching is approved. View this in your browser.";
+    expect(await chosenBody(plain, "<template><p>hidden</p></template>")).toBe(plain);
   });
 });
 

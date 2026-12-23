@@ -88,6 +88,8 @@ export const PARSE_WORKERS_HELP = `files read and parsed at once, 1 to ${MAX_PAR
  * chunks to the keyword index and embeds them with the configured embeddings model (#269), so the
  * first question does not embed the corpus. A failed index or embedding step leaves the stored
  * evidence as it is: the report says why, and the next search picks up what is missing (#127).
+ * A stop during embedding starts no new batches. A security refusal from the embeddings model is
+ * the error, with the evidence still stored.
  */
 export async function ingestInto(
   opened: OpenEngagement,
@@ -116,8 +118,9 @@ export async function ingestInto(
   const embedded = await embedChunks(opened, { ...deps, parallel }, !request.embed, {
     parallel,
     onProgress: request.onEmbedProgress,
+    signal: request.signal,
   });
-  return ok({ ...report, ...embedded });
+  return embedded.ok ? ok({ ...report, ...embedded.value }) : embedded;
 }
 
 /**
@@ -135,8 +138,8 @@ export async function ingestInto(
  * listed, and stay as they are); 1 when the run stopped early (`complete: false`) or left files
  * or folders `not_stored` (unreadable, replaced or changed while read, or a parse that failed for
  * the machine's sake), which running the same command again tries again (a parse that fails for
- * the machine's sake on `MAX_INGEST_ATTEMPTS` runs is then stored as failed); 130 on a second
- * Ctrl-C.
+ * the machine's sake on `MAX_INGEST_ATTEMPTS` runs is then stored as failed); 2 when the
+ * embeddings model was refused for security (the evidence stays stored); 130 on a second Ctrl-C.
  */
 export function registerIngest(program: Command, deps: CommandDeps): void {
   program

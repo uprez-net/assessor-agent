@@ -12,6 +12,8 @@ const POLICY = /\b(?:polic(?:y|ies)|procedure|revision)\b/i;
  */
 const REVIEW_STATE =
   /\b(?:current(?:ly)?|overdue|up.to.date|out.of.date|approved|approval|unapproved|review(?:ed|s)?|superseded|expir(?:y|ed|es)|lapsed)\b/i;
+/** A part that opens with a yes or a no answers the state the question asks about ("Yes."). */
+const DIRECT_ANSWER = /^\W*(?:yes|no)\b/i;
 
 /**
  * The cutoff the question is judged at: `explicit` (`--as-of`), else the one date the question
@@ -26,10 +28,12 @@ export function assessmentCutoff(question: string, explicit?: PlainDate): PlainD
 
 /**
  * Whether the question asks about a policy's or procedure's approval, review, currency or expiry
- * (#273, A1), and an answer part states such a state: then the part must carry claims that verify.
+ * (#273, A1), and an answer part states such a state, in words or as a direct yes or no: then the
+ * part must carry claims that verify.
  */
 function policyReviewNeeded(question: string, part: string): boolean {
-  return POLICY.test(question) && REVIEW_STATE.test(question) && REVIEW_STATE.test(part);
+  const states = REVIEW_STATE.test(part) || DIRECT_ANSWER.test(part);
+  return POLICY.test(question) && REVIEW_STATE.test(question) && states;
 }
 
 const values = (lines: readonly string[], field: FrontField) =>

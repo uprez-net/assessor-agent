@@ -53,11 +53,12 @@ const BAD_CHOICE = aaError(
 
 /**
  * The key a listing of the provider's models is sent with: the one just typed, or the value of
- * the variable named; never a keychain read before the choice is made.
+ * the variable named, read only when the name passes `ApiKeyEnvVar` (never an `AA_` variable);
+ * never a keychain read before the choice is made.
  */
 export function listingKey(source: ApiKeySource, typedKey: ApiKey | null, env: Env): ApiKey | null {
   if (typedKey !== null) return typedKey;
-  if (source.from !== "env") return null;
+  if (source.from !== "env" || !ApiKeyEnvVar.safeParse(source.variable).success) return null;
   const value = readEnvironment(env, source.variable);
   return value.ok ? value.value : null;
 }

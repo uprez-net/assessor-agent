@@ -54,7 +54,7 @@ export const MODEL_HELP =
 
 /** The help of a model chosen from the provider's own list (#267). */
 export const MODEL_LIST_HELP =
-  "The models the provider lists for this role, with each one's context window. Type to filter; choose Other… for a name the list does not show. You can change it later: Ctrl-O in the app, or aa model set.";
+  "The models the provider lists for this role, with each one's context window. A long list is filtered as you type; choose Other… for a name the list does not show. You can change it later: Ctrl-O in the app, or aa model set.";
 
 /** The base URL question's help (asked only for a server aa has no address for). */
 export const BASE_URL_HELP =

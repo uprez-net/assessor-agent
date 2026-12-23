@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { IngestReport } from "@aa/core";
 import { embeddings, type MockModelServer, mockModelServer } from "@aa/llm/testing";
 import { wordVector } from "@aa/vector/testing";
-import { newWorld, type World } from "./engagement-support.ts";
+import { jsonErrorCode, newWorld, type World } from "./engagement-support.ts";
 import { evidencePack } from "./ingest-support.ts";
 import { SOURCE } from "./parse-fixtures.ts";
 import { runAa } from "./run-aa.ts";
@@ -71,6 +71,20 @@ describe("aa ingest embeds the new chunks", () => {
     expect(run.stdout).toContain(
       "Not all embedded: keyword search only, the embedding model could not be reached",
     );
+  }, 60_000);
+
+  test("a security refusal of the embeddings model exits 2; the evidence stays stored", async () => {
+    const { w, id } = await world();
+    const root = await evidencePack(PACK);
+    // A proxy variable would carry the local model call off the machine: the allow-list refuses.
+    const env = { ...w.env, HTTP_PROXY: "http://127.0.0.1:9" };
+    const args = ["ingest", root, "--engagement", id, "--json"];
+    const run = await w.run(args, { parseCommand: SOURCE, env });
+    expect(run.code).toBe(2);
+    expect(jsonErrorCode(run)).toBe("SECURITY_ENDPOINT_NOT_ALLOWED");
+    expect(server.requests).toEqual([]);
+    const again = await w.run([...args, "--no-embed"], { parseCommand: SOURCE });
+    expect(IngestReport.parse(JSON.parse(again.stdout)).unchanged).toBeGreaterThan(0);
   }, 60_000);
 
   test("--parse-workers N parses several files at once; a bad N is refused before anything runs", async () => {

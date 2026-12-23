@@ -55,8 +55,8 @@ function passage(members: readonly Chunk[], context: string | undefined): AskSpa
 
 /**
  * The spans for a question from search hits in rank order (#273, A7): a hit that overlaps a
- * neighbour already chosen from the same file joins it as one passage instead of taking a slot,
- * a passage that stops mid-sentence gets the chunk after it, and new passages are taken until
+ * neighbour already chosen from the same file joins it as one passage instead of taking a slot
+ * (one that bridges two passages joins them, freeing a slot), a passage that stops mid-sentence gets the chunk after it, and new passages are taken until
  * `budget`. Each passage keeps the context header of its best-ranked hit.
  */
 export async function askSpans(
@@ -81,7 +81,15 @@ export async function askSpans(
       ({ members }) =>
         members[0]?.id === after.value?.id && overlapOf(chunk.text, after.value?.text ?? "") > 0,
     );
-    if (joinsEnd !== undefined) joinsEnd.members.push(chunk);
+    if (joinsEnd !== undefined && joinsStart !== undefined && joinsEnd !== joinsStart) {
+      // The hit bridges two passages: they become one, kept in the better-ranked one's slot.
+      const [kept, merged] =
+        runs.indexOf(joinsEnd) < runs.indexOf(joinsStart)
+          ? [joinsEnd, joinsStart]
+          : [joinsStart, joinsEnd];
+      kept.members = [...joinsEnd.members, chunk, ...joinsStart.members];
+      runs.splice(runs.indexOf(merged), 1);
+    } else if (joinsEnd !== undefined) joinsEnd.members.push(chunk);
     else if (joinsStart !== undefined) joinsStart.members.unshift(chunk);
     else if (runs.length < budget) runs.push({ members: [chunk], context });
     else continue;

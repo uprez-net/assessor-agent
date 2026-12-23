@@ -6,6 +6,7 @@ import { fieldProblem, formProblems, initialValues, pathKindOf } from "#src/kit/
 import { isPaletteKey } from "#src/kit/keys.ts";
 import { paletteMatches } from "#src/kit/Palette.tsx";
 import { actOf } from "#src/kit/PromptDialog.tsx";
+import { submittedChoice } from "#src/kit/SelectPrompt.tsx";
 import { arrangeRows, compareCells, visibleRows } from "#src/kit/table.ts";
 import { took } from "#src/kit/WorkPanel.tsx";
 
@@ -116,5 +117,18 @@ describe("small helpers", () => {
     expect(took(125_000)).toBe("2 min 5 s");
     expect(isPaletteKey({ key: "K", ctrlKey: true, metaKey: false })).toBe(true);
     expect(isPaletteKey({ key: "k", ctrlKey: false, metaKey: false })).toBe(false);
+  });
+});
+
+describe("a choice prompt's Choose button", () => {
+  const rows = [{ value: "synthetic-model-1" }, { value: "synthetic-model-2" }];
+
+  test("submits the picked choice while a row the filter shows holds it", () => {
+    expect(submittedChoice("synthetic-model-2", rows, "")).toBe("synthetic-model-2");
+  });
+
+  test("submits nothing while the filter hides the picked choice, or shows no row at all", () => {
+    expect(submittedChoice("synthetic-model-0", rows, "")).toBeUndefined();
+    expect(submittedChoice("synthetic-model-0", [], "")).toBeUndefined();
   });
 });

@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
   aaError,
+  type Chunk,
   EMBEDDING_PROFILES,
   type Embedder,
   embeddingProfileFor,
   err,
   ModelName,
 } from "@aa/core";
-import { CHUNKS_TABLE, EVIDENCE_FILES_TABLE, tableRecord } from "@aa/store";
+import { CHUNK_CONTEXTS_TABLE, CHUNKS_TABLE, EVIDENCE_FILES_TABLE, tableRecord } from "@aa/store";
 import { chunkRecord, errorCode, evidenceRecord, unwrap } from "@aa/store/testing";
 import { engagement, wordEmbedder } from "@aa/vector/testing";
 import { evidenceSearch } from "#src/evidence.ts";
@@ -193,6 +194,24 @@ describe("hybrid search", () => {
     expect(position(e, hits[0]?.chunk.id ?? "")).toBe(2);
     expect(hits[0]?.score).toBeCloseTo(2 / 61, 12);
     expect(hits.slice(1).every((hit) => hit.score < (hits[0]?.score ?? 0))).toBe(true);
+  });
+
+  test("weighs quoted email text before taking the top hits (#271)", async () => {
+    const e = await ready([
+      "> Backup server backup server backup server.",
+      "The backup server logs for the quarterly restore review are attached as evidence by the operations team.",
+      ...TEXTS,
+    ]);
+    const [quoted, own] = e.chunks as [Chunk, Chunk];
+    unwrap(
+      await e.store.insertAll([
+        tableRecord(CHUNK_CONTEXTS_TABLE, { id: quoted.id, context: "", quoted: true }),
+      ]),
+    );
+    const query = unwrap(parseQuery("backup server"));
+    const vector = (await leg(e, "backup server")) as ReadyVectorLeg;
+    const hits = unwrap(await hybridSearch(e.store, e.keyword, vector, query, { limit: 1 }));
+    expect(hits.map((hit) => hit.chunk.id)).toEqual([own.id]);
   });
 
   test("keeps to the files asked for, and refuses a bad limit", async () => {

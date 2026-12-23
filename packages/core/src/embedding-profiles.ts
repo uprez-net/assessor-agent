@@ -15,6 +15,7 @@ export const EmbeddingProfileId = z.enum([
   "bge-en",
   "nomic-embed",
   "e5",
+  "e5-instruct",
   "openai-text-embedding-3",
   "gemini-embedding",
   "generic",
@@ -36,8 +37,11 @@ export interface EmbeddingProfile {
   readonly dimensionsField: boolean;
 }
 
-/** The instruction Qwen3-Embedding expects before a query; its documents go as they are. */
-const QWEN3_QUERY =
+/**
+ * The task instruction an instruction-tuned model (Qwen3-Embedding, the E5 `-instruct` models)
+ * expects before a query; their documents go as they are.
+ */
+const INSTRUCT_QUERY =
   "Instruct: Given a question about an IRAP assessment, retrieve the evidence passages that answer it\nQuery: ";
 
 const profile = (
@@ -51,7 +55,7 @@ const profile = (
 
 export const EMBEDDING_PROFILES: Readonly<Record<EmbeddingProfileId, EmbeddingProfile>> =
   Object.freeze({
-    "qwen3-embedding": profile("qwen3-embedding", QWEN3_QUERY, "", true, true),
+    "qwen3-embedding": profile("qwen3-embedding", INSTRUCT_QUERY, "", true, true),
     // bge v1.5 English models; bge-m3 takes no instruction and is generic.
     "bge-en": profile(
       "bge-en",
@@ -62,6 +66,8 @@ export const EMBEDDING_PROFILES: Readonly<Record<EmbeddingProfileId, EmbeddingPr
     // nomic-embed-text: v1.5 is Matryoshka-trained but v1 is not, so both are stored whole.
     "nomic-embed": profile("nomic-embed", "search_query: ", "search_document: ", false),
     e5: profile("e5", "query: ", "passage: ", false),
+    // multilingual-e5-large-instruct and e5-mistral-7b-instruct: an instruction, no `passage: `.
+    "e5-instruct": profile("e5-instruct", INSTRUCT_QUERY, "", false),
     "openai-text-embedding-3": profile("openai-text-embedding-3", "", "", true, true),
     // Gemini takes no prefix; its task type is not part of the OpenAI-compatible request.
     "gemini-embedding": profile("gemini-embedding", "", "", true, true),
@@ -73,6 +79,7 @@ const FAMILIES: readonly (readonly [RegExp, EmbeddingProfileId])[] = [
   [/qwen3[-_]?embedding/i, "qwen3-embedding"],
   [/(^|[/:-])bge-(small|base|large)-en/i, "bge-en"],
   [/nomic-embed-text/i, "nomic-embed"],
+  [/(^|[/:-])(multilingual-)?e5-[\w.-]*instruct/i, "e5-instruct"],
   [/(^|[/:-])(multilingual-)?e5-/i, "e5"],
   [/text-embedding-3-(small|large)/i, "openai-text-embedding-3"],
   [/gemini-embedding/i, "gemini-embedding"],

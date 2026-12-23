@@ -46,6 +46,28 @@ describe("answer scoring", () => {
     expect(metrics.withheld).toEqual({ hits: 1, total: 2, value: 0.5 });
   });
 
+  test("a partial answer is scored on the parts shown, beside a withheld one", () => {
+    const facts = { ...mfa, expectedFacts: ["security key"] };
+    const metrics = answerMetrics([
+      {
+        label: facts,
+        result: {
+          status: "partial",
+          citations: mfa.evidence,
+          answer: "Administrators sign in with a security key.",
+          reasonCodes: ["invalid-quote"],
+        },
+      },
+      { label: mfa, result: { status: "unsupported", citations: [] } },
+    ]);
+    expect(metrics.partial).toEqual({ hits: 1, total: 2, value: 0.5 });
+    expect(metrics.withheld).toEqual({ hits: 1, total: 2, value: 0.5 });
+    expect(metrics.citationPrecision).toEqual({ hits: 1, total: 1, value: 1 });
+    expect(metrics.citationRecall).toEqual({ hits: 1, total: 2, value: 0.5 });
+    expect(metrics.factualCorrectness).toEqual({ hits: 1, total: 1, value: 1 });
+    expect(metrics.groundedAnswers).toBe(1);
+  });
+
   test("gives no value where nothing was cited or asked", () => {
     const metrics = answerMetrics([{ label: unanswerable, result: undefined }]);
     expect(metrics).toEqual({

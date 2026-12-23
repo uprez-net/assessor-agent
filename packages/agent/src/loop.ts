@@ -189,9 +189,12 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
 }
 
 /**
- * Runs the loop for each control in order, one model request at a time; stops at an error. When
- * the model call failed for every control, the failed proposals stay recorded and the first
- * model error is returned, so the command says why and exits as that error does.
+ * Runs the loop for each control in order, at most `loop.parallel` model requests at a time (one
+ * by default), the proposals in the controls' order; stops at an error: no control starts after
+ * one, and the first in the controls' order is returned (controls already running finish and
+ * stay recorded). When the model call failed for every control, the failed proposals stay
+ * recorded and the first model error is returned, so the command says why and exits as that
+ * error does.
  */
 export async function assessControls(
   loop: AgentLoop,
@@ -199,10 +202,16 @@ export async function assessControls(
 ): Promise<Result<Proposal[]>> {
   const proposals: Proposal[] = [];
   const modelErrors: AaError[] = [];
-  const assessed = await mapInOrder(ismIds, parallelOf(loop.parallel), (ismId) =>
-    assessOne(loop, ismId),
-  );
+  let stopped = false;
+  const assessed = await mapInOrder(ismIds, parallelOf(loop.parallel), async (ismId) => {
+    if (stopped) return undefined;
+    const one = await assessOne(loop, ismId);
+    stopped ||= !one.ok;
+    return one;
+  });
   for (const one of assessed) {
+    // A control skipped after an error comes after that error, which is returned first.
+    if (one === undefined) break;
     if (!one.ok) return one;
     proposals.push(one.value.proposal);
     if (one.value.modelError !== undefined) modelErrors.push(one.value.modelError);

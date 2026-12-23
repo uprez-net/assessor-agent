@@ -20,6 +20,10 @@
 # Tests and builds start together; smoke waits only for the builds. verify, build and the smoke
 # jobs keep the names main's ruleset requires.
 #
+# macOS runners: GitHub's macos-15 arm64 pool often fails to acquire a runner ("capacity
+# constraints"), so a job that needs any Mac runs on macos-15-intel, and one that must run an
+# arm64 binary runs on macos-26 (the macos-latest image).
+#
 # Smoke runners need no Bun and no checkout: they only run the downloaded binary, which is the
 # point of "one executable per platform" (principle P6).
 name: CI
@@ -171,7 +175,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, windows-latest]
+        runner: [macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -201,7 +205,7 @@ jobs:
       matrix:
         include:
           - { os: linux, runner: ubuntu-24.04 }
-          - { os: macos, runner: macos-15 }
+          - { os: macos, runner: macos-15-intel }
           - { os: windows, runner: windows-latest }
     defaults:
       run:
@@ -402,7 +406,7 @@ jobs:
           - { runner: ubuntu-24.04, target: bun-linux-x64, binary: aa }
           - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, binary: aa }
           - { runner: macos-15-intel, target: bun-darwin-x64, binary: aa }
-          - { runner: macos-15, target: bun-darwin-arm64, binary: aa }
+          - { runner: macos-26, target: bun-darwin-arm64, binary: aa }
           - { runner: windows-latest, target: bun-windows-x64, binary: aa.exe }
           - { runner: windows-11-arm, target: bun-windows-arm64, binary: aa.exe }
     defaults:

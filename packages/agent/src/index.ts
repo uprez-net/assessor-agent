@@ -20,6 +20,7 @@ export {
   PROPOSE_PROMPT,
   PROPOSE_PROMPTS,
   parsePrompt,
+  proposeReadsPlacedSpans,
   type VersionedPrompt,
 } from "#src/prompts.ts";
 export { type Proposed, type ProposeStep, proposeAndVerify } from "#src/propose.ts";
@@ -29,6 +30,7 @@ export {
   type EngagementSourcesInput,
   engagementSources,
   findingsFor,
+  placedSpanData,
   spanData,
 } from "#src/sources.ts";
 export { AGENT_TOOLS, type ToolBox, type ToolScope, toolBox } from "#src/tools.ts";

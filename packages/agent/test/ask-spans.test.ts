@@ -56,6 +56,31 @@ describe("askSpans", () => {
   });
 });
 
+describe("askSpans across a hit that bridges two passages", () => {
+  const BRIDGE = "Restores are tested every quarter by the operations team.";
+  const A = chunk(`The backup standard applies to every server. ${OVERLAP}`, 1);
+  const B = chunk(`${OVERLAP} ${BRIDGE}`, 2);
+  const C = chunk(`${BRIDGE} Results are recorded in the change register.`, 3);
+  const CHAIN = [A, B, C];
+  const chained: GuardEvidence = {
+    ...evidence,
+    before: async (c) => ok(CHAIN[CHAIN.findIndex((o) => o.id === c.id) - 1] ?? null),
+    after: async (c) => {
+      const at = CHAIN.findIndex((o) => o.id === c.id);
+      return ok(at < 0 ? null : (CHAIN[at + 1] ?? null));
+    },
+  };
+
+  test("joins both passages into one, which frees a slot for the next hit", async () => {
+    const spans = await askSpans([hit(A), hit(C), hit(B), hit(OTHER)], chained, 2);
+    if (!spans.ok) throw new Error(spans.error.message);
+    expect(spans.value.map((span) => span.members.map((m) => m.id))).toEqual([
+      [A.id, B.id, C.id],
+      [OTHER.id],
+    ]);
+  });
+});
+
 describe("checkSpanCitations", () => {
   test("verifies a quote in the member that holds it, and refuses one across the join", async () => {
     const spans = await askSpans([hit(FIRST), hit(SECOND)], evidence);

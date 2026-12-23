@@ -80,3 +80,36 @@ export function imagePdf(width: number, height: number, grey: string, title?: st
   if (title !== undefined) objects.set(6, `<< /Title ${pdfString(title)} >>`);
   return writePdf(objects, title === undefined ? undefined : 6);
 }
+
+/** A one-page PDF whose content stream is `content` alone, with `xobjects` in its resources. */
+function contentPdf(
+  content: string,
+  xobjects: ReadonlyMap<string, string> = new Map(),
+): Uint8Array {
+  const names = [...xobjects.keys()].map((name, i) => `/${name} ${5 + i} 0 R`).join(" ");
+  const objects = new Map<number, string>([
+    [1, "<< /Type /Catalog /Pages 2 0 R >>"],
+    [2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"],
+    [
+      3,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << ${names} >> >> /Contents 4 0 R >>`,
+    ],
+    [4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`],
+  ]);
+  for (const [i, object] of [...xobjects.values()].entries()) objects.set(5 + i, object);
+  return writePdf(objects);
+}
+
+/** A scan painted as an inline image (`BI … ID … EI`): `hex` is its 8-bit grey pixels in hex. */
+export function inlineImagePdf(width: number, height: number, hex: string): Uint8Array {
+  return contentPdf(
+    `q ${width} 0 0 ${height} 72 600 cm BI /W ${width} /H ${height} /CS /G /BPC 8 /F /AHx ID ${hex}> EI Q`,
+  );
+}
+
+/** A scan painted as a stencil mask (`/ImageMask true`): `hex` is its one-bit rows in hex. */
+export function maskPdf(width: number, height: number, hex: string): Uint8Array {
+  const data = `${hex}>`;
+  const mask = `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ImageMask true /BitsPerComponent 1 /Filter /ASCIIHexDecode /Length ${data.length} >>\nstream\n${data}\nendstream`;
+  return contentPdf(`q ${width} 0 0 ${height} 72 600 cm /Mk1 Do Q`, new Map([["Mk1", mask]]));
+}

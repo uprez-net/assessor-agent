@@ -143,8 +143,10 @@ provider and refused on OS, P, S and TS engagements.
 - **https only**, to the provider's own base URL; redirects are refused.
 - **What is sent.** Only the chunks a command selects, with one exception: a hosted
   **embeddings** model receives the text of every chunk of the engagement, because the vector
-  index is built from all of them (at the first `aa search` after each ingest, and at
-  `aa index rebuild`), not only the query. Every call is audited with the provider, host, model,
+  index is built from all of them, not only the query. By default `aa ingest` sends each new
+  chunk to the embeddings model as soon as it is stored, in the same run. With `--no-embed` it
+  sends nothing, and the chunks are sent at the first `aa search` (or question) after the ingest
+  instead. `aa index rebuild` sends every chunk again. Every call is audited with the provider, host, model,
   the model id the server reported, the chunk ids, the request size and the token counts.
 - **You choose the model.** Pass `--model` as the provider spells it (for example
   `gpt-4.1-mini`, or `anthropic/claude-sonnet-4` on OpenRouter). `aa` does not pick one.

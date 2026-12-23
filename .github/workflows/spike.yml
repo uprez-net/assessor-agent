@@ -68,7 +68,7 @@ jobs:
           - { runner: ubuntu-24.04, target: bun-linux-x64, binary: spike }
           - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, binary: spike }
           - { runner: macos-15-intel, target: bun-darwin-x64, binary: spike }
-          - { runner: macos-15, target: bun-darwin-arm64, binary: spike }
+          - { runner: macos-26, target: bun-darwin-arm64, binary: spike }
           - { runner: windows-latest, target: bun-windows-x64, binary: spike.exe }
           - { runner: windows-11-arm, target: bun-windows-arm64, binary: spike.exe }
     defaults:

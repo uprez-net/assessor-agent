@@ -8,6 +8,7 @@ import {
   type Chunk,
   type EvidenceFile,
   errorJson,
+  isSecurity,
   type LlmMessage,
   type LlmPort,
   MAX_FOLLOW_UP_TURNS,
@@ -23,7 +24,7 @@ import { type CheckContext, checkPart } from "#src/ask-check.ts";
 import { ASK_CANDIDATES, askSpans } from "#src/ask-spans.ts";
 import { assessmentCutoff } from "#src/policy-review.ts";
 import { ASK_PROMPT, answersInParts, type VersionedPrompt } from "#src/prompts.ts";
-import { isSecurity, MAX_REPLY_TOKENS } from "#src/propose.ts";
+import { MAX_REPLY_TOKENS } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
 import { type AgentSources, placedSpanData, spanData } from "#src/sources.ts";
 
@@ -137,14 +138,26 @@ function retryMessage(reasonCodes: readonly AskWithheldReason[], refused: readon
 }
 
 /** The fields of an answer shown whole or in part: its parts joined, each with its citations. */
-const shownFields = (checked: CheckedDraft, draft: Parts) => ({
-  answer: checked.shown.map((part) => part.text).join("\n\n"),
-  parts: checked.shown,
-  citations: checked.shown.flatMap((part) => part.citations),
-  ...(draft.notShown === undefined || draft.notShown.length === 0
-    ? {}
-    : { notShown: [...draft.notShown] }),
-});
+/**
+ * An ask@1 or ask@3 answer as it was before parts (#273): all or nothing, and a review claim
+ * that contradicts its cited fields replaces the answer with the code's correction.
+ */
+const legacyShown = (shown: readonly AnswerPart[]): AnswerPart[] =>
+  shown.map(({ correction, ...part }) =>
+    correction === undefined ? part : { ...part, text: correction },
+  );
+
+const shownFields = (checked: CheckedDraft, draft: Parts, parts: boolean) => {
+  const shown = parts ? checked.shown : legacyShown(checked.shown);
+  return {
+    answer: shown.map((part) => part.text).join("\n\n"),
+    parts: shown,
+    citations: shown.flatMap((part) => part.citations),
+    ...(draft.notShown === undefined || draft.notShown.length === 0
+      ? {}
+      : { notShown: [...draft.notShown] }),
+  };
+};
 
 /** The report's fields before the model answers: who would answer, from how many spans. */
 const noAnswer = (input: AskInput, spans: number, asOf: PlainDate | undefined) => ({
@@ -217,7 +230,7 @@ export async function answerQuestion(input: AskInput, question: string): Promise
     if (checked.value.reasonCodes.length === 0) {
       return draft.insufficient
         ? ok({ ...fields, status: "insufficient-evidence" })
-        : ok({ ...fields, status: "answered", ...shownFields(checked.value, draft) });
+        : ok({ ...fields, status: "answered", ...shownFields(checked.value, draft, parts) });
     }
     last = { draft, checked: checked.value };
     messages.push(
@@ -232,7 +245,7 @@ export async function answerQuestion(input: AskInput, question: string): Promise
     return ok({
       ...fields,
       status: "partial",
-      ...shownFields(last.checked, last.draft),
+      ...shownFields(last.checked, last.draft, parts),
       dropped,
       reasonCodes,
     });

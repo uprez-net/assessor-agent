@@ -74,6 +74,43 @@ describe("sync with parallel batches", () => {
     expect(index.size).toBe(TEXTS.length);
   });
 
+  test("batches that finish out of order are still stored in chunk order", async () => {
+    const { store, session, chunks } = await engagement(TEXTS.slice(0, 3 * MAX_EMBED_TEXTS));
+    const base = wordEmbedder();
+    const gates = [0, 1, 2].map(() => Promise.withResolvers<void>());
+    let call = 0;
+    const embedder: Embedder = {
+      async embed(request) {
+        const mine = gates[call++];
+        await mine?.promise;
+        return base.embedder.embed(request);
+      },
+    };
+    const index = unwrap(await openVectorIndex(store, session));
+    const syncing = index.sync(embedder, EXPECTED, { parallel: 3 });
+    // The third batch is let go first, then the second, then the first.
+    for (const gate of [...gates].reverse()) {
+      gate.resolve();
+      await Bun.sleep(5);
+    }
+    expect(unwrap(await syncing)).toBe(3 * MAX_EMBED_TEXTS);
+    const slots = Array.from({ length: 3 * MAX_EMBED_TEXTS }, (_, position) =>
+      locationOf(position),
+    );
+    expect(unwrap(store.vectorIndex.chunksAt(slots))).toEqual(chunks.map((c) => c.id).sort());
+  });
+
+  test("once the signal is aborted no new wave starts; the batches stored stay", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const stop = new AbortController();
+    const index = unwrap(await openVectorIndex(store, session));
+    const options = { parallel: 1, signal: stop.signal, onProgress: () => stop.abort() };
+    expect(unwrap(await index.sync(wordEmbedder().embedder, EXPECTED, options))).toBe(
+      MAX_EMBED_TEXTS,
+    );
+    expect(index.size).toBe(MAX_EMBED_TEXTS);
+  });
+
   test("by default, one call at a time (SR-9)", async () => {
     const { store, session } = await engagement(TEXTS.slice(0, 150));
     const { embedder, seen } = slowEmbedder();

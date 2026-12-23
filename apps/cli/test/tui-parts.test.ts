@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { ModelProvider } from "@aa/core";
+import { type AskReport, EngagementId, ModelProvider } from "@aa/core";
 import { createShellStore, KEYMAP } from "@aa/ui";
 import { parseDate } from "#src/options.ts";
 import { TUI_ACTIONS } from "#src/tui/actions/index.ts";
 import { keymapText } from "#src/tui/actions/system.ts";
+import { showAnswer } from "#src/tui/chat.ts";
 import { warningText } from "#src/tui/deps.ts";
 import { parseControls, parsedField, requiredField } from "#src/tui/fields.ts";
 import { providerChoices } from "#src/tui/model-picker.ts";
@@ -255,4 +256,27 @@ describe("the provider dropdown", () => {
     expect(hint("gemini")).toBe("hosted, key in GEMINI_API_KEY");
     expect(hint("openai-compatible")).toContain("your base URL");
   });
+});
+
+describe("an answer in the conversation", () => {
+  const base = {
+    engagementId: EngagementId.generate(),
+    citations: [],
+    spans: 0,
+    model: "synthetic-model",
+    promptVersion: "ask@4",
+    keywordOnly: "model_unavailable",
+  } as unknown as AskReport;
+  const notes = (report: AskReport) => {
+    const store = createShellStore();
+    showAnswer(store, report);
+    return store
+      .get()
+      .entries.filter((entry) => "text" in entry && String(entry.text).includes("keyword search"));
+  };
+
+  test.each(["no-evidence", "no-files", "failed"] as const)(
+    "a %s report says once that the search ran by keyword alone",
+    (status) => expect(notes({ ...base, status })).toHaveLength(1),
+  );
 });

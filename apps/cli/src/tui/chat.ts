@@ -50,13 +50,6 @@ const NO_FILES =
  * terminal-safe here, as the CLI's renderer does.
  */
 export function showAnswer(store: ShellStore, report: AskReport): void {
-  showAnswerOnly(store, report);
-  if (report.keywordOnly !== undefined) {
-    store.append({ kind: "notice", text: askSearchNote(report).trim(), tone: "warning" });
-  }
-}
-
-function showAnswerOnly(store: ShellStore, report: AskReport): void {
   if (report.parts !== undefined && report.parts.length > 0) {
     store.append({
       kind: "answer",
@@ -74,17 +67,27 @@ function showAnswerOnly(store: ShellStore, report: AskReport): void {
     if (report.status === "partial") {
       store.append({ kind: "notice", text: askAnswerNotice(report), tone: "warning" });
     }
+    keywordNote(store, report);
     return;
   }
   if (report.status === "no-files") {
     store.append({ kind: "output", title: "No evidence yet", text: NO_FILES, tone: "warning" });
+    keywordNote(store, report);
     return;
   }
   const tone =
     report.status === "no-evidence" || report.status === "insufficient-evidence"
       ? "warning"
       : "error";
+  // renderAskText already ends with the keyword-only note, so it is shown once.
   store.append({ kind: "output", title: "No answer", text: renderAskText(report).trimEnd(), tone });
+}
+
+/** The note that the evidence search ran its keyword leg alone (#269). */
+function keywordNote(store: ShellStore, report: AskReport): void {
+  if (report.keywordOnly !== undefined) {
+    store.append({ kind: "notice", text: askSearchNote(report).trim(), tone: "warning" });
+  }
 }
 
 /**

@@ -39,28 +39,60 @@ export function itemsText(items: readonly unknown[]): string {
   return text;
 }
 
-/** PDF.js's `OPS.paintImageXObject`, passed in so this module loads no PDF.js of its own. */
-type PaintImage = number;
+/** PDF.js's image paint operators (`OPS`), passed in so this module loads no PDF.js of its own. */
+export interface PaintOps {
+  /** `paintImageXObject`: an image object, by name. */
+  readonly image: number;
+  /** `paintInlineImageXObject`: the image itself. */
+  readonly inline: number;
+  /** `paintImageMaskXObject`: a one-bit stencil, by name or with its bits. */
+  readonly mask: number;
+}
+
+type ImageLike = Partial<Pixels> & { readonly data?: unknown };
+
+const asImage = (value: unknown): ImageLike | undefined =>
+  typeof value === "object" && value !== null ? (value as ImageLike) : undefined;
+
+/** A decoded object of the page, by the name a paint operation gives. */
+function stored(page: PDFPageProxy, name: unknown): ImageLike | undefined {
+  if (typeof name !== "string") return undefined;
+  const store = name.startsWith("g_") ? page.commonObjs : page.objs;
+  return store.has(name) ? asImage(store.get(name)) : undefined;
+}
 
 /**
- * The largest image a page paints, as PDF.js decoded it, or undefined when it paints none that
- * PDF.js decoded to pixels. For a page with no text, so OCR can read a scan (#271).
+ * The image one paint operation draws, as PDF.js decoded it. A stencil mask paints where its bit
+ * is 0, and one-bit grey (kind 1) is white where its bit is set, so a mask's bits are read as
+ * one-bit grey: ink on white, as a scan is.
  */
-export async function largestImage(
+function paintedImage(
   page: PDFPageProxy,
-  paintImage: PaintImage,
-): Promise<Pixels | undefined> {
-  const ops = await page.getOperatorList();
+  fn: number,
+  arg: unknown,
+  ops: PaintOps,
+): ImageLike | undefined {
+  if (fn === ops.image) return stored(page, arg);
+  if (fn === ops.inline) return asImage(arg);
+  if (fn !== ops.mask) return undefined;
+  const ref = asImage(arg);
+  const mask = typeof ref?.data === "string" ? stored(page, ref.data) : ref;
+  return mask === undefined ? undefined : { ...mask, kind: 1 };
+}
+
+/**
+ * The largest image a page paints (an image object, an inline image or a stencil mask), as
+ * PDF.js decoded it, or undefined when it paints none that PDF.js decoded to pixels. For a page
+ * with no text, so OCR can read a scan (#271).
+ */
+export async function largestImage(page: PDFPageProxy, ops: PaintOps): Promise<Pixels | undefined> {
+  const list = await page.getOperatorList();
   let best: Pixels | undefined;
-  for (const [i, fn] of ops.fnArray.entries()) {
-    if (fn !== paintImage) continue;
-    const name = ops.argsArray[i]?.[0];
-    if (typeof name !== "string") continue;
-    const store = name.startsWith("g_") ? page.commonObjs : page.objs;
-    if (!store.has(name)) continue;
-    const image = store.get(name) as Partial<Pixels> | null;
+  for (const [i, fn] of list.fnArray.entries()) {
+    const image = paintedImage(page, fn, list.argsArray[i]?.[0], ops);
     const { width = 0, height = 0, kind = 0, data } = image ?? {};
-    if (data === undefined || ![1, 2, 3].includes(kind)) continue;
+    if (!(data instanceof Uint8Array || data instanceof Uint8ClampedArray)) continue;
+    if (![1, 2, 3].includes(kind)) continue;
     if (best === undefined || width * height > best.width * best.height) {
       best = { width, height, kind, data };
     }

@@ -206,7 +206,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, target: bun-darwin-arm64 }
+          - { runner: macos-26, target: bun-darwin-arm64 }
           - { runner: macos-15-intel, target: bun-darwin-x64 }
     env:
       AA: dist/release/${{ matrix.target }}/aa
@@ -353,7 +353,7 @@ jobs:
           - { runner: ubuntu-24.04, target: bun-linux-x64, binary: aa }
           - { runner: ubuntu-24.04-arm, target: bun-linux-arm64, binary: aa }
           - { runner: macos-15-intel, target: bun-darwin-x64, binary: aa }
-          - { runner: macos-15, target: bun-darwin-arm64, binary: aa }
+          - { runner: macos-26, target: bun-darwin-arm64, binary: aa }
           - { runner: windows-latest, target: bun-windows-x64, binary: aa.exe }
           - { runner: windows-11-arm, target: bun-windows-arm64, binary: aa.exe }
           # The musl builds follow INSTALL.md's Alpine steps: checksums on the host, then aa in
@@ -485,7 +485,7 @@ jobs:
             runner: ubuntu-24.04
             targets: --target bun-linux-x64 --target bun-linux-arm64 --target bun-linux-x64-musl --target bun-linux-arm64-musl
           - family: macos
-            runner: macos-15
+            runner: macos-15-intel
             targets: --target bun-darwin-arm64 --target bun-darwin-x64
           - family: windows
             runner: windows-latest
@@ -605,7 +605,7 @@ jobs:
           - { runner: ubuntu-24.04, target: bun-linux-x64-musl, family: linux, musl: true }
           - { runner: ubuntu-24.04-arm, target: bun-linux-arm64-musl, family: linux, musl: true }
           - { runner: macos-15-intel, target: bun-darwin-x64, family: macos }
-          - { runner: macos-15, target: bun-darwin-arm64, family: macos }
+          - { runner: macos-26, target: bun-darwin-arm64, family: macos }
           - { runner: windows-latest, target: bun-windows-x64, family: windows }
           - { runner: windows-11-arm, target: bun-windows-arm64, family: windows }
     defaults:

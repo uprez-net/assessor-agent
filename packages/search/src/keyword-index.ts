@@ -26,7 +26,7 @@ import {
   type EngagementStore,
   type IndexEntry,
 } from "@aa/store";
-import { contextsOf, withContexts } from "#src/contexts.ts";
+import { contextsOf, topSettled, weightedScore, withContexts } from "#src/contexts.ts";
 import { type KeywordQuery, queryTokens } from "#src/query.ts";
 import { matchText } from "#src/spans.ts";
 import { tokenise } from "#src/tokenise.ts";
@@ -171,8 +171,12 @@ async function search(
   const tokens = await blindAll(blinder(key), queryTokens(query));
   if (!tokens.ok) return tokens;
   const page = query.phrases.length > 0 ? Math.max(limit, PHRASE_PAGE) : limit;
+  // Candidates are read past `limit` until the quoted weight can no longer change the top
+  // `limit` (or `MAX_SEARCH_HITS` more were read), and cut only after weighting (#271).
   const hits: KeywordHit[] = [];
-  for (let offset = 0; hits.length < limit; offset += page) {
+  const weighted: number[] = [];
+  let settled = false;
+  for (let offset = 0; !settled; offset += page) {
     const ranked = store.searchIndex.query({
       tokens: tokens.value,
       match,
@@ -182,18 +186,22 @@ async function search(
     });
     if (!ranked.ok) return ranked;
     for (const { chunkId, score } of ranked.value) {
+      settled = hits.length >= limit + MAX_SEARCH_HITS || topSettled(weighted, limit, score);
+      if (settled) break;
       const chunk = await store.get(CHUNKS_TABLE, chunkId);
       if (!chunk.ok) return chunk;
       if (chunk.value === null) continue;
       const context = await store.get(CHUNK_CONTEXTS_TABLE, chunkId);
       if (!context.ok) return context;
       const found = matchText(chunk.value.text, query, match, context.value?.context);
-      if (found.hit) hits.push({ chunk: chunk.value, score, spans: found.spans });
-      if (hits.length === limit) break;
+      if (!found.hit) continue;
+      hits.push({ chunk: chunk.value, score, spans: found.spans });
+      weighted.push(weightedScore(score, context.value));
     }
     if (ranked.value.length < page) break;
   }
-  return withContexts(store, hits);
+  const ranked = await withContexts(store, hits);
+  return ranked.ok ? ok(ranked.value.slice(0, limit)) : ranked;
 }
 
 /** The keyword index of `store`, whose engagement `session` has unlocked. */

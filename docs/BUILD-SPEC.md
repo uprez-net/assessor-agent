@@ -54,7 +54,7 @@ Six targets, all first class. A feature is not done until it passes on all six.
 | Linux x64 | `bun-linux-x64` | `ubuntu-24.04` | libsecret via `Bun.secrets`; passphrase on headless servers | Main build host; all six binaries are cross-compiled here |
 | Linux arm64 | `bun-linux-arm64` | `ubuntu-24.04-arm` | as above | Also ship `-musl` variants for Alpine-style servers |
 | macOS x64 | `bun-darwin-x64` | `macos-15-intel` | Keychain | Signed and notarized |
-| macOS arm64 | `bun-darwin-arm64` | `macos-15` | Keychain | Signed and notarized; JIT entitlement required |
+| macOS arm64 | `bun-darwin-arm64` | `macos-26` | Keychain | Signed and notarized; JIT entitlement required |
 | Windows x64 | `bun-windows-x64` | `windows-latest` | Credential Manager (`persist: "local"`) | Authenticode signed; icon and metadata set on a Windows runner |
 | Windows arm64 | `bun-windows-arm64` | `windows-11-arm` | Credential Manager | Native since Bun 1.4 |
 

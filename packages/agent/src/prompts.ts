@@ -55,6 +55,13 @@ export const answersInParts = (prompt: VersionedPrompt): boolean =>
   Number(prompt.version.split("@")[1]) >= 4;
 
 /**
+ * Whether a proposal prompt reads each span's page and context header (`placedSpanData`, #272):
+ * propose@2 on. propose@1 is sent the chunk's text alone, as it was written for.
+ */
+export const proposeReadsPlacedSpans = (prompt: VersionedPrompt): boolean =>
+  Number(prompt.version.split("@")[1]) >= 2;
+
+/**
  * Every proposal prompt version the tuning loop compares (P5-T6), newest last. A changed prompt
  * is a new version file added here, so the evaluation runs it beside the one in use.
  */

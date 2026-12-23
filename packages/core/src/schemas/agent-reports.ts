@@ -34,8 +34,11 @@ export const PolicyReviewClaim = z.strictObject({
 export type PolicyReviewClaim = z.infer<typeof PolicyReviewClaim>;
 
 /** An answer as ask@1 and ask@3 write it; the citations are checked like a proposal's (FR-21). */
+/** The longest answer ask@1 and ask@3 write: one part, the whole answer. */
+export const MAX_LEGACY_ANSWER_CHARS = 8000;
+
 export const AnswerDraft = z.strictObject({
-  answer: z.string().min(1).max(8000),
+  answer: z.string().min(1).max(MAX_LEGACY_ANSWER_CHARS),
   citations: z.array(CitationClaim).max(MAX_CITATIONS),
   insufficient: z.boolean().optional(),
   claims: z.array(PolicyReviewClaim).max(MAX_CITATIONS).optional(),
@@ -124,10 +127,11 @@ export type AskCitation = z.infer<typeof AskCitation>;
 /**
  * One part of a shown answer: the model's words, their verified citations, and the code's
  * correction when a review claim in it contradicted its cited fields (#273, A3), shown as a
- * marked note beside the part rather than in its place.
+ * marked note beside the part rather than in its place. An ask@1 or ask@3 answer is shown as one
+ * part holding the whole answer, so a part may be as long as that answer.
  */
 export const AnswerPart = z.strictObject({
-  text: AnswerPartDraft.shape.text,
+  text: z.string().min(1).max(MAX_LEGACY_ANSWER_CHARS),
   citations: z.array(AskCitation).max(MAX_CITATIONS),
   correction: z.string().min(1).max(2000).optional(),
 });

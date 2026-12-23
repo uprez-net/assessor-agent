@@ -8,7 +8,7 @@ import {
   type Result,
 } from "@aa/core";
 import { CHUNKS_TABLE, type EngagementStore } from "@aa/store";
-import { withContexts } from "#src/contexts.ts";
+import { contextsOf, weightedScore, withContext } from "#src/contexts.ts";
 import type { KeywordHit, KeywordIndex, KeywordSearchOptions } from "#src/keyword-index.ts";
 import type { KeywordQuery } from "#src/query.ts";
 import { fuseRanks } from "#src/rrf.ts";
@@ -26,7 +26,8 @@ const BAD_LIMIT = aaError(
 /**
  * Hybrid search (BUILD-SPEC search pipeline steps 2 to 4): the keyword leg's top 100 (by bm25,
  * `match` as given) and the vector leg's top 100 (prefilter and exact rescore), fused with
- * reciprocal rank fusion (k = 60), then the top `limit`. The file filter applies to both legs
+ * reciprocal rank fusion (k = 60), each fused score weighted for quoted email text (#271), then
+ * the top `limit`. The file filter applies to both legs
  * before fusion: the keyword leg filters in its query, and the vector leg reads up to 1,000
  * candidates and keeps the top 100 in the files asked for, so a filtered search still fills
  * `limit` when the files hold enough chunks. A hit's score is its fused score; its spans are
@@ -47,14 +48,27 @@ export async function hybridSearch(
   if (!vectorIds.ok) return vectorIds;
   const known = new Map(keywordHits.value.map((hit) => [hit.chunk.id, hit]));
   const fused = fuseRanks([keywordHits.value.map((hit) => hit.chunk.id), vectorIds.value]);
+  // Every fused candidate is weighted before the top `limit` are taken (#271).
+  const rows = await contextsOf(
+    store,
+    fused.map((candidate) => candidate.id),
+  );
+  if (!rows.ok) return rows;
+  const ranked = fused
+    .map((candidate) => ({
+      ...candidate,
+      weighted: weightedScore(candidate.score, rows.value.get(candidate.id)),
+    }))
+    .sort((a, b) => b.weighted - a.weighted);
   const hits: KeywordHit[] = [];
-  for (const { id: chunkId, score } of fused) {
+  for (const { id: chunkId, score } of ranked) {
     if (hits.length === limit) break;
     const hit = await materialise(store, known, chunkId, query);
     if (!hit.ok) return hit;
-    if (hit.value !== null) hits.push({ ...hit.value, score });
+    if (hit.value !== null)
+      hits.push(withContext({ ...hit.value, score }, rows.value.get(chunkId)));
   }
-  return withContexts(store, hits);
+  return ok(hits);
 }
 
 /**

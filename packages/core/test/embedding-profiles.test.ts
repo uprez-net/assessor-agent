@@ -13,6 +13,8 @@ describe("embeddingProfileFor", () => {
     ["nomic-embed-text:latest", "nomic-embed"],
     ["intfloat/multilingual-e5-large", "e5"],
     ["e5-small-v2", "e5"],
+    ["intfloat/multilingual-e5-large-instruct", "e5-instruct"],
+    ["intfloat/e5-mistral-7b-instruct", "e5-instruct"],
     ["text-embedding-3-small", "openai-text-embedding-3"],
     ["openai/text-embedding-3-large", "openai-text-embedding-3"],
     ["text-embedding-ada-002", "generic"],
@@ -40,6 +42,8 @@ describe("embeddingProfileFor", () => {
       queryPrefix: "query: ",
       documentPrefix: "passage: ",
     });
+    expect(EMBEDDING_PROFILES["e5-instruct"]).toMatchObject({ documentPrefix: "" });
+    expect(EMBEDDING_PROFILES["e5-instruct"].queryPrefix).toMatch(/^Instruct: .*\nQuery: $/s);
     expect(EMBEDDING_PROFILES.generic).toMatchObject({
       queryPrefix: "",
       documentPrefix: "",

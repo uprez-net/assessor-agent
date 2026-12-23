@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { ok } from "@aa/core";
+import { aaError, err, ok } from "@aa/core";
 import { inflateSync } from "fflate";
 import type { OcrEngine } from "#src/ocr/engine.ts";
 import { encodePng } from "#src/ocr/png.ts";
 import { pdfLeafParser, pdfParser } from "#src/pdf.ts";
 import { itemsText } from "#src/pdf-page.ts";
 import { expectOk } from "./support/parse.ts";
-import { imagePdf } from "./support/pdf-writer.ts";
+import { imagePdf, inlineImagePdf, maskPdf } from "./support/pdf-writer.ts";
 
 /** PDF text spacing, the title label and OCR of pages with no text (#271, audit I9). */
 const item = (str: string, x: number, width: number, y = 700, hasEOL = false) => ({
@@ -75,6 +75,32 @@ describe("PDF pages with no text", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.png.subarray(1, 4)).toEqual(new TextEncoder().encode("PNG"));
     expect(seen[0]?.timeoutMs).toBeLessThanOrEqual(30_000);
+  });
+
+  test.each([
+    ["an inline image", inlineImagePdf(8, 8, "00FF".repeat(32))],
+    ["a stencil mask", maskPdf(8, 8, "0FF0".repeat(4))],
+  ])("are read by OCR when the scan is %s", async (_form, pdf) => {
+    const sizes: number[] = [];
+    const engine: OcrEngine = {
+      async recognize(png) {
+        sizes.push(new DataView(png.buffer, png.byteOffset).getUint32(16));
+        return ok([{ lines: ["Synthetic scanned line."], confidence: 80 }]);
+      },
+      close: async () => undefined,
+    };
+    const output = expectOk(await pdfLeafParser(engine).parse(pdf));
+    expect(output.segments.map((segment) => segment.text)).toEqual(["Synthetic scanned line."]);
+    expect(sizes).toEqual([8]);
+  });
+
+  test("an OCR engine error fails the PDF, as it fails an image file", async () => {
+    const failure = aaError("INTERNAL_PARSE_FAILED", "synthetic OCR failure");
+    const engine: OcrEngine = {
+      recognize: async () => err(failure),
+      close: async () => undefined,
+    };
+    expect(await pdfLeafParser(engine).parse(scan)).toEqual(err(failure));
   });
 
   test("give no text without OCR, and a PDF of scanned pages only needs OCR, as an image does", async () => {

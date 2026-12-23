@@ -7,7 +7,7 @@ import {
   tableRecord,
 } from "@aa/store";
 import { chunkRecord, evidenceRecord, newSession, tempDataRoot, unwrap } from "@aa/store/testing";
-import { QUOTED_WEIGHT, withContexts } from "#src/contexts.ts";
+import { QUOTED_WEIGHT, topSettled, withContexts } from "#src/contexts.ts";
 import { openKeywordIndex } from "#src/keyword-index.ts";
 import { parseQuery } from "#src/query.ts";
 
@@ -42,6 +42,21 @@ describe("quoted email text", () => {
     unwrap(await index.sync());
     const hits = unwrap(await index.search(unwrap(parseQuery("backup server")), { match: "all" }));
     expect(hits.map((hit) => hit.chunk.id)).toEqual([own.id, quoted.id]);
+  });
+
+  test("the quoted weight applies before the cut, so one hit is the message's own words", async () => {
+    const { store, session, own } = await thread();
+    const index = unwrap(await openKeywordIndex(store, session));
+    unwrap(await index.sync());
+    const query = unwrap(parseQuery("backup server"));
+    const hits = unwrap(await index.search(query, { match: "all", limit: 1 }));
+    expect(hits.map((hit) => hit.chunk.id)).toEqual([own.id]);
+  });
+
+  test("topSettled holds once the next raw score cannot pass the last kept weighted one", () => {
+    expect(topSettled([3, 1.5], 2, 2)).toBe(false);
+    expect(topSettled([3, 1.5], 3, 1)).toBe(false);
+    expect(topSettled([3, 2, 1.5], 2, 2)).toBe(true);
   });
 
   test("withContexts scales a quoted hit's score and keeps the rest in their order", async () => {

@@ -1,4 +1,10 @@
-import { proposeAndVerify, spanData, type VersionedPrompt } from "@aa/agent";
+import {
+  placedSpanData,
+  proposeAndVerify,
+  proposeReadsPlacedSpans,
+  spanData,
+  type VersionedPrompt,
+} from "@aa/agent";
 import {
   type ControlLabel,
   type ControlRunResult,
@@ -20,15 +26,20 @@ export interface ProposeContext {
   readonly paths: ReadonlyMap<EvidenceFileId, string>;
 }
 
-/** The control and its evidence spans, as quoted data in one user message. */
+/**
+ * The control and its evidence spans, as quoted data in one user message: with each span's page
+ * and context header for a prompt that reads them (propose@2 on), as `aa map` sends them.
+ */
 const question = (
   control: ControlLabel,
   hits: readonly KeywordHit[],
-  paths: ProposeContext["paths"],
+  { paths, prompt }: Pick<ProposeContext, "paths" | "prompt">,
 ) =>
   JSON.stringify({
     control: { ismId: control.ismId, requirement: control.topic },
-    evidence: hits.map(({ chunk }) => spanData(chunk, paths)),
+    evidence: hits.map((hit) =>
+      proposeReadsPlacedSpans(prompt) ? placedSpanData(hit, paths) : spanData(hit.chunk, paths),
+    ),
   });
 
 /** Peak resident memory of this process so far (`maxRSS` is in KiB). */
@@ -55,7 +66,7 @@ export async function proposeControl(
     },
     [
       { role: "system", content: context.prompt.text },
-      { role: "user", content: question(control, hits, context.paths) },
+      { role: "user", content: question(control, hits, context) },
     ],
   );
   if (!proposed.ok) return proposed;

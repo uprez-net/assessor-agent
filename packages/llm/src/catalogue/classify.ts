@@ -18,8 +18,11 @@ const OTHER = /computer-use|robotics|(?:^|[-_/])aqa(?:[-_.:]|$)|deep-research|co
 const REASONING =
   /(?:^|[-_/])o\d(?:[-_.:]|$)|reason|thinking|(?:^|[-_/])r1(?:[-_.:]|$)|qwq|magistral|deepseek-r/;
 
-/** Ids carry a creator (`openai/...`) or a server prefix (`models/...`) the rules ignore. */
-const bare = (id: string) => id.toLowerCase().replace(/^models\//, "");
+/**
+ * Ids carry a creator (`openai/...`) or a server prefix (`models/...`) the rules ignore: they
+ * see the last segment only. The full id is still the one requests are sent with.
+ */
+const bare = (id: string) => id.toLowerCase().split("/").pop() ?? "";
 
 export function kindFromId(id: string): ModelKind {
   const name = bare(id);

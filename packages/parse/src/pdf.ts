@@ -17,7 +17,7 @@ import { MEDIA } from "#src/media-types.ts";
 import type { OcrEngine } from "#src/ocr/engine.ts";
 import { ocrSegments } from "#src/ocr/image-parser.ts";
 import { encodePng } from "#src/ocr/png.ts";
-import { itemsText, largestImage } from "#src/pdf-page.ts";
+import { itemsText, largestImage, type PaintOps } from "#src/pdf-page.ts";
 import { blockSegments } from "#src/text/blocks.ts";
 
 /**
@@ -54,33 +54,40 @@ interface PageOcr {
 /**
  * A page with no text read by OCR from the largest image it paints, inside the walk's image
  * limits; the whole document shares one OCR time budget (`maxOcrMs`), so the sandbox's own
- * timeout is never the limit. An image OCR cannot read leaves the page without text.
+ * timeout is never the limit. A page with no image to read, or one over the limits, is left
+ * without text; an error from the engine fails the document, as it fails an image file.
  */
-async function ocrPage(page: PDFPageProxy, ocr: PageOcr, paintImage: number) {
+async function ocrPage(
+  page: PDFPageProxy,
+  ocr: PageOcr,
+  paintOps: PaintOps,
+): Promise<Result<ParsedSegment[]>> {
   const left = ocr.limits.maxOcrMs - ocr.spentMs;
-  if (left <= 0) return [];
-  const image = await largestImage(page, paintImage);
-  if (image === undefined || image.width * image.height > ocr.limits.maxImagePixels) return [];
+  if (left <= 0) return ok([]);
+  const image = await largestImage(page, paintOps);
+  if (image === undefined || image.width * image.height > ocr.limits.maxImagePixels) return ok([]);
   const started = performance.now();
   const read = await ocr.engine.recognize(encodePng(image), left);
   ocr.spentMs += performance.now() - started;
-  return read.ok ? ocrSegments(read.value) : [];
+  return read.ok ? ok(ocrSegments(read.value)) : read;
 }
 
 async function pageSegments(
   pdf: PDFDocumentProxy,
   pageNumber: number,
   ocr: PageOcr | undefined,
-  paintImage: number,
-): Promise<ParsedSegment[]> {
+  paintOps: PaintOps,
+): Promise<Result<ParsedSegment[]>> {
   const page = await pdf.getPage(pageNumber);
   try {
     const text = itemsText((await page.getTextContent()).items);
     const segments =
       text.trim() === "" && ocr !== undefined
-        ? await ocrPage(page, ocr, paintImage)
-        : blockSegments(splitLines(text));
-    return segments.map((segment) => ({ ...segment, page: pageNumber }));
+        ? await ocrPage(page, ocr, paintOps)
+        : ok(blockSegments(splitLines(text)));
+    return segments.ok
+      ? ok(segments.value.map((segment) => ({ ...segment, page: pageNumber })))
+      : segments;
   } finally {
     page.cleanup();
   }
@@ -96,13 +103,15 @@ async function titleOf(pdf: PDFDocumentProxy): Promise<string | undefined> {
 async function readDocument(
   pdf: PDFDocumentProxy,
   ocr: PageOcr | undefined,
-  paintImage: number,
+  paintOps: PaintOps,
 ): Promise<Result<ReadDocument>> {
   // Hard limit before any page is read (BUILD-SPEC, Parser isolation: 5,000 PDF pages).
   if (pdf.numPages > PARSE_LIMITS.maxPdfPages) return err(PARSE_ERRORS.limit);
   const segments: ParsedSegment[] = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-    segments.push(...(await pageSegments(pdf, pageNumber, ocr, paintImage)));
+    const page = await pageSegments(pdf, pageNumber, ocr, paintOps);
+    if (!page.ok) return page;
+    segments.push(...page.value);
   }
   return ok({ title: await titleOf(pdf), segments });
 }
@@ -124,7 +133,11 @@ async function readPages(
     const opened = await fromPromise(task.promise, toUnreadable);
     if (!opened.ok) return opened;
     const read = await fromPromise(
-      readDocument(opened.value, ocr, OPS.paintImageXObject),
+      readDocument(opened.value, ocr, {
+        image: OPS.paintImageXObject,
+        inline: OPS.paintInlineImageXObject,
+        mask: OPS.paintImageMaskXObject,
+      }),
       toUnreadable,
     );
     return read.ok ? read.value : read;

@@ -33,6 +33,7 @@ The v0.4.0 audit found four groups of problems:
 - **Local servers (llama-server, Ollama, vLLM) are only read.** Nothing loads or unloads a model.
 - A hosted listing goes through the same gate as a model call: on OS, P, S and TS engagements it exits 2 before any request is sent.
 - A picked model's facts stay with its endpoint. Requests are clamped to the model's own output cap, and parameters the model does not take are not sent.
+- **The `aa ask` reply budget defaults to 8,192 tokens, not the 4,096 that #266 first named.** 8,192 is a proposal's budget (`MAX_REPLY_TOKENS`). It leaves a reasoning model room to think before its JSON reply starts. The clamp above still lowers it to a model's own output cap when the model's list gives one, so no model is sent a budget it refuses. `AskInput.replyTokens` still sets another value.
 - HTTP 429 is retried within the existing three tries, waiting at least its Retry-After.
 - `--parallel N` (1 to 16) is added. **It defaults to 1 (SR-9).** A llama-server's `total_slots` caps it.
 
@@ -62,7 +63,7 @@ The v0.4.0 audit found four groups of problems:
 - **XLSX.** Each sheet is labelled with its name and its header row: the first of its first five rows that has two cells or more.
 - **Chunk context headers.** Each chunk gets a context header naming its file, its sticky label (email, sheet, title) and its heading path. Search and embeddings read the header with the chunk, and proposals and answers see it. Quote checks never do, and the header is never stored inside the chunk text.
   - **Where it is stored.** Store columns are encrypted BLOBs, so the header goes in a new sealed side table, `chunk_contexts` (store schema 13), together with the `quoted` mark. Chunk rows do not change.
-  - **Existing evidence.** Evidence ingested before v0.5.0 has no header until it is ingested again.
+  - **Existing evidence.** Evidence ingested before v0.5.0 has no header. Ingesting it again does not add one, because an unchanged file (same path and SHA-256) is skipped before it is parsed; only new or changed files get headers.
 
 ### Eval fixtures
 
@@ -83,4 +84,4 @@ The desktop app's 49 icons were hand-written SVG paths. They are now drawn by Lu
 ## Evidence
 
 - The ask eval compares ask@1, ask@3 and ask@4 on the same 33 labelled questions, on v0.4.0 (7bd4c1b) and on this branch. The numbers are in the pull request.
-- The proposal tuning rerun on Gemini over 21 controls put propose@2 (with context headers) within noise of propose@1. The tuned defaults are unchanged (`packages/eval/tuning/results.md`).
+- The proposal tuning rerun on Gemini over 21 controls put propose@2 within noise of propose@1. The tuned defaults are unchanged (`packages/eval/tuning/results.md`). That run sent both versions the chunk text alone, so it compared the prompts' wording, not the context headers. The matrix now sends propose@2 each span's page and context header, as `aa map` does; the next tuning run measures the headers.

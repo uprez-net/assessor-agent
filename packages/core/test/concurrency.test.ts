@@ -47,13 +47,21 @@ describe("mapInOrder", () => {
     );
   });
 
-  test("a free worker takes the next item without waiting for a slow one", async () => {
+  test("a free worker takes the next item while a slow one is still running", async () => {
+    const slow = Promise.withResolvers<void>();
+    const secondStarted = Promise.withResolvers<void>();
     const started: number[] = [];
-    await mapInOrder([50, 1, 1, 1], 2, async (delay, index) => {
-      started.push(index);
-      await Bun.sleep(delay);
+    const done = mapInOrder([0, 1, 2], 2, async (item) => {
+      started.push(item);
+      if (item === 0) await slow.promise;
+      if (item === 2) secondStarted.resolve();
+      return item;
     });
-    expect(started).toEqual([0, 1, 2, 3]);
+    // Item 1 finishes at once; item 2 must start while item 0 is still held.
+    await secondStarted.promise;
+    expect(started).toEqual([0, 1, 2]);
+    slow.resolve();
+    expect(await done).toEqual([0, 1, 2]);
   });
 });
 

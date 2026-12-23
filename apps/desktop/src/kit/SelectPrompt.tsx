@@ -15,6 +15,19 @@ const BADGE_TONES: Readonly<Record<string, BadgeTone>> = {
   embedding: "info",
 };
 
+/**
+ * What Choose submits: the assessor's own value for the custom row, else the picked choice while a
+ * row the filter shows holds it; undefined (Choose is off) while the filter hides it.
+ */
+export function submittedChoice(
+  picked: string,
+  shown: readonly Pick<FieldChoice, "value">[],
+  own: string,
+): string | undefined {
+  if (picked === CUSTOM) return own;
+  return shown.some((choice) => choice.value === picked) ? picked : undefined;
+}
+
 function ChoiceRow({
   choice,
   name,
@@ -60,13 +73,14 @@ export function SelectPrompt({
   const [own, setOwn] = useState("");
   const [filter, setFilter] = useState("");
   const shown = fuzzyFilter(choices, filter, choiceText);
+  const submitted = submittedChoice(picked, shown, own);
   const name = `prompt-${prompt.promptId}`;
   return (
     <form
       className="form"
       onSubmit={(event) => {
         event.preventDefault();
-        onAnswer({ ok: true, value: picked === CUSTOM ? own : picked });
+        if (submitted !== undefined) onAnswer({ ok: true, value: submitted });
       }}
     >
       {choices.length > FILTER_FROM && (
@@ -119,7 +133,7 @@ export function SelectPrompt({
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button">
+        <button type="submit" className="button" disabled={submitted === undefined}>
           {submitLabel}
         </button>
         <button type="button" className="button button-quiet" onClick={() => onAnswer(cancel)}>

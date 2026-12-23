@@ -26,6 +26,29 @@ describe("docxHtmlSegments", () => {
     ]);
   });
 
+  test("a nested list item keeps its parent item's text, which comes first", () => {
+    const html = "<ul><li>Patch servers<ul><li>Within seven days</li></ul></li><li>Next</li></ul>";
+    expect(docxHtmlSegments(html)).toEqual([
+      { text: "Patch servers", lineStart: 1, lineEnd: 1 },
+      { text: "Within seven days", lineStart: 2, lineEnd: 2 },
+      { text: "Next", lineStart: 3, lineEnd: 3 },
+    ]);
+  });
+
+  test("merged cells are placed in the columns they cover before the header names are given", () => {
+    const html =
+      "<table><tr><td><p>System</p></td><td><p>Owner</p></td><td><p>Tier</p></td></tr>" +
+      '<tr><td rowspan="2"><p>A</p></td><td><p>Alice</p></td><td><p>1</p></td></tr>' +
+      "<tr><td><p>Bob</p></td><td><p>2</p></td></tr>" +
+      '<tr><td colspan="2"><p>Shared</p></td><td><p>3</p></td></tr></table>';
+    expect(docxHtmlSegments(html).map((segment) => segment.text)).toEqual([
+      "System | Owner | Tier",
+      "System: A | Owner: Alice | Tier: 1",
+      "Owner: Bob | Tier: 2",
+      "System: Shared | Tier: 3",
+    ]);
+  });
+
   test("a table inside a cell is read as that cell's text; empty paragraphs still count", () => {
     const html =
       "<p></p><table><tr><td><p>Outer</p></td></tr><tr><td><table><tr><td><p>inner a</p></td><td><p>inner b</p></td></tr></table></td></tr></table>";

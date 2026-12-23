@@ -47,6 +47,8 @@ export interface SyncOptions {
   readonly parallel?: number | undefined;
   /** After each batch is stored: chunks embedded so far, and how many there were to embed. */
   readonly onProgress?: ((embedded: number, total: number) => void) | undefined;
+  /** Once aborted, no new wave of batches starts; the batches already stored stay. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface VectorSearchOptions {
@@ -232,6 +234,7 @@ export async function openVectorIndex(
     }
     try {
       for (;;) {
+        if (options.signal?.aborted === true) return ok(embedded);
         const wave = nextWave(after, parallel);
         if (!wave.ok) return wave;
         if (wave.value.length === 0) return ok(embedded);
