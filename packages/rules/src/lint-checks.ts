@@ -129,11 +129,16 @@ export const builtInProblems = (
     return found === undefined ? [] : [{ check, severity, row, ...found }];
   });
 
-/** A firm's check over every row: rows of its outcomes whose cell matches, or does not. */
+/**
+ * A firm's check over every row: rows of its outcomes whose cell matches, or does not. A row from a
+ * sheet without the check's column is skipped, as the annex sheet `aa export` writes has no
+ * evidence column (#225).
+ */
 export function firmProblems(check: FirmLintCheck, rows: readonly ControlRow[]): Problem[] {
   const pattern = new RegExp(check.pattern, "iu");
   const outcomes = check.outcomes;
   return rows.flatMap((row) => {
+    if (!row.mapped.has(check.column)) return [];
     const outcome = outcomeOf(row.cells.status);
     if (outcomes !== undefined && (outcome === undefined || !outcomes.includes(outcome))) {
       return [];

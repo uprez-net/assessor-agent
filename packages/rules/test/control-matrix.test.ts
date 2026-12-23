@@ -222,6 +222,19 @@ describe("FR-42 client control matrix", () => {
     ]);
   });
 
+  test("a sheet with an outcome column beats a listing even when the outcome is blank (#225)", async () => {
+    const book = workbook(
+      "controls.xlsx",
+      [
+        [1, [row("Control", "Topic"), row("ISM-0430", "Access")]],
+        [2, [row("Control", "Outcome", "Evidence"), row("ISM-0430", "", "POL-001")]],
+      ],
+      { cellRange: "A1:C9" },
+    );
+    const output = unwrap(await controlMatrix.run(inputOf(book)));
+    expect(output.rows.map((r) => [r.ismId, r.evidence ?? ""])).toEqual([["ISM-0430", "POL-001"]]);
+  });
+
   test("a row with one filled cell does not end a sheet's table", async () => {
     const rows = [
       HEADER,

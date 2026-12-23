@@ -191,49 +191,56 @@ function tableRows(table: TextTable, mapping: ColumnMapping, state: MappingState
  * Every control row of `document`, table by table: read with the mapping the assessor confirmed
  * for the file, or else with the one each table's headers suggest. A proposed table must give at
  * least one id with the ISM prefix or have an outcome (status) column, so a column of plain
- * numbers alone never makes a control sheet. A control read from one table is not read again from
- * a later table of the same file: `aa export` writes each control on the controls matrix sheet and
- * again on the annex sheet, and FR-42 keeps one row per control (#225).
+ * numbers alone never makes a control sheet. Matrix lint reads every row of every table, so a
+ * later sheet's assessment is checked too (#225).
  */
-export function controlRows(document: RuleDocument, input: RuleInput): ControlRow[] {
+export function tablesOfControlRows(document: RuleDocument, input: RuleInput): ControlRow[][] {
   const path = document.file.originalPath;
   const confirmed = input.columnMappings?.find((mapping) => mapping.path === path)?.columns;
   if (confirmed !== undefined) {
     const idHeader = confirmed.controlId?.toLowerCase() ?? "";
-    return firstTableWins(
-      textTables(document, (headers) => headers.includes(idHeader)).map((table) =>
-        tableRows(table, confirmed, "confirmed"),
-      ),
+    return textTables(document, (headers) => headers.includes(idHeader)).map((table) =>
+      tableRows(table, confirmed, "confirmed"),
     );
   }
-  return firstTableWins(
-    textTables(document, (headers) => controlIdColumn(headers) !== undefined).map((table) => {
-      const rows = tableRows(table, proposeColumnMapping(table.headerCells), "proposed");
-      const prefixed = rows.some((row) => row.ismId !== undefined && hasIsmPrefix(row.writtenAs));
-      return prefixed || rows[0]?.mapped.has("status") === true ? rows : [];
-    }),
-  );
+  return textTables(document, (headers) => controlIdColumn(headers) !== undefined).map((table) => {
+    const rows = tableRows(table, proposeColumnMapping(table.headerCells), "proposed");
+    const prefixed = rows.some((row) => row.ismId !== undefined && hasIsmPrefix(row.writtenAs));
+    return prefixed || rows[0]?.mapped.has("status") === true ? rows : [];
+  });
 }
 
 /**
- * Each control from one table only: the first table that gives it an outcome (status), else the
- * first that lists it, so a sheet that only lists controls never hides the sheet that assesses
- * them. A table's own repeats of a control stay, for matrix lint to see.
+ * Each control of `document` once, for the client control matrix (FR-42): `aa export` writes each
+ * control on the controls matrix sheet and again on the annex sheet, so a control read from one
+ * table is not read again from another table of the same file (#225).
+ */
+export function controlRows(document: RuleDocument, input: RuleInput): ControlRow[] {
+  return firstTableWins(tablesOfControlRows(document, input));
+}
+
+/**
+ * Each control from one table only: the first table that gives it an outcome, else the first with
+ * an outcome (status) column, else the first that lists it, so a sheet that only lists controls
+ * never hides a sheet that assesses them. A table's own repeats of a control stay.
  */
 function firstTableWins(tables: readonly ControlRow[][]): ControlRow[] {
   const nameOf = (row: ControlRow) => row.ismId ?? row.writtenAs;
-  const chosen = new Map<string, number>();
+  const rank = (rows: readonly ControlRow[], name: string): number =>
+    Math.max(
+      ...rows
+        .filter((row) => nameOf(row) === name)
+        .map((row) => (row.cells.status !== "" ? 2 : row.mapped.has("status") ? 1 : 0)),
+    );
+  const chosen = new Map<string, { index: number; rank: number }>();
   tables.forEach((rows, index) => {
-    for (const row of rows) {
-      const earlier = chosen.get(nameOf(row));
-      const assessed = row.cells.status !== "";
-      const earlierAssessed =
-        earlier !== undefined &&
-        tables[earlier]?.some(
-          (other) => nameOf(other) === nameOf(row) && other.cells.status !== "",
-        );
-      if (earlier === undefined || (assessed && !earlierAssessed)) chosen.set(nameOf(row), index);
+    for (const name of new Set(rows.map(nameOf))) {
+      const earlier = chosen.get(name);
+      const here = rank(rows, name);
+      if (earlier === undefined || here > earlier.rank) chosen.set(name, { index, rank: here });
     }
   });
-  return tables.flatMap((rows, index) => rows.filter((row) => chosen.get(nameOf(row)) === index));
+  return tables.flatMap((rows, index) =>
+    rows.filter((row) => chosen.get(nameOf(row))?.index === index),
+  );
 }

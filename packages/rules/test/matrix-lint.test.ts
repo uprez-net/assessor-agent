@@ -181,6 +181,55 @@ describe("FR-48 matrix lint", () => {
     ]);
   });
 
+  test("a later sheet that assesses a control again is linted too (#225)", async () => {
+    const output = await run({
+      documents: [
+        workbook("controls.xlsx", [
+          [1, [HEADER, ["ISM-0001", "Effective", "POL-001", "Good", "Seen on site."]]],
+          [2, [HEADER, ["ISM-0001", "Effective", "Screenshot", "Poor", "Looked fine."]]],
+        ]),
+      ],
+    });
+    expect(output.findings.map((finding) => [finding.kind, finding.subject])).toEqual([
+      ["effective-on-poor-evidence", "ISM-0001"],
+    ]);
+    expect(lintErrors(output)).toBe(1);
+  });
+
+  test("a blank outcome on a later sheet is still linted after a listing sheet (#225)", async () => {
+    const output = await run(
+      {
+        documents: [
+          workbook("controls.xlsx", [
+            [
+              1,
+              [
+                ["Control", "Topic"],
+                ["ISM-0001", "Access"],
+              ],
+            ],
+            [2, [HEADER, ["ISM-0001", "", "", "", ""]]],
+          ]),
+        ],
+      },
+      {
+        checks: [
+          {
+            id: "cites-document",
+            column: "evidence",
+            pattern: "^[A-Z]{2,5}-\\d{3}$",
+            when: "does-not-match",
+            severity: "warning",
+            message: "The row cites no document.",
+          },
+        ],
+      },
+    );
+    expect(output.findings.map((finding) => [finding.kind, finding.subject])).toEqual([
+      ["cites-document", "ISM-0001"],
+    ]);
+  });
+
   test("a control written twice is not copied from itself", async () => {
     const output = await run(
       annex(
