@@ -67,8 +67,14 @@ export function ErrorBanner({
   );
 }
 
-/** The newest notices, as toasts that say their tone in words. */
-export function Toasts({ entries }: { entries: readonly LogEntry[] }) {
+/** The newest notices, each saying its tone in words and staying until it is dismissed. */
+export function Toasts({
+  entries,
+  onDismiss,
+}: {
+  entries: readonly LogEntry[];
+  onDismiss: (id: number) => void;
+}) {
   const notices = entries.filter((entry) => entry.title === undefined).slice(-3);
   return (
     <div className="toasts" role="log" aria-live="polite" aria-label="Notices">
@@ -77,10 +83,16 @@ export function Toasts({ entries }: { entries: readonly LogEntry[] }) {
           {TONE_ICONS[entry.tone] !== undefined && (
             <Icon name={TONE_ICONS[entry.tone] as IconName} />
           )}
-          {TONE_WORDS[entry.tone] !== undefined && (
-            <span className="tone-label">{TONE_WORDS[entry.tone]}: </span>
-          )}
-          {entry.text}
+          <span className="toast-text">
+            {TONE_WORDS[entry.tone] !== undefined && (
+              <span className="tone-label">{TONE_WORDS[entry.tone]}: </span>
+            )}
+            {entry.text}
+          </span>
+          <button type="button" className="button" onClick={() => onDismiss(entry.id)}>
+            Dismiss
+            <span className="visually-hidden"> this notice</span>
+          </button>
         </p>
       ))}
     </div>

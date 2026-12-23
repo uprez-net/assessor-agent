@@ -3,7 +3,7 @@ import type { FieldSpec, GuiActionSpec } from "@aa/core";
 import fc from "fast-check";
 import { errorView } from "#src/kit/errors.ts";
 import { fieldProblem, formProblems, initialValues, pathKindOf } from "#src/kit/fields.ts";
-import { isPaletteKey } from "#src/kit/keys.ts";
+import { isPaletteKey, paletteKeyLabel } from "#src/kit/keys.ts";
 import { paletteMatches } from "#src/kit/Palette.tsx";
 import { actOf } from "#src/kit/PromptDialog.tsx";
 import { submittedChoice } from "#src/kit/SelectPrompt.tsx";
@@ -43,6 +43,14 @@ describe("generated form checks", () => {
   test("a form starts from each field's initial value, as the terminal app's does", () => {
     const values = initialValues([text("limit", { initial: "10" }), text("question")]);
     expect(values.limit).toBe("10");
+  });
+});
+
+describe("the palette's shortcut", () => {
+  test("is shown as this computer's keyboard has it", () => {
+    expect(paletteKeyLabel("MacIntel")).toBe("⌘ K");
+    for (const platform of ["Win32", "Linux x86_64", ""])
+      expect(paletteKeyLabel(platform)).toBe("Ctrl K");
   });
 });
 

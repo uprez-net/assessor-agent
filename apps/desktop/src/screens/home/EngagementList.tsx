@@ -1,4 +1,5 @@
 import type { GuiEngagementEntry } from "@aa/core";
+import type { ReactNode } from "react";
 import { DataTable } from "#src/kit/DataTable.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { dayOf } from "#src/kit/format.ts";
@@ -8,13 +9,15 @@ export interface EngagementListProps {
   readonly openId: string | null;
   readonly onOpen: (entry: GuiEngagementEntry) => void;
   readonly onNew: () => void;
+  /** What can be done with the chosen engagement, in one row under the list (#287). */
+  readonly rowActions?: (entry: GuiEngagementEntry) => ReactNode;
 }
 
 /**
  * The engagements in the data folder, newest first (P14-T6), from their plaintext manifests:
  * classification, ISM release and the day made. Names are encrypted, so each shows by its id.
  */
-export function EngagementList({ items, openId, onOpen, onNew }: EngagementListProps) {
+export function EngagementList({ items, openId, onOpen, onNew, rowActions }: EngagementListProps) {
   if (items.length === 0)
     return (
       <EmptyState
@@ -34,6 +37,7 @@ export function EngagementList({ items, openId, onOpen, onNew }: EngagementListP
       rows={items}
       rowKey={(entry) => entry.id}
       onOpen={onOpen}
+      rowActions={rowActions}
       height={Math.min(420, 34 * (items.length + 1) + 8)}
       columns={[
         {

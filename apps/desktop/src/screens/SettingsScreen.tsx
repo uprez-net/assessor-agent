@@ -28,13 +28,14 @@ function AppSettings() {
       <h2 id={`${id}-app`} className="panel-title">
         This app
       </h2>
-      <div className="form">
+      <div className="form settings">
         <div className="field">
           <label htmlFor={`${id}-theme`} className="field-label">
             Theme
           </label>
           <select
             id={`${id}-theme`}
+            className="setting-control"
             value={settings.theme}
             onChange={(e) => set({ theme: Theme.parse(e.target.value) })}
           >
@@ -51,6 +52,7 @@ function AppSettings() {
           </label>
           <select
             id={`${id}-size`}
+            className="setting-control"
             value={settings.textSize}
             onChange={(e) => set({ textSize: TextSize.parse(e.target.value) })}
           >
@@ -65,7 +67,7 @@ function AppSettings() {
           <label htmlFor={`${id}-idle`} className="field-label">
             Lock after this many minutes without input
           </label>
-          <div className="field-row">
+          <div className="field-row setting-control">
             <input
               id={`${id}-idle`}
               inputMode="numeric"
@@ -93,7 +95,7 @@ function AppSettings() {
             Engagements live in this folder: another folder shows other engagements. Changing it
             locks the open engagement.
           </span>
-          <div className="form-actions">
+          <div className="form-actions setting-control">
             <button
               type="button"
               className="button button-quiet"
@@ -118,8 +120,14 @@ function AppSettings() {
             )}
           </div>
         </div>
-        <div className="form-actions">
-          <button type="button" className="button button-quiet" onClick={() => app.go("setup")}>
+        <div className="field">
+          <span className="field-label">First-run setup</span>
+          <span className="field-hint">Checks the model server, the models and this computer.</span>
+          <button
+            type="button"
+            className="button button-quiet setting-control"
+            onClick={() => app.go("setup")}
+          >
             <Icon name="setup" />
             Run setup again
           </button>

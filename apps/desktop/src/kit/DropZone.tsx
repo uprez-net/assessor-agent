@@ -36,7 +36,7 @@ const nativePick = (directory: boolean) =>
   });
 
 /**
- * A large drop zone with Browse buttons (P14-T4, P14-T8, #257): drop files, whole folders or ZIP
+ * A slim drop zone with Browse buttons (P14-T4, P14-T8, #257, #288): drop files, whole folders or ZIP
  * archives onto the window, highlighted while something is dragged over it, or pick them with the
  * native dialogs (files filtered to the supported types, with All files beside them). Only their paths go on; the originals are read by
  * the engine, never moved or changed.
@@ -60,10 +60,12 @@ export function DropZone({ label, onPaths, disabled, pick = nativePick }: DropZo
   return (
     <section className={`drop-zone${over ? " is-over" : ""}`} aria-label={label}>
       <Icon name="upload" className="drop-icon" />
-      <p className="drop-title">
-        {over ? "Release to add them" : "Drop files, folders or ZIP archives here"}
-      </p>
-      <p className="drop-note">Originals are only read: never moved, copied out or changed.</p>
+      <div className="drop-words">
+        <p className="drop-title">
+          {over ? "Release to add them" : "Drop files, folders or ZIP archives here"}
+        </p>
+        <p className="drop-note">Originals are only read: never moved, copied out or changed.</p>
+      </div>
       <div className="form-actions">
         <button
           type="button"

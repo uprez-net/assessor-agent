@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { AppDialogs } from "#src/kit/AppDialogs.tsx";
 import { Dialog } from "#src/kit/Dialog.tsx";
-import { Toasts } from "#src/kit/Feedback.tsx";
 import { isPaletteKey } from "#src/kit/keys.ts";
 import { Palette } from "#src/kit/Palette.tsx";
 import { PromptDialog } from "#src/kit/PromptDialog.tsx";
@@ -11,12 +10,11 @@ import { useApp, useAppState, useUi } from "#src/shell/context.ts";
 /**
  * Overlays drawn above every screen (P14-T4): the sidecar's questions first (they hold the work
  * in hand), then the app's own dialogs, the command palette and the result of an action run from
- * it, and the notices.
+ * it.
  */
 export function Overlays() {
   const app = useApp();
   const prompt = useAppState((state) => state.prompts[0]);
-  const log = useAppState((state) => state.log);
   const actions = useAppState((state) => state.actions);
   const open = useAppState((state) => state.engagement !== null);
   const palette = useUi((ui) => ui.palette);
@@ -77,7 +75,6 @@ export function Overlays() {
           )}
         </>
       )}
-      <Toasts entries={log} />
     </>
   );
 }

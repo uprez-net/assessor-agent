@@ -27,14 +27,18 @@ export function AskScreen() {
       {tab === "ask" ? (
         <Conversation />
       ) : (
-        <ActionPanel
-          actionId="search"
-          submitLabel="Search"
-          intro={
-            "Put a phrase in double quotes to match it exactly. Keyword only searches without the embeddings model."
-          }
-          renderData={(data) => <SearchHits data={data} />}
-        />
+        <div className="fill-scroll">
+          <div className="fill-column">
+            <ActionPanel
+              actionId="search"
+              submitLabel="Search"
+              intro={
+                "Put a phrase in double quotes to match it exactly. Keyword only searches without the embeddings model."
+              }
+              renderData={(data) => <SearchHits data={data} />}
+            />
+          </div>
+        </div>
       )}
     </>
   );

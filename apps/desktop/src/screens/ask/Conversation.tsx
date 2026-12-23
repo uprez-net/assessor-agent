@@ -126,29 +126,36 @@ export function Conversation() {
   };
   return (
     <div className="conversation">
-      <ol className="turns" aria-label="Conversation" aria-live="polite">
-        {turns.map((turn) => (
-          <li key={turn.id} className="turn">
-            <p className="turn-question">
-              <span className="visually-hidden">You asked: </span>
-              {turn.question}
-            </p>
-            <div className="turn-reply">
-              <span className="visually-hidden">Answer: </span>
-              <Answer turn={turn} />
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div ref={end} />
-      {turns.length === 0 && (
-        <p className="empty">
-          Ask about the evidence. Every answer quotes it, and every quote is checked against its
-          source.
-        </p>
-      )}
+      <section
+        className="fill-scroll"
+        aria-label="Questions and answers"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)
+        tabIndex={0}
+      >
+        <ol className="turns fill-column" aria-label="Conversation" aria-live="polite">
+          {turns.map((turn) => (
+            <li key={turn.id} className="turn">
+              <p className="turn-question">
+                <span className="visually-hidden">You asked: </span>
+                {turn.question}
+              </p>
+              <div className="turn-reply">
+                <span className="visually-hidden">Answer: </span>
+                <Answer turn={turn} />
+              </div>
+            </li>
+          ))}
+        </ol>
+        {turns.length === 0 && (
+          <p className="empty fill-column">
+            Ask about the evidence. Every answer quotes it, and every quote is checked against its
+            source.
+          </p>
+        )}
+        <div ref={end} />
+      </section>
       <form
-        className="composer"
+        className="composer fill-column"
         onSubmit={(event) => {
           event.preventDefault();
           send();
@@ -182,14 +189,11 @@ export function Conversation() {
             }
           }}
         />
-        <label className="field">
-          Assessment cutoff (optional)
-          <input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
-        </label>
         <div className="composer-actions">
-          <button type="submit" className="button" disabled={busy || question.trim() === ""}>
-            Ask
-          </button>
+          <label className="composer-cutoff">
+            Assessment cutoff (optional)
+            <input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
+          </label>
           <button
             type="button"
             className="button button-quiet"
@@ -197,6 +201,9 @@ export function Conversation() {
             onClick={() => app.clearConversation()}
           >
             Clear conversation
+          </button>
+          <button type="submit" className="button" disabled={busy || question.trim() === ""}>
+            Ask
           </button>
         </div>
       </form>

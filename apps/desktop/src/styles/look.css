@@ -1,73 +1,20 @@
 /*
- * The refreshed look (issue 259, issue 255, issue 258): colour from the tokens in app.css, icons beside words,
- * soft tinted cards and banners, filled badges, tooltips and info popovers. No colour of its own:
- * every value is a token, so each theme and its contrast test cover it.
+ * What the app says back (issue 259, issue 258): badges, cards, banners, notices, work in hand,
+ * tooltips, help and the glossary. Colour here always means a status, and always beside words.
  */
 
-/* Icons sit on the text's line and take its colour. */
-.icon {
-  flex: none;
-  vertical-align: -0.2em;
-}
-.button,
-.badge,
-.banner-heading,
-.card-title,
-.toast,
-.nav-item,
-.tab,
-.link-button {
+/* Badges. */
+.badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-}
-
-/* Buttons: the primary colour for the main act, quiet for the rest. */
-.button {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-text);
-  border-radius: 0.6rem;
-  font-weight: 600;
-}
-.button:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-.button-quiet {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border-strong);
-  font-weight: 500;
-}
-.button-quiet:hover:not(:disabled) {
-  background: var(--primary-soft);
-  filter: none;
-}
-.button-danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--danger-text);
-}
-.link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-/* Badges: filled with a soft tint, with an icon and words. */
-.badge {
   gap: 0.3rem;
-  border-color: transparent;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: var(--surface-2);
-  color: var(--text);
-}
-.badge-primary {
-  background: var(--primary-soft);
-  color: var(--primary);
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .badge-ok {
   background: var(--ok-soft);
@@ -89,78 +36,53 @@
   border-color: currentColor;
 }
 
-/* Banners, notices and empty states on soft tints. */
-.banner-user {
-  background: var(--warning-soft);
-}
-.banner-security {
-  background: var(--danger-soft);
-}
-.banner-internal {
-  background: var(--info-soft);
-}
-.toast.tone-success {
-  background: var(--ok-soft);
-}
-.toast.tone-warning {
-  background: var(--warning-soft);
-}
-.toast.tone-error {
-  background: var(--danger-soft);
-}
-.toast.tone-info {
-  background: var(--info-soft);
-}
-.empty-state {
-  display: grid;
-  justify-items: start;
-  gap: 0.35rem;
-  background: var(--primary-soft);
-  border-style: dashed;
-}
-.empty-state .empty-text {
-  margin: 0 0 0.5rem;
-}
-.empty-icon {
-  width: 1.75rem;
-  height: 1.75rem;
-  color: var(--primary);
-}
-
-/* The work strip and progress bars in the primary colour. */
-.strip {
-  background: var(--surface);
-}
-progress {
-  accent-color: var(--primary);
-}
-.strip-progress {
-  height: 0.6rem;
-}
-
-/* Cards. */
+/* Cards, and the boxes that share their shape. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.card,
+.work-panel,
+.output,
+.banner,
+.empty-state {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.work-panel,
+.output,
+.banner,
+.empty-state {
+  margin-bottom: 1rem;
 }
 .card {
   display: grid;
   align-content: start;
   gap: 0.5rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface);
 }
-.card-title {
+.card-title,
+.banner-heading,
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.card-title,
+.work-title,
+.output-title,
+.empty-title,
+.banner-heading {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
 }
-.card-title .icon {
-  color: var(--primary);
+.card-title .icon,
+.empty-icon {
+  color: var(--text-muted);
 }
 .card-text {
   margin: 0;
@@ -172,20 +94,103 @@ progress {
   gap: 0.5rem;
   margin-top: 0.25rem;
 }
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  border-style: dashed;
+}
+.empty-text {
+  margin: 0 0 0.5rem;
+}
+.empty-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Status tints: banners, notices and tinted cards. */
+.banner-security,
+.card-danger,
+.toast.tone-error {
+  background: var(--danger-soft);
+}
+.banner-user,
+.card-warning,
+.toast.tone-warning {
+  background: var(--warning-soft);
+}
+.banner-internal,
+.card-info,
+.toast.tone-info {
+  background: var(--info-soft);
+}
+.card-ok,
+.toast.tone-success {
+  background: var(--ok-soft);
+}
 .card-primary {
   background: var(--primary-soft);
 }
-.card-ok {
-  background: var(--ok-soft);
+.banner-message,
+.banner-next {
+  margin: 0.3rem 0 0;
 }
-.card-warning {
-  background: var(--warning-soft);
+.banner .button {
+  margin-top: 0.75rem;
 }
-.card-danger {
-  background: var(--danger-soft);
+/* Notices sit in the layout, above the status strip, so they never cover a control. */
+.toasts {
+  display: grid;
 }
-.card-info {
-  background: var(--info-soft);
+.toast {
+  margin: 0;
+  padding: 0.35rem 0.75rem 0.35rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast .button {
+  min-height: 1.75rem;
+  background: transparent;
+  color: inherit;
+}
+
+/* Work in hand, and the CLI's own text. */
+.stages {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.stage-done,
+.stage-state,
+.stage-time {
+  color: var(--text-muted);
+}
+.output-text {
+  margin: 0.5rem 0 0;
+  font-size: 0.93rem;
+  white-space: pre-wrap;
+}
+.cli-text {
+  margin-bottom: 1rem;
+}
+.cli-text summary {
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.result-view {
+  margin-bottom: 1rem;
+}
+.keys {
+  display: grid;
+  gap: 0.4rem;
+}
+.key-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 /* Tooltips and info popovers. */
@@ -197,22 +202,26 @@ progress {
 .tooltip,
 .info-popover {
   position: absolute;
-  z-index: 20;
   top: calc(100% + 0.4rem);
   left: 0;
-  padding: 0.5rem 0.75rem;
+  z-index: 20;
+  padding: 0.45rem 0.7rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
-  font-size: 0.9rem;
+  font-size: 0.93rem;
   font-weight: 400;
   line-height: 1.4;
 }
 .tooltip {
   width: max-content;
   max-width: 18rem;
+}
+.header .tooltip-anchor:last-child .tooltip {
+  right: 0;
+  left: auto;
 }
 .info-popover {
   display: grid;
@@ -226,15 +235,18 @@ progress {
 .info-button {
   display: inline-grid;
   place-items: center;
-  padding: 0.1rem;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: none;
-  color: var(--primary);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .info-button:hover {
-  background: var(--primary-soft);
+  background: var(--surface-2);
+  color: var(--text);
 }
 .info-term {
   color: var(--text-muted);
@@ -243,12 +255,12 @@ progress {
 /* The glossary. */
 .glossary {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.35rem;
   margin: 1rem 0;
 }
 .glossary-row {
   padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
 }
 .glossary-row.is-current {
   background: var(--primary-soft);
@@ -260,7 +272,10 @@ progress {
   margin: 0;
 }
 
-/* The gallery's palette and icons. */
+/* The gallery. */
+.gallery section {
+  margin-bottom: 2rem;
+}
 .swatches,
 .icon-grid {
   display: grid;
@@ -274,11 +289,11 @@ progress {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
 .swatch-chip {
   width: 1.5rem;
   height: 1.5rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.4rem;
+  border-radius: var(--radius-sm);
 }

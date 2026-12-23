@@ -16,6 +16,8 @@ export const PALETTE_TOKENS = [
   "danger-soft",
   "info",
   "info-soft",
+  "mark",
+  "mark-text",
   "tint-engagement",
   "tint-work",
   "tint-deliver",

@@ -168,6 +168,7 @@ export function Gallery() {
         />
         <Toasts
           entries={[{ id: 2, text: "Locked: the keys are out of memory.", tone: "warning", at: 0 }]}
+          onDismiss={() => undefined}
         />
       </section>
       <section aria-label="Palette matches">

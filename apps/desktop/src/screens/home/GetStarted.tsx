@@ -5,18 +5,24 @@ import { useApp } from "#src/shell/context.ts";
 
 /**
  * Home's first steps when no engagement is open (#255): check the model server, create an
- * engagement, then add evidence. Each step is a button to the place it is done.
+ * engagement, then add evidence. Creating one is the list's own button, so the view keeps one
+ * primary action (#287).
  */
-export function GetStarted({ onNew, busy }: { onNew: () => void; busy: boolean }) {
+export function GetStarted() {
   const app = useApp();
   return (
-    <Card
-      title="Get started"
-      icon="help"
-      label="Get started"
-      description="Three steps take you from a new install to your first question."
-    >
-      <div className="get-started">
+    <div className="get-started">
+      <Card
+        title="Get started"
+        icon="help"
+        description="Three steps take you from a new install to your first question."
+        actions={
+          <button type="button" className="button button-quiet" onClick={() => app.go("setup")}>
+            <Icon name="setup" />
+            Check the setup
+          </button>
+        }
+      >
         <ol>
           <li>
             Check that the model server and the engine are ready.{" "}
@@ -28,17 +34,7 @@ export function GetStarted({ onNew, busy }: { onNew: () => void; busy: boolean }
           </li>
           <li>Add the client's evidence: files, folders or ZIP archives.</li>
         </ol>
-        <div className="form-actions">
-          <button type="button" className="button button-quiet" onClick={() => app.go("setup")}>
-            <Icon name="setup" />
-            Check the setup
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onNew}>
-            <Icon name="add" />
-            New engagement
-          </button>
-        </div>
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

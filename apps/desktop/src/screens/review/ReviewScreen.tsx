@@ -144,14 +144,14 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
       )}
       <div className="review-body">
         <ControlList state={state} onSelect={(cursor) => setState(moveTo(state, cursor))} />
-        <div>
+        <div className="review-detail">
           {item === undefined ? (
             <EmptyState title="No control matches the filters" icon="search">
               Clear a filter or widen the search to see more controls.
             </EmptyState>
           ) : (
             <>
-              <div className="form-actions">
+              <div className="review-actions">
                 {ACTIONS.map((action) => (
                   <button
                     key={action.key}
@@ -165,8 +165,16 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
                   </button>
                 ))}
               </div>
-              <DecisionPanel state={state} press={press} type={type} />
-              <ControlPane item={item} />
+              <section
+                key={item.control.ismId}
+                className="review-scroll"
+                aria-label="The selected control"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)
+                tabIndex={0}
+              >
+                <DecisionPanel state={state} press={press} type={type} />
+                <ControlPane item={item} />
+              </section>
             </>
           )}
         </div>

@@ -55,7 +55,6 @@ export function HomeScreen() {
   const openId = useAppState((state) => state.engagement?.id ?? null);
   const busy = useAppState((state) => state.work !== null);
   const [dialog, setDialog] = useState<Open>(null);
-  const [selected, setSelected] = useState<GuiEngagementEntry | null>(null);
   const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
   const send = async (request: Parameters<typeof app.request>[0]): Promise<Reply> => {
     const reply = await app.request(request);
@@ -116,61 +115,62 @@ export function HomeScreen() {
         />
       ))}
       <OpenEngagement />
-      {openId === null && <GetStarted busy={busy} onNew={() => setDialog({ kind: "new" })} />}
+      {openId === null && <GetStarted />}
       <section className="panel" aria-label="Engagements">
         <div className="panel-head">
           <h2 className="panel-title">Engagements</h2>
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() => setDialog({ kind: "new" })}
-          >
-            <Icon name="add" />
-            New engagement
-          </button>
+          {items.length > 0 && (
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={busy}
+              onClick={() => setDialog({ kind: "new" })}
+            >
+              <Icon name="add" />
+              New engagement
+            </button>
+          )}
         </div>
         <EngagementList
           items={items}
           openId={openId}
           onNew={() => setDialog({ kind: "new" })}
           onOpen={(entry) => {
-            setSelected(entry);
             if (entry.readable) void unlock(entry.id);
           }}
+          rowActions={(entry) => (
+            <>
+              {entry.readable && entry.id !== openId && (
+                <>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => void unlock(entry.id)}
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    disabled={busy}
+                    onClick={() => setDialog({ kind: "recovery", id: entry.id })}
+                  >
+                    Open with the recovery code
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="button button-quiet"
+                disabled={busy}
+                onClick={() => setDialog({ kind: "destroy", entry })}
+              >
+                {entry.readable ? "Destroy…" : "Finish its destroy…"}
+              </button>
+            </>
+          )}
         />
-        {selected !== null && (
-          <div className="form-actions">
-            {selected.readable && (
-              <>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() => void unlock(selected.id)}
-                >
-                  Open
-                </button>
-                <button
-                  type="button"
-                  className="button button-quiet"
-                  disabled={busy}
-                  onClick={() => setDialog({ kind: "recovery", id: selected.id })}
-                >
-                  Open with the recovery code
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={busy}
-              onClick={() => setDialog({ kind: "destroy", entry: selected })}
-            >
-              {selected.readable ? "Destroy…" : "Finish its destroy…"}
-            </button>
-          </div>
-        )}
       </section>
       {dialog?.kind === "new" && (
         <NewEngagement

@@ -12,15 +12,17 @@ export function HelpSheet() {
   const words = query.toLowerCase();
   return (
     <>
-      <label className="field-label" htmlFor="help-search">
-        Search the shortcuts
-      </label>
-      <input
-        id="help-search"
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <div className="field">
+        <label className="field-label" htmlFor="help-search">
+          Search the shortcuts
+        </label>
+        <input
+          id="help-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
       {sections.map((section) => {
         const keys = section.keys.filter((k) =>
           `${k.keys} ${k.does}`.toLowerCase().includes(words),

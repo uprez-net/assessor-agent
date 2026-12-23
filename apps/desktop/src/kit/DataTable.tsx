@@ -18,6 +18,8 @@ export interface DataTableProps<T> {
   readonly columns: readonly Column<T>[];
   readonly rowKey: (row: T) => string;
   readonly onOpen?: ((row: T) => void) | undefined;
+  /** The current row's own actions, under the table; by default one button that opens it. */
+  readonly rowActions?: ((row: T) => ReactNode) | undefined;
   /** Rows marked, such as the new items after an ingest; said in words too. */
   readonly highlighted?: ((row: T) => boolean) | undefined;
   readonly empty?: ReactNode;
@@ -38,6 +40,7 @@ export function DataTable<T>({
   columns,
   rowKey,
   onOpen,
+  rowActions,
   highlighted,
   empty,
   height = 420,
@@ -63,6 +66,7 @@ export function DataTable<T>({
       ),
     [rows, columns, filter, sort],
   );
+  const current = rows[order[active] ?? order[0] ?? -1];
   const range = visibleRows(order.length, ROW_HEIGHT, scrollTop, height);
   const move = (to: number) => {
     const next = Math.max(0, Math.min(order.length - 1, to));
@@ -88,12 +92,14 @@ export function DataTable<T>({
   return (
     <div className="table">
       <div className="table-tools">
-        <label htmlFor={`${id}-filter`} className="field-label">
-          Filter
+        <label htmlFor={`${id}-filter`} className="visually-hidden">
+          Filter the rows
         </label>
         <input
           id={`${id}-filter`}
           type="search"
+          className="table-filter"
+          placeholder="Filter"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
@@ -102,23 +108,25 @@ export function DataTable<T>({
         </span>
         <details className="column-chooser">
           <summary>Columns</summary>
-          {columns.map((column) => (
-            <label key={column.key} className="choice">
-              <input
-                type="checkbox"
-                checked={shown.has(column.key)}
-                onChange={(e) =>
-                  setShown((current) => {
-                    const next = new Set(current);
-                    if (e.target.checked) next.add(column.key);
-                    else if (next.size > 1) next.delete(column.key);
-                    return next;
-                  })
-                }
-              />
-              {column.label}
-            </label>
-          ))}
+          <div className="column-menu">
+            {columns.map((column) => (
+              <label key={column.key} className="choice">
+                <input
+                  type="checkbox"
+                  checked={shown.has(column.key)}
+                  onChange={(e) =>
+                    setShown((was) => {
+                      const next = new Set(was);
+                      if (e.target.checked) next.add(column.key);
+                      else if (next.size > 1) next.delete(column.key);
+                      return next;
+                    })
+                  }
+                />
+                {column.label}
+              </label>
+            ))}
+          </div>
         </details>
       </div>
       {rows.length === 0 && empty !== undefined ? (
@@ -212,20 +220,25 @@ export function DataTable<T>({
               </tbody>
             </table>
           </section>
-          {onOpen !== undefined && order.length > 0 && (
+          {(onOpen !== undefined || rowActions !== undefined) && current !== undefined && (
             <div className="table-foot">
-              <button type="button" className="button button-quiet" onClick={() => openAt(active)}>
-                Open the selected row
-              </button>
+              {rowActions?.(current) ?? (
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  onClick={() => onOpen?.(current)}
+                >
+                  Open the selected row
+                </button>
+              )}
               <button
                 type="button"
                 className="button button-quiet"
-                onClick={() => {
-                  const row = rows[order[active] ?? 0] as T;
+                onClick={() =>
                   void navigator.clipboard?.writeText(
-                    visible.map((c) => String(c.value(row) ?? "")).join("\t"),
-                  );
-                }}
+                    visible.map((c) => String(c.value(current) ?? "")).join("\t"),
+                  )
+                }
               >
                 Copy the selected row
               </button>

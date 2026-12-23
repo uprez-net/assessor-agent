@@ -44,7 +44,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
   switch (mode.kind) {
     case "outcome":
       return (
-        <fieldset className="panel decision">
+        <fieldset className="decision">
           <legend className="panel-title">
             {mode.action === "edit" ? "Your outcome" : "Reject: the outcome instead"}
           </legend>
@@ -64,7 +64,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
       );
     case "reason":
       return (
-        <div className="panel decision">
+        <div className="decision">
           <label htmlFor="review-reason" className="field-label">
             Justification for {mode.outcome}
             {mode.action !== "accept" && <span className="required"> (required)</span>}
@@ -82,7 +82,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
       const label = DETAILS_LABELS[mode.step];
       if (mode.step === "responsibility")
         return (
-          <fieldset className="panel decision">
+          <fieldset className="decision">
             <legend className="panel-title">{label}</legend>
             {RESPONSIBILITIES.map((choice, index) => (
               <label key={choice ?? "none"} className="choice">
@@ -100,7 +100,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
         );
       if (mode.step === "methods")
         return (
-          <fieldset className="panel decision">
+          <fieldset className="decision">
             <legend className="panel-title">{label}</legend>
             {METHODS.map((method, index) => (
               <label key={method} className="choice">
@@ -116,7 +116,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
           </fieldset>
         );
       return (
-        <div className="panel decision">
+        <div className="decision">
           <label htmlFor="review-detail" className="field-label">
             {label}
           </label>
@@ -133,7 +133,7 @@ export function DecisionPanel({ state, press, type }: DecisionPanelProps) {
     }
     case "help":
       return (
-        <section className="panel decision" aria-label="Review keys">
+        <section className="decision" aria-label="Review keys">
           <dl className="facts">
             {KEY_HELP.map(([keys, does]) => (
               <div key={keys} className="fact">
