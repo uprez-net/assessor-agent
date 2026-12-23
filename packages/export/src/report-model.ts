@@ -1,4 +1,4 @@
-import type { AssessmentOutcome, DocumentsReviewedRow } from "@aa/core";
+import type { AssessmentDegree, AssessmentOutcome, DocumentsReviewedRow } from "@aa/core";
 import type { DecidedControl, DecidedControls } from "#src/decided.ts";
 
 /**
@@ -43,6 +43,8 @@ export interface ReportInput {
   readonly documentsReviewed: readonly DocumentsReviewedRow[];
   /** When the draft was built, as an ISO instant. */
   readonly at: string;
+  /** The assessment's degree, one for the whole assessment (#225), if the assessor gave it. */
+  readonly degree?: AssessmentDegree | undefined;
 }
 
 export const DRAFT_NOTE = "Draft: not yet approved by the assessor.";

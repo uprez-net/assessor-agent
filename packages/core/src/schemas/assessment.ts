@@ -18,6 +18,13 @@ export const AssessmentOutcome = z.enum([
 ]);
 export type AssessmentOutcome = z.infer<typeof AssessmentOutcome>;
 
+/**
+ * How deep the assessment went, in the IRAP Common Assessment Framework's three degrees. It is
+ * one choice for the whole assessment, recorded in the report draft (#225), not one per control.
+ */
+export const AssessmentDegree = z.enum(["Basic", "Focused", "Comprehensive"]);
+export type AssessmentDegree = z.infer<typeof AssessmentDegree>;
+
 /** How strong the evidence behind an outcome is (PRD FR-20, FR-23). */
 export const EvidenceQuality = z.enum(["Excellent", "Good", "Fair", "Poor"]);
 export type EvidenceQuality = z.infer<typeof EvidenceQuality>;

@@ -7,7 +7,7 @@ import {
   type MatrixLintRow,
   ok,
 } from "@aa/core";
-import { controlRows } from "#src/control-columns.ts";
+import { tablesOfControlRows } from "#src/control-columns.ts";
 import {
   builtInProblems,
   controlName,
@@ -67,7 +67,7 @@ export const matrixLint = defineRule({
     }
     const { severities = {}, checks = [] } = ruleSet.data;
     const rows = inPathOrder(input.documents)
-      .flatMap((document) => controlRows(document, input))
+      .flatMap((document) => tablesOfControlRows(document, input).flat())
       .filter((row) => row.mapped.has("status"));
     const problems = [
       ...BUILT_IN_LINT_CHECKS.flatMap((check) => {

@@ -1,8 +1,11 @@
 import {
   AssessmentOutcome,
+  annexOutcomeOf,
   type BuiltInLintCheck,
   type FirmLintCheck,
+  isIsmPrincipleId,
   type LintSeverity,
+  OUTCOME_OF_ANNEX,
 } from "@aa/core";
 import type { ControlRow } from "#src/control-columns.ts";
 import { evenText } from "#src/text.ts";
@@ -43,7 +46,17 @@ const MIN_COPIED = 30;
 const OUTCOMES = AssessmentOutcome.options;
 
 /** The framework's outcome a cell names, in any case. */
-const outcomeOf = (cell: string) => OUTCOMES.find((o) => o.toLowerCase() === cell.toLowerCase());
+const frameworkOutcomeOf = (cell: string) =>
+  OUTCOMES.find((o) => o.toLowerCase() === cell.toLowerCase());
+
+/**
+ * The framework's outcome a cell means: one of its own words, or the word ASD's System Security
+ * Plan Annex Template uses for it (#225), so an annex in ASD's layout is graded the same way.
+ */
+const outcomeOf = (cell: string): AssessmentOutcome | undefined => {
+  const annex = annexOutcomeOf(cell);
+  return frameworkOutcomeOf(cell) ?? (annex === undefined ? undefined : OUTCOME_OF_ANNEX[annex]);
+};
 
 /** The row's control, as lint names it in a message: its ISM id, else as written. */
 export const controlName = (row: ControlRow) => row.ismId ?? row.writtenAs;
@@ -66,14 +79,19 @@ const BUILT_IN: Readonly<Record<BuiltInLintCheck, BuiltIn>> = {
   },
 
   "inconsistent-term": ({ cells }) => {
-    const outcome = outcomeOf(cells.status);
-    if (cells.status === "" || outcome === cells.status) return undefined;
+    const framework = frameworkOutcomeOf(cells.status);
+    const annex = annexOutcomeOf(cells.status);
+    // "Not Assessed" is the framework's "Not assessed" in other case, but it is the annex's own word.
+    if (cells.status === "" || framework === cells.status || annex === cells.status)
+      return undefined;
+    const outcome = framework ?? annex;
+    const where = framework === undefined ? "ASD's annex template" : "the assessment framework";
     return {
       quotes: [cells.status],
       detail:
         outcome === undefined
-          ? `${cells.status} is not an outcome in the assessment framework.`
-          : `${cells.status} is written ${outcome} in the assessment framework.`,
+          ? `${cells.status} is not an outcome in the assessment framework or ASD's annex template.`
+          : `${cells.status} is written ${outcome} in ${where}.`,
     };
   },
 
@@ -81,7 +99,8 @@ const BUILT_IN: Readonly<Record<BuiltInLintCheck, BuiltIn>> = {
     const text = evenText(row.cells.justification);
     if (text.length < MIN_COPIED) return undefined;
     const original = rows.find((other) => evenText(other.cells.justification) === text);
-    return original === undefined || original === row
+    // Only another control's row counts: a control written twice says the same thing twice.
+    return original === undefined || controlName(original) === controlName(row)
       ? undefined
       : {
           quotes: [row.cells.justification],
@@ -89,8 +108,9 @@ const BUILT_IN: Readonly<Record<BuiltInLintCheck, BuiltIn>> = {
         };
   },
 
+  // A principle row of ASD's annex (GOV-01 and the like) is not a control, so its id is not one.
   "malformed-id": ({ writtenAs, ismId }) =>
-    ismId === writtenAs
+    ismId === writtenAs || isIsmPrincipleId(writtenAs)
       ? undefined
       : {
           quotes: [writtenAs],
@@ -109,11 +129,16 @@ export const builtInProblems = (
     return found === undefined ? [] : [{ check, severity, row, ...found }];
   });
 
-/** A firm's check over every row: rows of its outcomes whose cell matches, or does not. */
+/**
+ * A firm's check over every row: rows of its outcomes whose cell matches, or does not. A row from a
+ * sheet without the check's column is skipped, as the annex sheet `aa export` writes has no
+ * evidence column (#225).
+ */
 export function firmProblems(check: FirmLintCheck, rows: readonly ControlRow[]): Problem[] {
   const pattern = new RegExp(check.pattern, "iu");
   const outcomes = check.outcomes;
   return rows.flatMap((row) => {
+    if (!row.mapped.has(check.column)) return [];
     const outcome = outcomeOf(row.cells.status);
     if (outcomes !== undefined && (outcome === undefined || !outcomes.includes(outcome))) {
       return [];

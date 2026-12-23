@@ -4,21 +4,40 @@
 import engTrainedData from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz" with {
   type: "file",
 };
-import ismCatalog from "#src/ism/2026.09.4/ISM_catalog.json" with { type: "file" };
-import ismNonClassified from "#src/ism/2026.09.4/ISM_NON_CLASSIFIED-baseline_profile.json" with {
+import ism0909Catalog from "#src/ism/2026.09.4/ISM_catalog.json" with { type: "file" };
+import ism0909NonClassified from "#src/ism/2026.09.4/ISM_NON_CLASSIFIED-baseline_profile.json" with {
   type: "file",
 };
-import ismOfficialSensitive from "#src/ism/2026.09.4/ISM_OFFICIAL_SENSITIVE-baseline_profile.json" with {
+import ism0909OfficialSensitive from "#src/ism/2026.09.4/ISM_OFFICIAL_SENSITIVE-baseline_profile.json" with {
   type: "file",
 };
-import ismProtected from "#src/ism/2026.09.4/ISM_PROTECTED-baseline_profile.json" with {
+import ism0909Protected from "#src/ism/2026.09.4/ISM_PROTECTED-baseline_profile.json" with {
   type: "file",
 };
-import ismSecret from "#src/ism/2026.09.4/ISM_SECRET-baseline_profile.json" with { type: "file" };
-import ismTopSecret from "#src/ism/2026.09.4/ISM_TOP_SECRET-baseline_profile.json" with {
+import ism0909Secret from "#src/ism/2026.09.4/ISM_SECRET-baseline_profile.json" with {
   type: "file",
 };
-import ismManifest from "#src/ism/2026.09.4/snapshot.json" with { type: "file" };
+import ism0909TopSecret from "#src/ism/2026.09.4/ISM_TOP_SECRET-baseline_profile.json" with {
+  type: "file",
+};
+import ism0909Manifest from "#src/ism/2026.09.4/snapshot.json" with { type: "file" };
+import ism1218Catalog from "#src/ism/2026.12.18/ISM_catalog.json" with { type: "file" };
+import ism1218NonClassified from "#src/ism/2026.12.18/ISM_NON_CLASSIFIED-baseline_profile.json" with {
+  type: "file",
+};
+import ism1218OfficialSensitive from "#src/ism/2026.12.18/ISM_OFFICIAL_SENSITIVE-baseline_profile.json" with {
+  type: "file",
+};
+import ism1218Protected from "#src/ism/2026.12.18/ISM_PROTECTED-baseline_profile.json" with {
+  type: "file",
+};
+import ism1218Secret from "#src/ism/2026.12.18/ISM_SECRET-baseline_profile.json" with {
+  type: "file",
+};
+import ism1218TopSecret from "#src/ism/2026.12.18/ISM_TOP_SECRET-baseline_profile.json" with {
+  type: "file",
+};
+import ism1218Manifest from "#src/ism/2026.12.18/snapshot.json" with { type: "file" };
 import ocrSelfTest from "#src/ocr/self-test.png" with { type: "file" };
 import type { AssetTable } from "#src/reader.ts";
 
@@ -52,14 +71,23 @@ const path = (imported: unknown): string => imported as string;
  * The embedded-files test fails until every file under `src/ism/` is listed.
  */
 const ISM_2026_09_4 = "ism/2026.09.4";
+const ISM_2026_12_18 = "ism/2026.12.18";
 const ISM_FILES: AssetTable = {
-  [`${ISM_2026_09_4}/snapshot.json`]: path(ismManifest),
-  [`${ISM_2026_09_4}/ISM_catalog.json`]: path(ismCatalog),
-  [`${ISM_2026_09_4}/ISM_NON_CLASSIFIED-baseline_profile.json`]: path(ismNonClassified),
-  [`${ISM_2026_09_4}/ISM_OFFICIAL_SENSITIVE-baseline_profile.json`]: path(ismOfficialSensitive),
-  [`${ISM_2026_09_4}/ISM_PROTECTED-baseline_profile.json`]: path(ismProtected),
-  [`${ISM_2026_09_4}/ISM_SECRET-baseline_profile.json`]: path(ismSecret),
-  [`${ISM_2026_09_4}/ISM_TOP_SECRET-baseline_profile.json`]: path(ismTopSecret),
+  [`${ISM_2026_09_4}/snapshot.json`]: path(ism0909Manifest),
+  [`${ISM_2026_09_4}/ISM_catalog.json`]: path(ism0909Catalog),
+  [`${ISM_2026_09_4}/ISM_NON_CLASSIFIED-baseline_profile.json`]: path(ism0909NonClassified),
+  [`${ISM_2026_09_4}/ISM_OFFICIAL_SENSITIVE-baseline_profile.json`]: path(ism0909OfficialSensitive),
+  [`${ISM_2026_09_4}/ISM_PROTECTED-baseline_profile.json`]: path(ism0909Protected),
+  [`${ISM_2026_09_4}/ISM_SECRET-baseline_profile.json`]: path(ism0909Secret),
+  [`${ISM_2026_09_4}/ISM_TOP_SECRET-baseline_profile.json`]: path(ism0909TopSecret),
+  [`${ISM_2026_12_18}/snapshot.json`]: path(ism1218Manifest),
+  [`${ISM_2026_12_18}/ISM_catalog.json`]: path(ism1218Catalog),
+  [`${ISM_2026_12_18}/ISM_NON_CLASSIFIED-baseline_profile.json`]: path(ism1218NonClassified),
+  [`${ISM_2026_12_18}/ISM_OFFICIAL_SENSITIVE-baseline_profile.json`]:
+    path(ism1218OfficialSensitive),
+  [`${ISM_2026_12_18}/ISM_PROTECTED-baseline_profile.json`]: path(ism1218Protected),
+  [`${ISM_2026_12_18}/ISM_SECRET-baseline_profile.json`]: path(ism1218Secret),
+  [`${ISM_2026_12_18}/ISM_TOP_SECRET-baseline_profile.json`]: path(ism1218TopSecret),
 };
 
 /**

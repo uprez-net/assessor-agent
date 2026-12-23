@@ -8,6 +8,7 @@
  * `aa seal` and `verifySealedPack` checks one offline (P6-T3, FR-36); `exportAuditTrail` writes
  * the decrypted trail of `aa audit export`.
  */
+export { ANNEX_COLUMNS, annexRow, annexTable } from "#src/annex.ts";
 export { type AuditExportInput, exportAuditTrail } from "#src/audit-export.ts";
 export {
   type DecidedControl,

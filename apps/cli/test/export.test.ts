@@ -9,6 +9,7 @@ import { DECISIONS_TABLE } from "@aa/store";
 import { unwrap } from "@aa/store/testing";
 import { renderExportText } from "#src/commands/export.ts";
 import { auditTrail, jsonErrorCode, newWorld, withOpened } from "./engagement-support.ts";
+import { runAa } from "./run-aa.ts";
 
 /** One engagement made with `aa init`; its controls in scope, by ISM id. */
 const world = await newWorld();
@@ -92,6 +93,24 @@ describe("aa export (end to end, in process)", () => {
     expect(run.code).toBe(0);
     expect(run.stdout).toContain(`decided controls`);
     expect(run.stdout).toContain("Stored encrypted in the engagement");
+  });
+
+  test("--degree states the assessment's degree in the report and the audit entry (#225)", async () => {
+    const out = join(world.dataRoot, "with-degree");
+    const run = await exportRun("--degree", "Focused", "--out", out, "--json");
+    expect(run.code).toBe(0);
+    expect(ExportReport.parse(JSON.parse(run.stdout)).degree).toBe("Focused");
+    const draft = await Bun.file(join(out, "report-draft.md")).text();
+    expect(draft).toContain(
+      "carried out to the Focused degree of the IRAP Common Assessment Framework",
+    );
+    const entries = await auditTrail(world, id);
+    const stored = entries.findLast((entry) => entry.action === "export.stored");
+    expect(stored?.payload).toMatchObject({ degree: "Focused" });
+    // Commander refuses a degree outside the list before anything runs (in a child: it exits).
+    const wrong = await runAa(["export", "--engagement", id, "--degree", "Thorough"]);
+    expect(wrong.code).toBe(1);
+    expect(wrong.stderr).toContain("Allowed choices are Basic, Focused, Comprehensive");
   });
 
   test("the text names what was left out and the marking", () => {

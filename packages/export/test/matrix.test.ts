@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { unwrap } from "@aa/audit/testing";
-import { CONTROLS_MATRIX_COLUMNS, ControlsMatrixRow } from "@aa/core";
+import {
+  AnnexAssessmentOutcome,
+  AnnexImplementationSource,
+  AnnexImplementationStatus,
+  AnnexResponsibility,
+  CONTROLS_MATRIX_COLUMNS,
+  ControlsMatrixRow,
+} from "@aa/core";
 import { readXlsx } from "hucre";
 import { parseCsv } from "hucre/csv";
 import {
+  annexTable,
   controlsMatrixCsv,
   controlsMatrixRow,
   controlsMatrixTable,
@@ -14,7 +22,11 @@ import {
 } from "#src/index.ts";
 import { clock, decidedEngagement, source } from "./matrix-support.ts";
 
-/** The cell values of the synthetic engagement's matrix, as hucre reads the workbook back. */
+/**
+ * The cell values of the synthetic engagement's matrix and its annex-shaped sheet, as hucre reads
+ * the workbook back. After a deliberate change, regenerate it (`AA_UPDATE_GOLDEN=1 bun test
+ * matrix`) and review the diff.
+ */
 const GOLDEN = join(import.meta.dir, "golden", "controls-matrix.json");
 
 /** The synthetic engagement's decided controls, with the store closed. */
@@ -25,15 +37,55 @@ async function decided(): Promise<DecidedControls> {
   return loaded;
 }
 
+/** The headers of ASD's System Security Plan Annex Template (December 2026), as it writes them. */
+const ANNEX_HEADERS = [
+  "Guideline",
+  "Section",
+  "Topic",
+  "Identifier",
+  "Revision",
+  "Updated",
+  "NC",
+  "OS",
+  "P",
+  "S",
+  "TS",
+  "Description",
+  "Responsibility",
+  "Implementation Status",
+  "Implementation Source",
+  "Assessment Outcome",
+  "Assessment Comments",
+];
+
 const cellsOf = async (bytes: Uint8Array) => {
   const workbook = await readXlsx(bytes);
   return workbook.sheets.map((sheet) => ({ name: sheet.name, rows: sheet.rows }));
 };
 
 describe("the controls matrix (P6-T1, FR-32)", () => {
+  test("its second sheet is in ASD's annex columns and words, marked like the first (#225)", async () => {
+    const table = annexTable(await decided());
+    expect(table[0]).toEqual(["PROTECTED"]);
+    expect(table.at(-1)).toEqual(["PROTECTED"]);
+    expect(table[3]).toEqual(ANNEX_HEADERS);
+    const lists = [
+      [12, AnnexResponsibility.options],
+      [13, AnnexImplementationStatus.options],
+      [14, AnnexImplementationSource.options],
+      [15, AnnexAssessmentOutcome.options],
+    ] as const;
+    for (const row of table.slice(4, -2)) {
+      for (const [column, words] of lists) expect(words).toContain(row[column] as never);
+    }
+  });
+
   test("the XLSX reads back as the golden cell values", async () => {
     const xlsx = unwrap(await controlsMatrixXlsx(await decided(), clock.now()));
-    expect(await cellsOf(xlsx)).toEqual(await Bun.file(GOLDEN).json());
+    const actual = await cellsOf(xlsx);
+    if (process.env.AA_UPDATE_GOLDEN === "1")
+      await Bun.write(GOLDEN, `${JSON.stringify(actual, null, 2)}\n`);
+    expect(actual).toEqual(await Bun.file(GOLDEN).json());
   });
 
   test("the same decisions and time give the same bytes", async () => {
@@ -84,8 +136,12 @@ describe("the controls matrix (P6-T1, FR-32)", () => {
     const csv = new TextDecoder().decode(controlsMatrixCsv(hostile));
     expect(csv).toContain(`'${formula.replaceAll('"', '""')}`);
     const xlsx = unwrap(await controlsMatrixXlsx(hostile, clock.now()));
-    const cell = (await readXlsx(xlsx, { sparse: true })).sheets[0]?.cells?.get("4,10");
-    expect(cell).toMatchObject({ type: "string", value: formula });
-    expect(cell?.formula).toBeUndefined();
+    const sheets = (await readXlsx(xlsx, { sparse: true })).sheets;
+    const matrix = sheets[0]?.cells?.get("4,10");
+    expect(matrix).toMatchObject({ type: "string", value: formula });
+    expect(matrix?.formula).toBeUndefined();
+    const annex = sheets[1]?.cells?.get("4,16");
+    expect(annex).toMatchObject({ type: "string", value: `${formula}\nProvider: Synthetic Cloud` });
+    expect(annex?.formula).toBeUndefined();
   });
 });

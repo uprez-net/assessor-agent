@@ -33,6 +33,37 @@ describe("proposed column mapping", () => {
     });
   });
 
+  test("ASD's December 2026 annex template reads its outcome and comments, not its status", () => {
+    // #225: the template's Implementation Status says whether a control is in place, while its
+    // Assessment Outcome is the assessor's finding. The outcome is the one the matrix grades.
+    expect(
+      proposeColumnMapping([
+        "Guideline",
+        "Section",
+        "Topic",
+        "Identifier",
+        "Revision",
+        "Updated",
+        "NC",
+        "OS",
+        "P",
+        "S",
+        "TS",
+        "Description",
+        "Responsibility",
+        "Implementation Status",
+        "Implementation Source",
+        "Assessment Outcome",
+        "Assessment Comments",
+      ]),
+    ).toMatchObject({
+      controlId: "Identifier",
+      title: "Topic",
+      status: "Assessment Outcome",
+      justification: "Assessment Comments",
+    });
+  });
+
   test("other layouts map by the words their headers use", () => {
     expect(
       proposeColumnMapping([
@@ -140,6 +171,68 @@ describe("FR-42 client control matrix", () => {
       ["ISM-0430", "Effective"],
       ["ISM-1511", "Implemented"],
     ]);
+  });
+
+  test("an exported workbook gives one row per control; a standalone annex keeps its own (#225)", async () => {
+    const annexSheet = [
+      row("Identifier", "Assessment Outcome", "Assessment Comments"),
+      row("ISM-0430", "Effective", "Seen on site."),
+      row("ISM-1511", "Not effective", "No record kept."),
+    ];
+    const exported = workbook(
+      "controls-matrix.xlsx",
+      [
+        [
+          1,
+          [
+            row("Control", "Implementation status", "Evidence"),
+            row("ISM-0430", "Effective", "POL-001"),
+          ],
+        ],
+        [2, annexSheet],
+      ],
+      { cellRange: "A1:C9" },
+    );
+    const output = unwrap(await controlMatrix.run(inputOf(exported)));
+    expect(output.rows.map((r) => [r.ismId, r.status])).toEqual([
+      ["ISM-0430", "Effective"],
+      ["ISM-1511", "Not effective"],
+    ]);
+    const standalone = workbook("annex.xlsx", [[1, annexSheet]], { cellRange: "A1:C9" });
+    const alone = unwrap(await controlMatrix.run(inputOf(standalone)));
+    expect(alone.rows.map((r) => [r.ismId, r.status])).toEqual([
+      ["ISM-0430", "Effective"],
+      ["ISM-1511", "Not effective"],
+    ]);
+  });
+
+  test("a sheet that only lists controls does not hide the sheet that assesses them (#225)", async () => {
+    const book = workbook(
+      "controls.xlsx",
+      [
+        [1, [row("Control", "Topic"), row("ISM-0430", "Access"), row("ISM-1511", "Backups")]],
+        [2, [row("Control", "Outcome"), row("ISM-0430", "Effective")]],
+      ],
+      { cellRange: "A1:C9" },
+    );
+    const output = unwrap(await controlMatrix.run(inputOf(book)));
+    expect(output.rows.map((r) => [r.ismId, r.status ?? ""])).toEqual([
+      ["ISM-1511", ""],
+      ["ISM-0430", "Effective"],
+    ]);
+  });
+
+  test("a sheet with an outcome column beats a listing even when the outcome is blank (#225)", async () => {
+    const book = workbook(
+      "controls.xlsx",
+      [
+        [1, [row("Control", "Topic"), row("ISM-0430", "Access")]],
+        [2, [row("Control", "Outcome", "Evidence"), row("ISM-0430", "", "POL-001")]],
+      ],
+      { cellRange: "A1:C9" },
+    );
+    const output = unwrap(await controlMatrix.run(inputOf(book)));
+    expect(output.rows.map((r) => [r.ismId, r.evidence ?? ""])).toEqual([["ISM-0430", "POL-001"]]);
   });
 
   test("a row with one filled cell does not end a sheet's table", async () => {
