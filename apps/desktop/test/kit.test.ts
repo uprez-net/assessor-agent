@@ -3,11 +3,11 @@ import type { FieldSpec, GuiActionSpec } from "@aa/core";
 import fc from "fast-check";
 import { errorView } from "#src/kit/errors.ts";
 import { fieldProblem, formProblems, initialValues, pathKindOf } from "#src/kit/fields.ts";
-import { isPaletteKey } from "#src/kit/keys.ts";
+import { isPaletteKey, paletteKeyLabel } from "#src/kit/keys.ts";
 import { paletteMatches } from "#src/kit/Palette.tsx";
 import { actOf } from "#src/kit/PromptDialog.tsx";
 import { submittedChoice } from "#src/kit/SelectPrompt.tsx";
-import { arrangeRows, compareCells, visibleRows } from "#src/kit/table.ts";
+import { arrangeRows, chosenPosition, compareCells, visibleRows } from "#src/kit/table.ts";
 import { took } from "#src/kit/WorkPanel.tsx";
 
 const text = (name: string, extra: Partial<FieldSpec> = {}): FieldSpec =>
@@ -43,6 +43,14 @@ describe("generated form checks", () => {
   test("a form starts from each field's initial value, as the terminal app's does", () => {
     const values = initialValues([text("limit", { initial: "10" }), text("question")]);
     expect(values.limit).toBe("10");
+  });
+});
+
+describe("the palette's shortcut", () => {
+  test("is shown as this computer's keyboard has it", () => {
+    expect(paletteKeyLabel("MacIntel")).toBe("⌘ K");
+    for (const platform of ["Win32", "Linux x86_64", ""])
+      expect(paletteKeyLabel(platform)).toBe("Ctrl K");
   });
 });
 
@@ -90,6 +98,15 @@ describe("the data table's pure parts", () => {
       2, 0, 1,
     ]);
     expect(compareCells(undefined, 1)).toBe(1);
+  });
+});
+
+describe("the table's chosen row", () => {
+  test("is the first until one is chosen, follows its key, and is none when filtered out", () => {
+    expect(chosenPosition(["a", "b", "c"], null)).toBe(0);
+    expect(chosenPosition(["c", "a", "b"], "b")).toBe(2);
+    expect(chosenPosition(["a"], "b")).toBe(-1);
+    expect(chosenPosition([], null)).toBe(-1);
   });
 });
 

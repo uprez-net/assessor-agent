@@ -2,6 +2,7 @@ import { Badge } from "#src/kit/Badge.tsx";
 import { Card } from "#src/kit/Card.tsx";
 import { InfoButton, Tooltip } from "#src/kit/Help.tsx";
 import { ICON_NAMES, Icon } from "#src/kit/icons.tsx";
+import { Button } from "#src/ui/button.tsx";
 
 /** Every colour token of the themes (app.css), drawn as a chip with its name (#259). */
 export const PALETTE_TOKENS = [
@@ -16,6 +17,8 @@ export const PALETTE_TOKENS = [
   "danger-soft",
   "info",
   "info-soft",
+  "mark",
+  "mark-text",
   "tint-engagement",
   "tint-work",
   "tint-deliver",
@@ -74,9 +77,9 @@ export function GalleryLook() {
             icon="models"
             description="Answers questions and drafts proposals."
             actions={
-              <button type="button" className="button button-quiet">
+              <Button variant="secondary">
                 <Icon name="edit" /> Change
-              </button>
+              </Button>
             }
           />
           <Card title="Hosted services" icon="hosted" tone="warning" description="NC only." />
@@ -85,9 +88,9 @@ export function GalleryLook() {
       <section aria-label="Tooltips and help">
         <h2>Tooltips and help</h2>
         <Tooltip text="Lock the engagement now">
-          <button type="button" className="button button-quiet" aria-label="Lock">
+          <Button variant="secondary" aria-label="Lock">
             <Icon name="lock" />
-          </button>
+          </Button>
         </Tooltip>{" "}
         <InfoButton topic="the search index" term="search-index">
           The index is rebuilt from the chunks already stored; nothing is read again.

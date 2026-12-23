@@ -3,7 +3,7 @@ import { EngagementId, type GuiActionSpec } from "@aa/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisScreen } from "#src/screens/AnalysisScreen.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
-import { cellText, listsOf } from "#src/screens/result.ts";
+import { cellText, factsOf, listsOf } from "#src/screens/result.ts";
 import { AppContext } from "#src/shell/context.ts";
 import { AppController } from "#src/state/controller.ts";
 import { fakeTransport, memoryStorage } from "./support.ts";
@@ -54,5 +54,19 @@ describe("analysis", () => {
     expect(html).toContain(">Coverage gaps<");
     expect(html).toContain("ISM-1507");
     expect(cellText([])).toBe("none");
+    expect(cellText(true)).toBe("yes");
+  });
+  test("a nested record is a fact per field in words, never JSON (#288)", () => {
+    const data = {
+      configured: true,
+      config: { chat: { provider: "llama-cpp", apiKey: { from: "none" } }, tags: [] },
+    };
+    expect(factsOf(data)).toEqual([
+      ["Configured", "yes"],
+      ["Config: chat: provider", "llama-cpp"],
+      ["Config: chat: api key: from", "none"],
+      ["Config: tags", "none"],
+    ]);
+    expect(cellText([{ file: "a.md", lines: [1, 2] }])).toBe("file a.md, lines 1; 2");
   });
 });

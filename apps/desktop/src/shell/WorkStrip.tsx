@@ -1,4 +1,5 @@
 import { useApp, useAppState } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** The bottom strip: the work in hand, its stage and progress, and Stop when it can stop. */
 export function WorkStrip() {
@@ -30,9 +31,9 @@ export function WorkStrip() {
         />
       )}
       {work.cancellable && !work.stopping && (
-        <button type="button" className="button button-danger" onClick={() => app.stop()}>
+        <Button variant="destructive" onClick={() => app.stop()}>
           Stop
-        </button>
+        </Button>
       )}
     </footer>
   );

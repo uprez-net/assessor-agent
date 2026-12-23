@@ -28,6 +28,13 @@ describe("the desktop shell's hardening", () => {
     );
   });
 
+  test("every process the shell starts is told to open no console window on Windows (#290)", () => {
+    const code = read("src/sidecar.rs");
+    expect(code.match(/Command::new\(/g)).toHaveLength(1);
+    expect(code).toContain("command.creation_flags(CREATE_NO_WINDOW);");
+    expect(code).toContain("const CREATE_NO_WINDOW: u32 = 0x0800_0000;");
+  });
+
   test("only bundled assets load: a strict CSP with no remote origin, and no global Tauri object", () => {
     const config = json("tauri.conf.json") as {
       app: { withGlobalTauri: boolean; security: { csp: string; capabilities: string[] } };

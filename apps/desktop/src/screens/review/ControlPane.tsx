@@ -1,5 +1,6 @@
 import type { ReviewItem } from "@aa/ui/pure";
-import { highlightedLines } from "@aa/ui/pure";
+import { highlightedLines, statusLabel } from "@aa/ui/pure";
+import { OutcomeBadge, StatusText } from "#src/screens/review/ControlList.tsx";
 
 /**
  * The selected control (P14-T11): its statement, the proposal (outcome, evidence quality,
@@ -10,7 +11,10 @@ export function ControlPane({ item }: { item: ReviewItem }) {
   const { proposal, decision } = item;
   return (
     <div className="review-pane">
-      <h2 className="panel-title">{item.control.ismId}</h2>
+      <div className="review-heading">
+        <h2 className="panel-title">{item.control.ismId}</h2>
+        <StatusText status={statusLabel(item)} />
+      </div>
       <p>{item.control.statement}</p>
       {proposal === undefined ? (
         <p className="empty">No proposal: set an outcome with Edit.</p>
@@ -18,7 +22,13 @@ export function ControlPane({ item }: { item: ReviewItem }) {
         <dl className="facts">
           <div className="fact">
             <dt>Proposed outcome</dt>
-            <dd>{proposal.outcome ?? "none (needs the assessor)"}</dd>
+            <dd>
+              {proposal.outcome === undefined ? (
+                "none (needs the assessor)"
+              ) : (
+                <OutcomeBadge outcome={proposal.outcome} />
+              )}
+            </dd>
           </div>
           {proposal.evidenceQuality !== undefined && (
             <div className="fact">
@@ -49,15 +59,11 @@ export function ControlPane({ item }: { item: ReviewItem }) {
       )}
       <h3 className="panel-title">Evidence</h3>
       {item.evidence.length === 0 && <p className="empty">No evidence cited.</p>}
-      <section
-        className="review-evidence"
-        aria-label="Evidence cited"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)
-        tabIndex={0}
-      >
+      <section aria-label="Evidence cited">
         {item.evidence.map((chunk) => (
           <section
             key={`${chunk.file}:${chunk.text.length}:${chunk.spans[0]?.start ?? 0}`}
+            className="review-chunk"
             aria-label={chunk.file}
           >
             <p className="chunk-entry">{chunk.file}</p>

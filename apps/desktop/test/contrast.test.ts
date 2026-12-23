@@ -71,6 +71,10 @@ describe("the themes' contrast", () => {
           expect({ theme, fg, bg, ok: ratio >= 4.5 }).toEqual({ theme, fg, bg, ok: true });
         }
     });
+    test(`${theme}: a quoted passage reads on its highlight, which stands out from the page`, () => {
+      expect(contrast(t["mark-text"] as string, t.mark as string)).toBeGreaterThanOrEqual(4.5);
+      expect(t.mark).not.toBe(t.bg);
+    });
     test(`${theme}: button text, control borders and the focus ring are readable`, () => {
       expect(contrast(t["accent-text"] as string, t.accent as string)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t["primary-text"] as string, t.primary as string)).toBeGreaterThanOrEqual(

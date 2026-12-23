@@ -4,8 +4,9 @@ import { Overlays } from "#src/kit/Overlays.tsx";
 import { SCREEN_VIEWS } from "#src/screens/index.tsx";
 import { useApp, useSettings, useUi } from "#src/shell/context.ts";
 import { HeaderBar } from "#src/shell/HeaderBar.tsx";
-import { SCREEN_ICONS, SCREEN_INTROS, SCREEN_LABELS } from "#src/shell/labels.ts";
+import { FILLS_PANE, SCREEN_ICONS, SCREEN_INTROS, SCREEN_LABELS } from "#src/shell/labels.ts";
 import { Nav } from "#src/shell/Nav.tsx";
+import { Notices } from "#src/shell/Notices.tsx";
 import { WorkStrip } from "#src/shell/WorkStrip.tsx";
 import { resolveTheme } from "#src/state/settings.ts";
 
@@ -51,7 +52,10 @@ export function App() {
       <Nav />
       <div className="pane">
         <HeaderBar />
-        <main className="main" aria-labelledby="screen-title">
+        <main
+          className={FILLS_PANE.has(screen) ? "main main-fill" : "main"}
+          aria-labelledby="screen-title"
+        >
           <div className="main-inner">
             <h1 id="screen-title" className="screen-title">
               <Icon name={SCREEN_ICONS[screen]} />
@@ -61,6 +65,7 @@ export function App() {
             {View === undefined ? <p className="empty">This screen is not ready yet.</p> : <View />}
           </div>
         </main>
+        <Notices />
         <WorkStrip />
       </div>
       <Overlays />

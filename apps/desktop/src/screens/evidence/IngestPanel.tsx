@@ -21,6 +21,8 @@ import {
 import { ResultView } from "#src/screens/ResultView.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Textarea } from "#src/ui/input.tsx";
 
 /** The kinds of path that are sent; any other checked kind is flagged. */
 const SENDABLE_KINDS: ReadonlySet<string> = new Set(["folder", "zip", "file"]);
@@ -132,35 +134,38 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
         disabled={busy}
         onPaths={(more) => setQueue((current) => queued(current, more))}
       />
-      <div className="field ingest-paths">
-        <label htmlFor={`${id}-paths`} className="field-label">
-          Or type or paste paths
-        </label>
-        <span className="field-row">
-          <textarea
-            id={`${id}-paths`}
-            rows={2}
-            value={typed}
-            aria-describedby={`${id}-paths-hint`}
-            placeholder={"C:\\Evidence\\Policies\n/home/me/evidence/upload.zip"}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                addTyped();
-              }
-            }}
-          />
-          <button type="button" className="button button-quiet" disabled={busy} onClick={addTyped}>
-            <Icon name="add" />
-            Add<span className="visually-hidden"> the typed paths</span>
-          </button>
-        </span>
-        <span id={`${id}-paths-hint`} className="field-hint">
-          One path per line: a file, a folder or a ZIP archive. Quotes around a path are removed.
-          Enter or Add puts them in the list; Shift and Enter starts a new line.
-        </span>
-      </div>
+      <details className="help">
+        <summary>Type or paste paths instead</summary>
+        <div className="field ingest-paths">
+          <label htmlFor={`${id}-paths`} className="field-label">
+            Paths to add
+          </label>
+          <span className="field-row">
+            <Textarea
+              id={`${id}-paths`}
+              rows={2}
+              value={typed}
+              aria-describedby={`${id}-paths-hint`}
+              placeholder={"C:\\Evidence\\Policies\n/home/me/evidence/upload.zip"}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  addTyped();
+                }
+              }}
+            />
+            <Button variant="secondary" disabled={busy} onClick={addTyped}>
+              <Icon name="add" />
+              Add<span className="visually-hidden"> the typed paths</span>
+            </Button>
+          </span>
+          <span id={`${id}-paths-hint`} className="field-hint">
+            One path per line: a file, a folder or a ZIP archive. Quotes around a path are removed.
+            Enter or Add puts them in the list; Shift and Enter starts a new line.
+          </span>
+        </div>
+      </details>
       <details className="help">
         <summary>Which files can be added?</summary>
         <p>{SUPPORTED} Hidden files and folders are left out unless you include them.</p>
@@ -181,20 +186,18 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
                   <Badge tone={bad ? "danger" : item.kind === undefined ? "neutral" : "info"}>
                     {look.words}
                   </Badge>{" "}
-                  <button
-                    type="button"
-                    className="button button-quiet"
+                  <Button
+                    variant="secondary"
                     onClick={() => setQueue((q) => q.filter((x) => x.path !== item.path))}
                   >
                     Remove<span className="visually-hidden"> {item.path}</span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}
           </ul>
         </>
       )}
-      <h3 className="panel-title">How to add them</h3>
       <GeneratedForm
         fields={options}
         submitLabel="Add the evidence"

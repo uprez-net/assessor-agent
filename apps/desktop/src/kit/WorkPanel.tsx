@@ -1,4 +1,5 @@
 import type { WorkView } from "#src/state/app-state.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** "12 s", "2 min 5 s": how long a stage took. */
 export function took(ms: number): string {
@@ -47,9 +48,9 @@ export function WorkPanel({ work, now, onStop }: WorkPanelProps) {
         <p role="status">Stopping after the step in hand; what is already done is kept.</p>
       )}
       {work.cancellable && !work.stopping && (
-        <button type="button" className="button button-danger" onClick={onStop}>
+        <Button variant="destructive" onClick={onStop}>
           Stop
-        </button>
+        </Button>
       )}
     </section>
   );

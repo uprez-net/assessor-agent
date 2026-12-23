@@ -10,6 +10,10 @@ export const DESKTOP_KEYS: readonly KeyHelp[] = [
   { keys: "Tab, Shift-Tab", does: "Move between controls" },
 ];
 
+/** The palette's shortcut as this computer's keyboard shows it. */
+export const paletteKeyLabel = (platform: string): string =>
+  /^mac/i.test(platform) ? "⌘ K" : "Ctrl K";
+
 /** True for the palette's shortcut: Ctrl-K, or Cmd-K on a Mac. */
 export const isPaletteKey = (event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey">): boolean =>
   event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);

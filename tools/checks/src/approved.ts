@@ -1,6 +1,7 @@
 /**
  * The approved dependency list: BUILD-SPEC, Package decisions, "The full dependency list", and
- * Amendment A4 (the desktop app's webview, decision 0010) and decision 0011 (its icons).
+ * Amendment A4 (the desktop app's webview, decision 0010) decision 0011 (its icons) and
+ * decision 0013 (its controls).
  * Defined once here; the root package.json must match it exactly.
  */
 export const APPROVED_MANIFEST = {
@@ -25,6 +26,11 @@ export const APPROVED_MANIFEST = {
     "@tauri-apps/api": "2.13.0",
     // The desktop app's icons (decision 0011, approved 22 December 2026, #276).
     "lucide-react": "1.95.0",
+    // The desktop app's controls, shadcn/ui (decision 0013, approved 23 December 2026, #292).
+    "radix-ui": "1.9.1",
+    "class-variance-authority": "0.7.1",
+    clsx: "2.1.1",
+    "tailwind-merge": "3.7.3",
   },
   optionalDependencies: { "tesseract.js": "7.0.0", "@tesseract.js-data/eng": "1.0.0" },
   devDependencies: {
@@ -36,6 +42,9 @@ export const APPROVED_MANIFEST = {
     // The desktop app's accessibility checks (decision 0010, approved 21 December 2026).
     "axe-core": "4.14.1",
     "fast-check": "4.11.0",
+    // The desktop app's stylesheet, compiled at build time (decision 0013, #292).
+    tailwindcss: "4.3.5",
+    "tw-animate-css": "1.5.0",
   },
 } as const;
 

@@ -1,5 +1,6 @@
 import { ActionScreen } from "#src/screens/ActionScreen.tsx";
 import { useApp } from "#src/shell/context.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /**
  * Analysis (P14-T10): map evidence to controls, find gaps and draft requests, the controls in
@@ -57,9 +58,9 @@ export function AnalysisScreen() {
         ]}
       />
       <p className="panel-intro">
-        <button type="button" className="button button-quiet" onClick={() => app.go("review")}>
+        <Button variant="secondary" onClick={() => app.go("review")}>
           Review the proposals
-        </button>
+        </Button>
       </p>
     </>
   );

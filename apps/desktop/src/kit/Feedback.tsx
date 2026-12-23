@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { errorView } from "#src/kit/errors.ts";
 import { Icon, type IconName } from "#src/kit/icons.tsx";
 import type { LogEntry } from "#src/state/app-state.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** An empty state: what is missing, why it matters, and the one next step as a button. */
 export function EmptyState({
@@ -59,16 +60,22 @@ export function ErrorBanner({
       <p className="banner-message">{view.message}</p>
       <p className="banner-next">{view.next}</p>
       {view.report && onReport !== undefined && (
-        <button type="button" className="button button-quiet" onClick={onReport}>
+        <Button variant="secondary" className="mt-3" onClick={onReport}>
           Prepare an issue report
-        </button>
+        </Button>
       )}
     </div>
   );
 }
 
-/** The newest notices, as toasts that say their tone in words. */
-export function Toasts({ entries }: { entries: readonly LogEntry[] }) {
+/** The newest notices, each saying its tone in words and staying until it is dismissed. */
+export function Toasts({
+  entries,
+  onDismiss,
+}: {
+  entries: readonly LogEntry[];
+  onDismiss: (id: number) => void;
+}) {
   const notices = entries.filter((entry) => entry.title === undefined).slice(-3);
   return (
     <div className="toasts" role="log" aria-live="polite" aria-label="Notices">
@@ -77,10 +84,16 @@ export function Toasts({ entries }: { entries: readonly LogEntry[] }) {
           {TONE_ICONS[entry.tone] !== undefined && (
             <Icon name={TONE_ICONS[entry.tone] as IconName} />
           )}
-          {TONE_WORDS[entry.tone] !== undefined && (
-            <span className="tone-label">{TONE_WORDS[entry.tone]}: </span>
-          )}
-          {entry.text}
+          <span className="toast-text">
+            {TONE_WORDS[entry.tone] !== undefined && (
+              <span className="tone-label">{TONE_WORDS[entry.tone]}: </span>
+            )}
+            {entry.text}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => onDismiss(entry.id)}>
+            Dismiss
+            <span className="visually-hidden"> this notice</span>
+          </Button>
         </p>
       ))}
     </div>

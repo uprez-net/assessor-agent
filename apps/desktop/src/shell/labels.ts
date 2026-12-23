@@ -95,6 +95,9 @@ export const NEEDS_ENGAGEMENT: ReadonlySet<Screen> = new Set([
   "outputs",
 ]);
 
+/** Screens that take the whole pane and scroll inside themselves; the rest are a column (#284). */
+export const FILLS_PANE: ReadonlySet<Screen> = new Set(["ask", "review"]);
+
 /** "14:05" left on the idle lock, from seconds. */
 export function countdown(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));

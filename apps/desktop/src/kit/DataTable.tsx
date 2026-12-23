@@ -1,5 +1,14 @@
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
-import { arrangeRows, type Cell, type SortDirection, visibleRows } from "#src/kit/table.ts";
+import {
+  arrangeRows,
+  type Cell,
+  chosenPosition,
+  type SortDirection,
+  visibleRows,
+} from "#src/kit/table.ts";
+import { Button } from "#src/ui/button.tsx";
+import { Checkbox, Input } from "#src/ui/input.tsx";
+import { Popover } from "#src/ui/popover.tsx";
 
 export interface Column<T> {
   readonly key: string;
@@ -18,6 +27,8 @@ export interface DataTableProps<T> {
   readonly columns: readonly Column<T>[];
   readonly rowKey: (row: T) => string;
   readonly onOpen?: ((row: T) => void) | undefined;
+  /** The current row's own actions, under the table; by default one button that opens it. */
+  readonly rowActions?: ((row: T) => ReactNode) | undefined;
   /** Rows marked, such as the new items after an ingest; said in words too. */
   readonly highlighted?: ((row: T) => boolean) | undefined;
   readonly empty?: ReactNode;
@@ -38,6 +49,7 @@ export function DataTable<T>({
   columns,
   rowKey,
   onOpen,
+  rowActions,
   highlighted,
   empty,
   height = 420,
@@ -49,7 +61,7 @@ export function DataTable<T>({
     () => new Set(columns.filter((c) => c.hidden !== true).map((c) => c.key)),
   );
   const [scrollTop, setScrollTop] = useState(0);
-  const [active, setActive] = useState(0);
+  const [chosen, setChosen] = useState<string | null>(null);
   const body = useRef<HTMLElement>(null);
   const visible = columns.filter((c) => shown.has(c.key));
   const order = useMemo(
@@ -63,10 +75,20 @@ export function DataTable<T>({
       ),
     [rows, columns, filter, sort],
   );
+  const rowAt = (position: number): T | undefined => rows[order[position] ?? -1];
+  const active = chosenPosition(
+    order.map((index) => rowKey(rows[index] as T)),
+    chosen,
+  );
+  const current = rowAt(active);
+  const choose = (position: number) => {
+    const row = rowAt(position);
+    if (row !== undefined) setChosen(rowKey(row));
+  };
   const range = visibleRows(order.length, ROW_HEIGHT, scrollTop, height);
   const move = (to: number) => {
     const next = Math.max(0, Math.min(order.length - 1, to));
-    setActive(next);
+    choose(next);
     const el = body.current;
     if (el === null) return;
     if (next * ROW_HEIGHT < el.scrollTop) el.scrollTop = next * ROW_HEIGHT;
@@ -74,7 +96,7 @@ export function DataTable<T>({
       el.scrollTop = (next + 1) * ROW_HEIGHT - height;
   };
   const openAt = (position: number) => {
-    const row = rows[order[position] ?? -1];
+    const row = rowAt(position);
     if (row !== undefined) onOpen?.(row);
   };
   const toggleSort = (key: string) =>
@@ -86,40 +108,50 @@ export function DataTable<T>({
           : null,
     );
   return (
-    <div className="table">
+    <div>
       <div className="table-tools">
-        <label htmlFor={`${id}-filter`} className="field-label">
-          Filter
+        <label htmlFor={`${id}-filter`} className="visually-hidden">
+          Filter the rows
         </label>
-        <input
+        <Input
           id={`${id}-filter`}
           type="search"
+          className="w-64"
+          placeholder="Filter"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
         <span role="status" className="table-count">
           {order.length} of {rows.length} rows
         </span>
-        <details className="column-chooser">
-          <summary>Columns</summary>
-          {columns.map((column) => (
-            <label key={column.key} className="choice">
-              <input
-                type="checkbox"
-                checked={shown.has(column.key)}
-                onChange={(e) =>
-                  setShown((current) => {
-                    const next = new Set(current);
-                    if (e.target.checked) next.add(column.key);
-                    else if (next.size > 1) next.delete(column.key);
-                    return next;
-                  })
-                }
-              />
-              {column.label}
-            </label>
-          ))}
-        </details>
+        <span className="ml-auto">
+          <Popover
+            label="Columns shown"
+            className="min-w-48 px-3.5 py-2"
+            trigger={
+              <Button variant="ghost" size="sm">
+                Columns
+              </Button>
+            }
+          >
+            {columns.map((column) => (
+              <label key={column.key} className="choice">
+                <Checkbox
+                  checked={shown.has(column.key)}
+                  onChange={(e) =>
+                    setShown((was) => {
+                      const next = new Set(was);
+                      if (e.target.checked) next.add(column.key);
+                      else if (next.size > 1) next.delete(column.key);
+                      return next;
+                    })
+                  }
+                />
+                {column.label}
+              </label>
+            ))}
+          </Popover>
+        </span>
       </div>
       {rows.length === 0 && empty !== undefined ? (
         empty
@@ -152,7 +184,7 @@ export function DataTable<T>({
             }}
             onClick={(event) => {
               const at = positionOf(event.target);
-              if (at !== null) setActive(at);
+              if (at !== null) choose(at);
             }}
             onDoubleClick={(event) => {
               const at = positionOf(event.target);
@@ -163,7 +195,7 @@ export function DataTable<T>({
               aria-label={label}
               aria-rowcount={order.length + 1}
               aria-colcount={visible.length}
-              className="grid"
+              className="data-grid"
               style={{ marginTop: range.before, marginBottom: range.after }}
             >
               <thead>
@@ -212,23 +244,23 @@ export function DataTable<T>({
               </tbody>
             </table>
           </section>
-          {onOpen !== undefined && order.length > 0 && (
+          {(onOpen !== undefined || rowActions !== undefined) && current !== undefined && (
             <div className="table-foot">
-              <button type="button" className="button button-quiet" onClick={() => openAt(active)}>
-                Open the selected row
-              </button>
-              <button
-                type="button"
-                className="button button-quiet"
-                onClick={() => {
-                  const row = rows[order[active] ?? 0] as T;
+              {rowActions?.(current) ?? (
+                <Button variant="secondary" onClick={() => onOpen?.(current)}>
+                  Open the selected row
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={() =>
                   void navigator.clipboard?.writeText(
-                    visible.map((c) => String(c.value(row) ?? "")).join("\t"),
-                  );
-                }}
+                    visible.map((c) => String(c.value(current) ?? "")).join("\t"),
+                  )
+                }
               >
                 Copy the selected row
-              </button>
+              </Button>
             </div>
           )}
         </>

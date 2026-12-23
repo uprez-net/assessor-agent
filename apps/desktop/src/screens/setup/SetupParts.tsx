@@ -22,6 +22,7 @@ import {
   stepState,
 } from "#src/screens/setup/setup-view.ts";
 import type { LogEntry } from "#src/state/app-state.ts";
+import { Button } from "#src/ui/button.tsx";
 
 /** The steps down the side: done, current and to do, each with an icon and words (#260). */
 export function StepRail({ current, ended }: { current: SetupStep; ended: boolean }) {
@@ -111,21 +112,20 @@ export function SetupQuestion({ prompt, onAnswer, onPicked, onCreate }: SetupQue
       <fieldset className="setup-footer">
         <legend className="setup-question">{prompt.title}</legend>
         {summary && (
-          <button type="button" className="button" onClick={onCreate}>
+          <Button onClick={onCreate}>
             <Icon name="add" />
             Create your first engagement
-          </button>
+          </Button>
         )}
         {moveButtons(prompt).map((move) => (
-          <button
+          <Button
             key={move.value}
-            type="button"
-            className={`button${move.primary && !summary ? "" : " button-quiet"}`}
+            variant={move.primary && !summary ? "default" : "secondary"}
             onClick={() => onAnswer({ ok: true, value: move.value })}
           >
             <Icon name={move.icon} />
             {move.label}
-          </button>
+          </Button>
         ))}
       </fieldset>
     );

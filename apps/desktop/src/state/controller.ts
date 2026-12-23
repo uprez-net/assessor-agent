@@ -203,6 +203,11 @@ export class AppController {
     }));
   }
 
+  /** Takes one notice off the screen. */
+  dismiss(id: number): void {
+    this.state.set((state) => ({ ...state, log: state.log.filter((entry) => entry.id !== id) }));
+  }
+
   answer(promptId: number, answer: GuiPromptAnswer): Promise<Reply> {
     return this.request({ request: "answerPrompt", promptId, answer });
   }

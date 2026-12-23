@@ -13,11 +13,12 @@ import {
   type ReviewState,
   refilter,
   refused,
+  resized,
   STATUS_FILTERS,
   type StatusFilter,
   selectedItem,
 } from "@aa/ui/pure";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { ControlList, LIST_ROWS } from "#src/screens/review/ControlList.tsx";
@@ -26,6 +27,8 @@ import { DecisionPanel } from "#src/screens/review/DecisionPanel.tsx";
 import { keyPressOf, typedIntoField } from "#src/screens/review/review-keys.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { AppController } from "#src/state/controller.ts";
+import { Button } from "#src/ui/button.tsx";
+import { NativeSelect } from "#src/ui/input.tsx";
 
 /** Records what the assessor did (P4): only these requests, sent by their own act, set an outcome. */
 export async function record(
@@ -76,6 +79,23 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
     setState(pressKey(cleared, { input: text }).state);
   };
   const item = selectedItem(state);
+  const onRows = useCallback((rows: number) => setState((was) => resized(was, rows)), []);
+  const region = useRef<HTMLElement>(null);
+  const ismId = item?.control.ismId;
+  const { mode } = state;
+  const step = mode.kind === "details" ? mode.step : mode.kind;
+  const drawn = useRef({ ismId, step });
+  useLayoutEffect(() => {
+    const before = drawn.current;
+    drawn.current = { ismId, step };
+    const el = region.current;
+    if (el === null || (before.ismId === ismId && before.step === step)) return;
+    // Another control, or a form that has just opened, is shown from its top.
+    if (before.ismId !== ismId || step !== "browse") el.scrollTop = 0;
+    // A step replaces what had the focus, so keep it here, where the review keys work.
+    if (before.step !== step && !el.contains(document.activeElement))
+      el.focus({ preventScroll: true });
+  }, [ismId, step]);
   return (
     // The review keys work anywhere on the screen but in a text field, as in the terminal app.
     // biome-ignore lint/a11y/noStaticElementInteractions: a keyboard scope for the review keys; every key also has a button
@@ -92,7 +112,7 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
       <div className="review-tools">
         <label className="field-inline">
           Status
-          <select
+          <NativeSelect
             value={state.filter.status}
             onChange={(e) =>
               setState(
@@ -108,11 +128,11 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
                 {status.replace("-", " ")}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="field-inline">
           Outcome
-          <select
+          <NativeSelect
             value={state.filter.outcome}
             onChange={(e) =>
               setState(
@@ -128,14 +148,14 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
                 {outcome}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <span role="status" className="table-count">
           {state.visible.length} of {state.items.length} controls
         </span>
-        <button type="button" className="button button-quiet" onClick={() => press({ input: "q" })}>
+        <Button variant="secondary" onClick={() => press({ input: "q" })}>
           Close review
-        </button>
+        </Button>
       </div>
       {state.message !== undefined && (
         <p className="review-message" role="status">
@@ -143,30 +163,41 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
         </p>
       )}
       <div className="review-body">
-        <ControlList state={state} onSelect={(cursor) => setState(moveTo(state, cursor))} />
-        <div>
+        <ControlList
+          state={state}
+          onSelect={(cursor) => setState(moveTo(state, cursor))}
+          onRows={onRows}
+        />
+        <div className="review-detail">
           {item === undefined ? (
             <EmptyState title="No control matches the filters" icon="search">
               Clear a filter or widen the search to see more controls.
             </EmptyState>
           ) : (
             <>
-              <div className="form-actions">
+              <div className="review-actions">
                 {ACTIONS.map((action) => (
-                  <button
+                  <Button
                     key={action.key}
-                    type="button"
-                    className={`button${action.key === "a" ? "" : " button-quiet"}`}
+                    variant={action.key === "a" ? "default" : "secondary"}
                     aria-keyshortcuts={action.key}
                     disabled={state.mode.kind !== "browse"}
                     onClick={() => press({ input: action.key })}
                   >
                     {action.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
-              <DecisionPanel state={state} press={press} type={type} />
-              <ControlPane item={item} />
+              <section
+                ref={region}
+                className="review-scroll"
+                aria-label="The selected control"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take keyboard focus (WCAG 2.1.1)
+                tabIndex={0}
+              >
+                <DecisionPanel state={state} press={press} type={type} />
+                <ControlPane item={item} />
+              </section>
             </>
           )}
         </div>
@@ -193,14 +224,9 @@ export function ReviewScreen() {
       <EmptyState
         title="Review the proposals"
         action={
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() => void app.run("review", {}, "Review")}
-          >
+          <Button disabled={busy} onClick={() => void app.run("review", {}, "Review")}>
             Open the review queue
-          </button>
+          </Button>
         }
       >
         Every control with a proposal or a decision. Accept, edit or reject each; the model only

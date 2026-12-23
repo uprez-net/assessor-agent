@@ -51,7 +51,7 @@ describe("the review screen", () => {
   test("1,200 controls draw a screenful of rows, each with its status in words", () => {
     const items = Array.from({ length: 1_200 }, (_, n) => item(n, n % 2 === 0));
     const html = renderToStaticMarkup(
-      <ControlList state={initialState(items, 10)} onSelect={noop} />,
+      <ControlList state={initialState(items, 10)} onSelect={noop} onRows={noop} />,
     );
     const rows = html.match(/class="review-row"/g) ?? [];
     expect(rows.length).toBeGreaterThan(0);

@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { dayOf, sizeText } from "#src/kit/format.ts";
 import { type IngestRun, summaryOf, wasAdded } from "#src/screens/evidence/IngestPanel.tsx";
 import { Library } from "#src/screens/evidence/Library.tsx";
-import { addedIds, flaggedPieces, lookReason } from "#src/screens/evidence/library.ts";
+import { addedIds, flaggedPieces, lookReason, typeWords } from "#src/screens/evidence/library.ts";
 import {
   checkBatches,
   KIND_LOOK,
@@ -47,6 +47,10 @@ describe("the evidence library", () => {
     expect(lookReason(item(1, { parseStatus: "needs_ocr" }))).toContain("OCR");
     expect(lookReason(item(1, { chunks: 0 }))).toBe("No text found");
     expect(lookReason(item(1))).toBeUndefined();
+  });
+  test("a file's type is in words, and a type with none keeps its media type (#287)", () => {
+    expect(typeWords("application/pdf")).toBe("PDF");
+    expect(typeWords("application/x-other")).toBe("application/x-other");
   });
   test("flagged pieces put back together are the chunk's text, whatever the flags", () => {
     fc.assert(
