@@ -19,7 +19,7 @@ its sign-off.
 | IRAP Common Assessment Framework (PDF) | v1.0, April 2025; replaces the IRAP Assessment Process Guide (July 2022) | <https://www.cyber.gov.au/sites/default/files/2025-04/IRAP%20common%20assessment%20framework.pdf> | What the controls matrix must hold, the outcome terms, evidence quality, assessment methods and degrees. Requirement IRAP-AR-0045 has assessors use ASD's report template. |
 | Cloud Security Assessment Report Template (Word) | V1.0, 6 July 2022 | <https://www.cyber.gov.au/sites/default/files/2023-03/Cloud-Security-Assessment-Report-Template-06-July-2022.docx> | The older cloud template. The 2025 template above has taken in its system and control-overview tables; kept here only to explain older reports. |
 | System Security Plan Annex Template (Excel) | December 2026, published with the ISM on 18 December 2026 | The ISM page on cyber.gov.au; copy provided by the product owner | The annex's columns and its lists of Responsibility, Implementation Status, Implementation Source and Assessment Outcome. `aa` reads an annex in this shape and writes a second matrix sheet in it ([decision 0012](decisions/0012-ism-december-2026-and-ssp-annex.md)). |
-| Cloud Controls Matrix (CCM, Excel) | Not confirmed | ASD's cloud services page says the latest CCM is on the ISM page | **Not retrieved.** cyber.gov.au refused this environment's network (17 December 2026) and its browser (23 December 2026), so the matrix file's own columns could not be read. See "Still open". |
+| Cloud Controls Matrix (CCM, Excel); file named "Cloud security controls matrix template" | December 2026 | The ISM page on cyber.gov.au; copy provided by the product owner (23 December 2026) | What a cloud assessment's matrix holds per control, and its Implementation Status list. `aa` reads a matrix in this shape (below, "ASD's Cloud Controls Matrix"). The Cloud Assessment and Authorisation guide (January 2024) describes its purpose but lists no columns. |
 
 Retrieved on 17 December 2026. The two Word templates and the framework PDF were read through a
 fetched copy, because direct downloads from cyber.gov.au were refused from the build
@@ -39,9 +39,10 @@ The answer is not clear enough to redistribute the files, so only this reference
   for personal, non-commercial or in-organisation use, and not on other websites.
 
 A public repository is "another website", and the current report template has no CC BY
-statement, so the files stay out. The December 2026 SSP annex template is not committed either;
-the code holds only its column names and the words of its lists, which it must match. Assessors download them from cyber.gov.au. If ASD's terms are
-confirmed as CC BY 4.0 for the templates, the files can be added under `docs/` with attribution
+statement, so the files stay out. Neither the December 2026 SSP annex template nor the December
+2026 Cloud Controls Matrix is committed either; the code holds only their column names and the
+words of their lists, which it must match. Assessors download them from cyber.gov.au. If ASD's
+terms are confirmed as CC BY 4.0 for the templates, the files can be added under `docs/` with attribution
 ("© Commonwealth of Australia, Australian Signals Directorate").
 
 ## Controls matrix: what ASD asks for and what we write
@@ -91,6 +92,43 @@ An annex an entity hands over in this template is read by its Assessment Outcome
 Comments columns, not its Implementation Status, and matrix lint accepts the template's outcome
 words and its principle rows (GOV-01 and the like).
 
+### ASD's Cloud Controls Matrix
+
+ASD's Cloud Controls Matrix (December 2026) is a workbook with an Info sheet, a "Principles"
+sheet (Function, Identifier, Topic, Description, then the provider and consumer columns below)
+and a "Controls" sheet with one row per ISM control: Guideline, Section, Topic, Identifier,
+Revision, Updated, NC, OS, P, S, TS, Description; three scoping columns (Administration
+Environment, Cloud Production - Common Controls, Cloud Production - Service Specific) pre-filled
+with ASD's guidance; Provider Responsibility, Implementation Status, Comments; and Consumer
+Responsibility, Consumer Implementation Required, Consumer Configuration Required, Comments.
+The Info sheet names the first Comments "Implementation Comments" (the assessor's comments on the
+status) and the second "Consumer Guidance".
+
+Its Implementation Status list is the assessor's outcome, in the framework's seven words written
+in title case: Not Assessed (the default, which must not remain when the assessment ends),
+Effective, Alternate Control, Ineffective, No Visibility, Not Implemented, Not Applicable. Consumer
+Implementation Required and Consumer Configuration Required take Not Assessed, Yes, No, Not
+Possible or Not Applicable.
+
+How `aa` reads a matrix in this shape (#225):
+
+| CCM column | What `aa` does with it |
+|---|---|
+| Identifier | The control id (principle rows, GOV-01 and the like, are not malformed ids) |
+| Topic | The control's title |
+| Implementation Status | The outcome; matrix lint accepts the title-case words as written |
+| Comments (the first) | The justification, read when the sheet has no justification column of its own |
+| Description | Not read: the ISM's own text |
+| Scoping columns, Provider Responsibility, Consumer Responsibility, Consumer Implementation Required, Consumer Configuration Required, Comments (the second) | Not read; no field in `aa` holds them |
+
+The template's headers are written on two lines in their cells ("Implementation" over
+"Status"). The spreadsheet and CSV parsers put every cell on one line, so such a header, or a
+Description on several lines, keeps its row whole (#225).
+
+`aa export` does not write a sheet in this shape: the second sheet follows the SSP annex template
+above. The CCM's provider and consumer split has no counterpart in the matrix `aa` writes beyond
+Responsibility and Provider.
+
 ## Report draft: ASD's sections and ours
 
 Our draft is a set of sections for the assessor to paste into ASD's template, not a finished
@@ -134,9 +172,6 @@ review in #161:
 
 ## Still open
 
-- **Controls matrix file.** Someone with access to cyber.gov.au downloads the current Cloud
-  Controls Matrix from the ISM page and checks its columns against the table above, as part of
-  the adviser's review in #161. This environment could not open it.
 - **Licence.** Confirm with ASD whether the 2025 templates are under CC BY 4.0 before committing
   them.
 - **Review.** The assessor adviser (@nabeel-w, see `.github/CODEOWNERS`) reviews this mapping;

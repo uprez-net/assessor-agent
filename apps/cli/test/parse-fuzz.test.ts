@@ -90,7 +90,8 @@ describe("memory through the compiled binary", () => {
       { mediaType: "text/csv", bytes },
       { command: COMMANDS.compiled, limits: { maxRssBytes: 200 * MB } },
     );
-    const expected = `1\t${field.replaceAll('""', '"').replaceAll("\r\n", "\n")}`;
+    // The field's line breaks are spaces in the row's text (#225).
+    const expected = `1\t${field.replaceAll('""', '"').replaceAll("\r\n", " ")}`;
     expect(result.ok && result.value.segments[1]?.text === expected).toBe(true);
   }, 30_000);
 });

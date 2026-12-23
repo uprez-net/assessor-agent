@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { unwrap } from "@aa/store/testing";
-import { proposeColumnMapping } from "#src/control-columns.ts";
+import { controlIdColumn, proposeColumnMapping } from "#src/control-columns.ts";
 import { controlMatrix } from "#src/rules/control-matrix.ts";
 import { document, inputOf, workbook } from "./support.ts";
 
@@ -82,6 +82,32 @@ describe("proposed column mapping", () => {
       status: "Assessment outcome",
       evidence: "Evidence ref",
     });
+  });
+
+  test("ASD's cloud controls matrix: the first Comments column is the justification (#225)", () => {
+    const ccm = [
+      "Guideline",
+      "Topic",
+      "Identifier",
+      "Description",
+      "Provider Responsibility",
+      "Implementation Status",
+      "Comments",
+      "Consumer Responsibility",
+      "Consumer Implementation Required",
+      "Comments",
+    ];
+    expect(proposeColumnMapping(ccm)).toEqual({
+      controlId: "Identifier",
+      title: "Topic",
+      status: "Implementation Status",
+      justification: "Comments",
+    });
+    expect(controlIdColumn(ccm)).toBe(2);
+    // A sheet that names its justification keeps that column, wherever Comments stands.
+    expect(
+      proposeColumnMapping(["Control", "Comments", "Status", "Justification"]).justification,
+    ).toBe("Justification");
   });
 
   test("a plain ID column is not taken for control ids", () => {
