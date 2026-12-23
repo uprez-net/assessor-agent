@@ -226,18 +226,16 @@ export function controlRows(document: RuleDocument, input: RuleInput): ControlRo
  */
 function firstTableWins(tables: readonly ControlRow[][]): ControlRow[] {
   const nameOf = (row: ControlRow) => row.ismId ?? row.writtenAs;
-  const rank = (rows: readonly ControlRow[], name: string): number =>
-    Math.max(
-      ...rows
-        .filter((row) => nameOf(row) === name)
-        .map((row) => (row.cells.status !== "" ? 2 : row.mapped.has("status") ? 1 : 0)),
-    );
   const chosen = new Map<string, { index: number; rank: number }>();
   tables.forEach((rows, index) => {
-    for (const name of new Set(rows.map(nameOf))) {
+    const ranks = new Map<string, number>();
+    for (const row of rows) {
+      const rank = row.cells.status !== "" ? 2 : row.mapped.has("status") ? 1 : 0;
+      ranks.set(nameOf(row), Math.max(rank, ranks.get(nameOf(row)) ?? 0));
+    }
+    for (const [name, rank] of ranks) {
       const earlier = chosen.get(name);
-      const here = rank(rows, name);
-      if (earlier === undefined || here > earlier.rank) chosen.set(name, { index, rank: here });
+      if (earlier === undefined || rank > earlier.rank) chosen.set(name, { index, rank });
     }
   });
   return tables.flatMap((rows, index) =>
