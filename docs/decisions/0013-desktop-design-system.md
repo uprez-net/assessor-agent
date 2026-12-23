@@ -1,7 +1,7 @@
-# 0013: One design system for the desktop app, on shadcn's conventions without its packages
+# 0013: One design system for the desktop app, on shadcn/ui and Tailwind
 
-- **Status:** proposed (for the product owner, 23 December 2026)
-- **Tracking:** epic #289, issues #283 to #288 and #290 (milestone v0.6.2)
+- **Status:** accepted (product owner, 23 December 2026: shadcn/ui's packages approved)
+- **Tracking:** epic #289, issues #283 to #288, #290 and #292 (milestone v0.6.2)
 
 ## Context
 
@@ -9,8 +9,8 @@ The desktop app's look grew in layers: six stylesheets that override each other,
 
 ## Options weighed
 
-1. **Add shadcn/ui.** It is copied-in source, but the source needs Tailwind and a build step for it, `radix-ui`, `class-variance-authority`, `clsx`, `tailwind-merge` and `tw-animate-css`. Each is a new dependency to approve and audit. Several Radix parts (select, scroll area, the dialog's scroll lock) also add `<style>` elements while running, which the app's `style-src 'self'` policy blocks; allowing them would weaken decision 0010's security model.
-2. **Follow shadcn's conventions on the app's own components.** Same token roles, control variants and component anatomy, drawn with native `<dialog>`, `<select>` and `<details>`. No dependency, no policy change. Chosen.
+1. **Add shadcn/ui.** Its components are copied into the repo and styled with Tailwind. Chosen: the product owner approved the packages. The first step (#291) put its token roles and control anatomy on the app's own components; #292 moves the controls onto the real ones.
+2. **Follow shadcn's conventions only.** No dependency, but every control stays hand-written. Kept as the first step.
 3. **Leave the layers and patch the faults.** The next screen would add another layer. Rejected.
 
 ## Decision
@@ -35,6 +35,19 @@ The desktop app's look grew in layers: six stylesheets that override each other,
 - **Nothing floats over a control.** Notices are part of the layout and are dismissed by hand.
 - `test/contrast.test.ts` holds every theme to WCAG 2.2 AA, and allows no colour outside `app.css`.
 
-## If shadcn/ui is wanted later
+## The packages (approved 23 December 2026)
 
-The token roles already match, so its components could replace the app's own one at a time. That needs approval for the packages above and an answer for the run-time `<style>` elements, such as a nonce, that keeps `style-src` strict.
+| Dependency | Pinned version | Licence | Where |
+|---|---|---|---|
+| `radix-ui` | 1.9.1 | MIT | desktop webview (`apps/desktop/src/ui`) |
+| `class-variance-authority` | 0.7.1 | Apache-2.0 | desktop webview |
+| `clsx` | 2.1.1 | MIT | desktop webview |
+| `tailwind-merge` | 3.7.3 | MIT | desktop webview |
+| `tailwindcss` | 4.3.5 | MIT | build only (`tools/build/src/tailwind.ts`) |
+| `tw-animate-css` | 1.5.0 | MIT | build only |
+
+`tools/checks/src/approved.ts` lists them.
+
+- **Tailwind is compiled by its core package**, plain JavaScript, as a step of the existing Bun build. `@tailwindcss/cli` and `bun-plugin-tailwind` load native binaries, which this repo does not allow.
+- **The content security policy does not change.** `style-src 'self'` stays, with no nonce. Radix's select, scroll area and modal scroll lock add `<style>` elements while they run, so the app does not use them: selects, checkboxes and dialogs are the native elements in shadcn's style, and popovers are not modal.
+- **One source of colour.** `styles/index.css` gives shadcn's colour names to the tokens in `app.css`. The app's own sheets sit in a layer below the utilities; a test fails if one of their class names is also a Tailwind utility.

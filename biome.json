@@ -16,10 +16,19 @@
   "javascript": {
     "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
   },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": ["Input", "Textarea", "NativeSelect", "Checkbox", "Radio"]
+          }
+        }
+      },
       "security": { "noGlobalEval": "error" },
       "suspicious": { "noExplicitAny": "error" },
       "style": { "useImportType": "error", "noNonNullAssertion": "error" }
