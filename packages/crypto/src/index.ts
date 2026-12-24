@@ -44,6 +44,7 @@ export {
   kekEntryName,
   type SecretsApi,
 } from "#src/keychain.ts";
+export { verifyMinisign } from "#src/minisign.ts";
 export { randomBytes } from "#src/random.ts";
 export { isRecoveryCode } from "#src/recovery-code.ts";
 export {
