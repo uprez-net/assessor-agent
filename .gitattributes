@@ -4,3 +4,6 @@ packages/eval/fixtures/** -text
 packages/assets/src/ism/** -text
 # Installer golden files are compared byte for byte with the generators' output.
 tools/release/test/fixtures/installer/** -text
+# Signed release checksums: the signature covers the exact bytes.
+apps/cli/test/fixtures/update/** -text
+packages/crypto/test/fixtures/minisign/** -text

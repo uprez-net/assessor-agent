@@ -73,17 +73,35 @@ pull request whose tree (the files, byte for byte) has one runs nothing again. I
 - The release pull request from `staging` into `main` has the tree `staging` already passed, so it
   runs only its changelog check; the required smoke jobs start and skip every step, because a
   skipped matrix job would not report the names `main`'s ruleset requires.
+- While a release pull request is open, a merge into `staging` with a new tree starts two runs on
+  one commit, the push's and the pull request's, and both check it. Neither may defer to the
+  other: a run that skips reports `verify` as passed, and on that commit `main`'s ruleset would
+  read it as the release's own check.
 
 Markers come only from runs of this repo's own branches, never a fork's. A re-run (attempt 2 or
 later) and a manual run never skip. A newer push to a pull request or to `staging` cancels the
 older run, whose changes the newer commit carries.
+
+## A release is rehearsed once
+
+The Release workflow takes about 20 minutes on some 30 runners, so each stage runs only what no
+other stage has done:
+
+| Stage | Release workflow |
+|---|---|
+| Pull request into `staging` | A dry run only when it changes the release pipeline (`tools/release`, `tools/build`, `release.yml`, `release-sign.yml`; not their tests). A version bump or a new dependency changes `bun.lock` and starts the workflow, which stops after `scope`. |
+| Release pull request into `main` | One dry run of the tree to be released: two clean builds, the bundle and installer checks on every platform. Skipped when that tree already passed one (`release-passed-<tree>`). |
+| Tag run, after the merge | Builds, checks, signs and attaches, always in full, because these are the files users get. It does not repeat `bun run verify` when CI passed on the same tree (`ci-passed-<tree>`); with no marker, or on a re-run, it does. |
+
+A pull request into `main` starts a new dry run for each merge into `staging` while it is open, and
+cancels the older one. Open it when the release is complete to spend one run on it.
 
 ## Workflows
 
 | Workflow | Runs on | Skips |
 |---|---|---|
 | CI (`ci.yml`) | Pull requests into `staging` and `main`, pushes to `staging`, nightly, by hand | As above. Merges into `main` start no run, because the release pull request was checked on the same tree. |
-| Release (`release.yml`) | `v*` tags, pull requests that touch release tooling, nightly, by hand | A pull request run does not repeat `bun run verify`, which CI runs on the same tree. |
+| Release (`release.yml`) | `v*` tags, the release pull request, pull requests that change the release pipeline, nightly, by hand | [A release is rehearsed once](#a-release-is-rehearsed-once). No run repeats `bun run verify` on a tree CI passed. |
 | LLM contract (`llm-contract.yml`) | Pushes to `staging` and pull requests that touch `packages/llm`, `packages/core`, `bun.lock` or the workflow; nightly; by hand | Path filters on the triggers, and a tree that already passed (`llm-contract-passed-<tree>`). |
 | Ollama on Windows arm64 (`ollama-arm64.yml`, #76) | Pull requests that touch the workflow; by hand. No schedule: it downloads about 1.5 GB | Path filter on the pull request trigger. |
 | Evaluation, GPU tuning, platform spike | By hand only: no model-backed run starts on a schedule (#144), so none spends API quota unasked | Unchanged. |

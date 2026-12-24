@@ -1,19 +1,16 @@
 import { posix } from "node:path";
+import { DISPLAY_NAME, HOMEPAGE, LINUX_PACKAGE, PRODUCT_NAME } from "@aa/core";
 import type { Target } from "@aa/tools-build/targets";
 import { epochToIso } from "#src/epoch.ts";
 import {
   binaryInRoot,
-  DISPLAY_NAME,
   foldersOf,
-  HOMEPAGE,
   isMusl,
-  LINUX_PACKAGE,
   modeOf,
   PUBLISHER,
   SUMMARY,
   UNSIGNED_NOTE,
 } from "#src/installer/layout.ts";
-import { PRODUCT_NAME } from "#src/version.ts";
 
 /** The Linux package formats nfpm builds from the one configuration below. */
 export type LinuxPackageFormat = "deb" | "rpm" | "apk";

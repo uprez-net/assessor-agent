@@ -20,6 +20,7 @@ import {
 import { OpenEngagement } from "#src/screens/home/OpenEngagement.tsx";
 import { RecoveryCode } from "#src/screens/home/RecoveryCode.tsx";
 import { RecoveryUnlock } from "#src/screens/home/RecoveryUnlock.tsx";
+import { UpdateBanner } from "#src/screens/home/UpdateBanner.tsx";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
 import { Button } from "#src/ui/button.tsx";
 
@@ -115,6 +116,7 @@ export function HomeScreen() {
           onReport={() => app.go("system")}
         />
       ))}
+      <UpdateBanner />
       <OpenEngagement />
       {openId === null && <GetStarted />}
       <section className="panel" aria-label="Engagements">

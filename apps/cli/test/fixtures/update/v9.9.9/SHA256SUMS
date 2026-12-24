@@ -1,0 +1,16 @@
+dc03a9e0fdf854da7b8efdb697931585b80d4188a64d127fd2167892b6261b57  assessor-agent-9.9.9-darwin-arm64.pkg
+3913d4bed94a774cea79fed58772d00431e0dd35e4cf8464817dfb186adc056c  assessor-agent-9.9.9-darwin-x64.pkg
+e92053715bb6fe8c5d1d33f786071f8fef1e8b185ed887bb3c3c6eec20113865  assessor-agent-9.9.9-linux-arm64-install.sh
+f47bb515f6661aa17218703adfdfb4a03d708219561761f0cb8181200890b581  assessor-agent-9.9.9-linux-arm64-musl-install.sh
+6eca42e835cf73b601d5b775ccfa641e7e3ea2dff9fb7548ac532e03d05cf693  assessor-agent-9.9.9-linux-arm64-musl.apk
+14fb017f74c63928b0b1e4483abf781f3ef4343c84f42ab13c0fbddd937f03d2  assessor-agent-9.9.9-linux-arm64.deb
+5f75d3d14ab3f1647fbc4c9568cb5f57b6acff6a3b420237e34c0488ab8dd40b  assessor-agent-9.9.9-linux-arm64.rpm
+bb2d0fabd2d83a52ccbb4ad17645f0c781489f2293ca01f89f5a7f2f0dca87d3  assessor-agent-9.9.9-linux-x64-install.sh
+711d10ce1aa93ab7edb59318859772cc0d43004f042ac31feac1236ba7adfcc0  assessor-agent-9.9.9-linux-x64-musl-install.sh
+81b379c7e836ab9f5ce18e9a5586a60ec80e1c9041de6c82dbdadfc64d79d503  assessor-agent-9.9.9-linux-x64-musl.apk
+5661f1dad0e45c6479df5652b579452952320a978d7a7f5d614fcba17e72b283  assessor-agent-9.9.9-linux-x64.deb
+d87ebccefd928cb763745a85201d994b6d35ff01423c5e3939b82faae4cba27b  assessor-agent-9.9.9-linux-x64.rpm
+ba8aecb76117b3240de8923b0dc9c5ddadc4c538e9bc5fce6484465d15c01de1  assessor-agent-9.9.9-windows-arm64.msi
+4736da6181a0a089bab4208c17c182d7de2990069f1bb882b129f21475f91ef8  assessor-agent-9.9.9-windows-x64.msi
+30cfd81bd920e330a9967dc6b932dd7e4b433fbc7ea220f6a9f561553dc8cb31  assessor-agent-desktop-9.9.9-linux-x64.deb
+328dabba0d993c5a6154d6fc2bcd0dd8ac56b30cfa931e459b2dda702c0c4f8e  assessor-agent-desktop-9.9.9-linux-x64.rpm

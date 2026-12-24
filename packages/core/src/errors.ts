@@ -23,12 +23,14 @@ export const AaErrorCode = z.enum([
   "SECURITY_TAMPER_DETECTED",
   "SECURITY_DECRYPT_FAILED",
   "SECURITY_LIMIT_EXCEEDED",
+  "SECURITY_UPDATE_REFUSED",
   "INTERNAL_UNEXPECTED",
   "INTERNAL_PARSE_FAILED",
   "INTERNAL_IO",
   "INTERNAL_KEYCHAIN_UNAVAILABLE",
   "INTERNAL_MODEL_UNAVAILABLE",
   "INTERNAL_MODEL_REPLY_INVALID",
+  "INTERNAL_UPDATE_FAILED",
 ] as const satisfies readonly `${ErrorGroup}_${string}`[]);
 export type AaErrorCode = z.infer<typeof AaErrorCode>;
 

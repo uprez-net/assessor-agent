@@ -3,11 +3,12 @@ import { HelpSheet } from "#src/kit/AppDialogs.tsx";
 import { Gallery } from "#src/kit/Gallery.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
+import { UpdatePanel } from "#src/screens/system/UpdatePanel.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import { Button } from "#src/ui/button.tsx";
 
 /**
- * System (P14-T15): the installation checks of `aa doctor`, the issue report of `aa support` (no
+ * System (P14-T15): updates (decision 0014), the installation checks of `aa doctor`, the issue report of `aa support` (no
  * client data; nothing is sent from the app), help (the glossary and setup again, #258), the keys
  * and commands, and the versions. The kit's
  * gallery is here too, for checking the look in each theme.
@@ -18,6 +19,7 @@ export function SystemScreen() {
   const [gallery, setGallery] = useState(false);
   return (
     <>
+      <UpdatePanel />
       <ActionPanel
         actionId="doctor"
         submitLabel="Check this computer"
@@ -53,7 +55,7 @@ export function SystemScreen() {
         <h2 className="panel-title">About</h2>
         <p>
           Assessor Agent {engine.appVersion ?? ""}, engine {engine.sidecarVersion ?? "not running"}.
-          No telemetry and no update check.
+          No telemetry. Updates are looked for only when you ask, or at start if Settings says so.
         </p>
         <div className="form-actions">
           <Button variant="secondary" onClick={() => app.openDialog({ kind: "about" })}>

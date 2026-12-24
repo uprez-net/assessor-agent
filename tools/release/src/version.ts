@@ -1,9 +1,6 @@
 /** Where the release version lives: the CLI's package.json (see apps/cli/src/version.ts). */
 export const VERSION_MANIFEST = "apps/cli/package.json";
 
-/** The product name used in release metadata. */
-export const PRODUCT_NAME = "assessor-agent";
-
 export type VersionCheck =
   | { readonly ok: true; readonly version: string }
   | { readonly ok: false; readonly message: string };

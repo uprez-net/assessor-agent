@@ -9,6 +9,7 @@ import { assessorName } from "#src/review/run.ts";
 import { ASSESSOR_KEY } from "#src/tui/action.ts";
 import { chat, forgetTurns } from "#src/tui/chat.ts";
 import { NEEDS_ENGAGEMENT } from "#src/tui/session.ts";
+import { checkUpdates } from "#src/update/flow.ts";
 
 export const NO_ACTION = aaError("USER_NOT_FOUND", "There is no such action");
 export const NO_PROMPT = aaError("USER_CONFLICT", "That question is no longer asked");
@@ -132,6 +133,11 @@ export const GUI_HANDLERS: Readonly<Record<GuiRequest["request"], Handler>> = {
   "evidence.check": on<"evidence.check">(async (request, context) => {
     const items = await checkEvidencePaths(request.paths);
     context.options.emit({ event: "evidenceChecks", requestId: context.id, items });
+  }),
+  "update.check": on<"update.check">(async (_request, context) => {
+    const checked = await checkUpdates(context.deps.updates, context.ending);
+    if (!checked.ok) return context.fail(checked.error);
+    context.options.emit({ event: "update", requestId: context.id, report: checked.value });
   }),
   setIdleMinutes: on<"setIdleMinutes">(async (request, context) =>
     context.session.setIdleMinutes(request.minutes),

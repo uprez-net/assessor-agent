@@ -4,7 +4,9 @@ import type {
   GuiEventOf,
   GuiPromptAnswer,
   PlainDate,
+  UpdateReport,
 } from "@aa/core";
+import { UpdateReport as UpdateReportSchema } from "@aa/core";
 import { EngineClient, eventOf, type Reply, type Request, resultData } from "#src/engine/client.ts";
 import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
 import type { SetupChoice } from "#src/screens/setup/setup-view.ts";
@@ -49,6 +51,7 @@ export interface UiState {
     | { readonly kind: "glossary"; readonly term?: string }
     | { readonly kind: "engineStopped" }
     | { readonly kind: "closeWhileWorking" }
+    | { readonly kind: "updated"; readonly version: string }
     | { readonly kind: "destroy"; readonly engagementId: string }
     | null;
   readonly engagements: readonly GuiEngagementEntry[];
@@ -62,6 +65,10 @@ export interface UiState {
   readonly inlineSetup: boolean;
   /** The provider setup found, for the new engagement wizard to start from (#260). */
   readonly wizardStart: SetupChoice | null;
+  /** What the last check for updates found (decision 0014). */
+  readonly update: UpdateReport | null;
+  /** Home's update banner was put away for this session. */
+  readonly updateHidden: boolean;
 }
 
 /** What one action run caused: the reply, and the blocks of output it added. */
@@ -104,10 +111,17 @@ export class AppController {
       ran: null,
       inlineSetup: false,
       wizardStart: null,
+      update: null,
+      updateHidden: false,
     });
     this.client.subscribe((event) => {
       this.state.set((state) => applyEvent(state, event, this.#now()));
       if (event.event === "locked") this.#afterLock(event);
+      if (event.event === "update") this.#updateFound(event.report);
+      if (event.event === "result" && event.actionId === "update") {
+        const report = UpdateReportSchema.safeParse(event.data);
+        if (report.success) this.#updateFound(report.data);
+      }
     });
     transport.onStatus((status) => this.#onStatus(status));
     transport.onMenu((id) => this.menu(id));
@@ -136,6 +150,13 @@ export class AppController {
     await this.request({ request: "setIdleMinutes", minutes: this.settings.get().idleMinutes });
     await this.request({ request: "listActions" });
     await this.refreshEngagements();
+    // Not awaited, and a failure is not worth a word at start: the assessor did not ask just now.
+    if (this.settings.get().checkUpdates) void this.checkUpdates();
+  }
+
+  /** Asks GitHub for newer releases; what it found goes to the Updates panel and Home. */
+  checkUpdates(): Promise<Reply> {
+    return this.request({ request: "update.check" });
   }
 
   request(request: Request): Promise<Reply> {
@@ -268,6 +289,18 @@ export class AppController {
   async restartEngine(): Promise<void> {
     this.openDialog(null);
     await this.boot();
+  }
+
+  /**
+   * A check's report, or how an update ended: on Windows the installer waits for the app to close,
+   * so it closes itself; elsewhere the new version starts with the next launch.
+   */
+  #updateFound(report: UpdateReport): void {
+    this.ui.set((ui) => ({ ...ui, update: report }));
+    if (report.outcome === "started") this.quit();
+    if (report.outcome === "installed" && report.latest !== null) {
+      this.openDialog({ kind: "updated", version: report.latest });
+    }
   }
 
   #afterLock(event: GuiEventOf<"locked">): void {

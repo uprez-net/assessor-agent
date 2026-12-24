@@ -17,6 +17,7 @@ import { warningText } from "#src/tui/deps.ts";
 import { headerOf } from "#src/tui/header.ts";
 import { tuiPrompter } from "#src/tui/prompter.ts";
 import { createSession, type Session } from "#src/tui/session.ts";
+import { installUpdate } from "#src/update/flow.ts";
 
 export interface GuiOptions {
   readonly deps: CommandDeps;
@@ -37,6 +38,8 @@ export interface RequestContext {
   readonly options: GuiOptions;
   readonly review: ReturnType<typeof guiReview>;
   readonly app: AppControls;
+  /** Aborted when the sidecar shuts down, so a request in the background never holds it open. */
+  readonly ending: AbortSignal;
   /** Where `report` sends a result as data, tagged with `actionId`. */
   target(actionId: string): ReportTarget;
   fail(error: AaError): void;
@@ -88,6 +91,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
   bridgeStore(store, emit);
   let lockReason: GuiLockReason = "user";
   let exiting = false;
+  const ending = new AbortController();
   /** True while a request that is not a control request is being handled: one at a time. */
   let inHand = false;
   const names = new Map<string, string>();
@@ -162,6 +166,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
   function shutdown(): void {
     if (exiting) return;
     exiting = true;
+    ending.abort();
     store.cancelDialogs();
     review.close();
     session.runner.cancel();
@@ -177,6 +182,16 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     switchEngagement: () => lockLater("switch"),
     destroyEngagement: () => lockLater("destroy"),
     showView: async () => undefined,
+    installUpdate: (ready, ended) =>
+      session.later(async () => {
+        await lockAs("user");
+        await session.runner.run(`Installing version ${ready.version}`, false, async (work) => {
+          work.stage("Running the installer, which may ask for an administrator's password");
+          const { dataRoot, deps: host } = options;
+          const run = { asks: "dialog", dataRoot, env: host.env } as const;
+          ended(await installUpdate(ready, host.updates, run));
+        });
+      }),
     quit: shutdown,
   };
 
@@ -188,6 +203,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     options,
     review,
     app,
+    ending: ending.signal,
     target: (actionId) => ({
       store,
       results: (title, value) =>

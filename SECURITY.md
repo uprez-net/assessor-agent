@@ -21,9 +21,11 @@ Out of scope, as stated in the threat model: malware already running as the asse
 The installers (`.msi`, `.pkg`, `.deb`, `.rpm`, `.apk`, `install.sh`) are **not code-signed yet**: there is no Authenticode or Apple Developer ID Installer certificate, so Windows and macOS report the publisher as unverified, and `pkgutil --check-signature` or `Get-AuthenticodeSignature` show no signature. Until they are signed, check every download against the release's `SHA256SUMS` and, when the release carries it, check `SHA256SUMS` itself with minisign:
 
 ```sh
-minisign -Vm SHA256SUMS -x SHA256SUMS.minisig -P <the project's published public key>
+minisign -Vm SHA256SUMS -x SHA256SUMS.minisig -P U0zzoYJGNULHmAfnC1Ve8FYRkVrNxa9ZXtF1l0rrO/y1vyVL/QBQNeXc
 sha256sum --check --ignore-missing SHA256SUMS
 ```
+
+That is the project's release key: minisign 2 (SLH-DSA), key id `98C742354682A1F3`. Verifying needs minisign 2.0 or later. `aa update` does both checks itself, with the same key built in, and installs nothing that fails them ([decision 0014](docs/decisions/0014-in-app-updates.md)).
 
 `install.sh` also checks its own payload against a SHA-256 it carries and refuses to install on a mismatch. Once installers are signed, `docs/install.md` will show how to check the Authenticode signature (`Get-AuthenticodeSignature`) and the macOS signature and notarisation (`pkgutil --check-signature`, `spctl --assess --type install`). Report a download whose checksum does not match as a vulnerability.
 

@@ -21,7 +21,7 @@ describe("the app's own settings", () => {
     saveSettings(storage, { ...DEFAULT_SETTINGS, idleMinutes: 30 });
     expect(Object.keys(storage.data)).toEqual([SETTINGS_KEY]);
     expect(Object.keys(JSON.parse(storage.data[SETTINGS_KEY] ?? "{}")).sort()).toEqual(
-      ["dataDir", "idleMinutes", "setupDone", "textSize", "theme"].sort(),
+      ["checkUpdates", "dataDir", "idleMinutes", "setupDone", "textSize", "theme"].sort(),
     );
   });
 

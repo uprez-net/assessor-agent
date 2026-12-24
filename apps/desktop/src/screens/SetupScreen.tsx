@@ -95,10 +95,10 @@ export function SetupScreen() {
             findings, with every claim tied to a quote you can check.
           </p>
           <p>
-            Nothing leaves this computer except calls to the model server you choose. There is no
-            telemetry and no update check. Setup checks the model server, the models, the OS
-            keychain and the installation; it stores nothing, and each engagement records its own
-            choices when you create it.
+            Nothing leaves this computer except calls to the model server you choose and, only when
+            you ask or turn it on, a check of GitHub for a newer version. There is no telemetry.
+            Setup checks the model server, the models, the OS keychain and the installation; it
+            stores nothing, and each engagement records its own choices when you create it.
           </p>
           <div className="setup-footer">
             <Button disabled={busy} onClick={() => void start("")}>

@@ -21,6 +21,7 @@ export const CliCommand = z.enum([
   "destroy",
   "model",
   "support",
+  "update",
   "__parse",
   "__gui",
 ]);

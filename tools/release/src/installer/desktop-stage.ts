@@ -1,15 +1,9 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DESKTOP_NAME, MACOS_APP } from "@aa/core";
 import type { Target } from "@aa/tools-build/targets";
 import { inRealDist, ReleaseError, readProduct, say } from "#src/context.ts";
-import {
-  DESKTOP_NAME,
-  desktopProgram,
-  hasDesktop,
-  infoPlist,
-  LINUX_ICON,
-  MACOS_APP,
-} from "#src/installer/desktop.ts";
+import { desktopProgram, hasDesktop, infoPlist, LINUX_ICON } from "#src/installer/desktop.ts";
 
 /** Where `release desktop` lays out each target's app, and `release installer --desktop` reads it. */
 export const DESKTOP_STAGE_DIR = "dist/desktop";

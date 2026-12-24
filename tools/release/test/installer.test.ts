@@ -1,17 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, lstatSync, mkdtempSync, readlinkSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DESKTOP_CHOICES_XML, installerFile } from "@aa/core";
+import { REPO_ROOT } from "@aa/tools-build/run";
 import { TARGETS } from "@aa/tools-build/targets";
 import fc from "fast-check";
 import { installShHeader } from "#src/installer/install-sh.ts";
-import {
-  foldersOf,
-  formatsOf,
-  installerFile,
-  modeOf,
-  payloadPaths,
-} from "#src/installer/layout.ts";
+import { foldersOf, formatsOf, modeOf, payloadPaths } from "#src/installer/layout.ts";
 import { gzipStable, splitPath, type TarFile, tarOf } from "#src/installer/tar.ts";
 
 const POSIX = process.platform !== "win32";
@@ -50,6 +46,12 @@ describe("installer layout (decision 0009)", () => {
       "bun-linux-x64/aa",
       "third-party/alpha/LICENSE",
     ]);
+  });
+
+  test("aa update asks for the desktop app in a .pkg as the documented choices file does", () => {
+    const file = readFileSync(join(REPO_ROOT, "tools/release/macos/desktop-choices.xml"), "utf8");
+    const body = (xml: string) => xml.slice(xml.indexOf("<!DOCTYPE"));
+    expect(body(DESKTOP_CHOICES_XML)).toBe(body(file));
   });
 
   test("only the binary and scripts are executable", () => {

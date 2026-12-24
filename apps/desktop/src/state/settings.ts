@@ -20,6 +20,8 @@ export const Settings = z.strictObject({
   idleMinutes: IdleMinutes,
   /** The data folder, as `--data-dir`; empty for the default. */
   dataDir: z.string().max(4_096),
+  /** Ask GitHub for a newer version once each time the app starts; off by default. */
+  checkUpdates: z.boolean(),
   /** True once first-run setup has been finished or skipped. */
   setupDone: z.boolean(),
 });
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   textSize: "normal",
   idleMinutes: 15,
   dataDir: "",
+  checkUpdates: false,
   setupDone: false,
 };
 
