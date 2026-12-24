@@ -9,6 +9,10 @@ import { createInto, destroyFlow, unlockInto } from "#src/tui/lifecycle.ts";
 import { afterFailedUnlock, type Next, pickEngagement, unlockMenu } from "#src/tui/picker.ts";
 import { createSession } from "#src/tui/session.ts";
 import { type GuidedSetup, guidedSetup } from "#src/tui/setup-flow.ts";
+import { checksAtStart } from "#src/update/check.ts";
+import type { ReadyUpdate } from "#src/update/download.ts";
+import { checkUpdates } from "#src/update/flow.ts";
+import { updateNotice } from "#src/update/render.ts";
 
 export interface TuiOptions {
   readonly dataRoot: string;
@@ -25,6 +29,8 @@ export interface TuiApp {
   readonly controller: ShellController;
   /** Starts at the picker, or unlocks `--engagement`; the app then runs until it is closed. */
   start(): void;
+  /** The verified update whose installer runs once the app has closed, if one was accepted. */
+  pendingUpdate(): ReadyUpdate | null;
 }
 
 export const PLACEHOLDER = "Ask about the evidence, or type / for commands";
@@ -38,6 +44,10 @@ export const PLACEHOLDER = "Ask about the evidence, or type / for commands";
  */
 export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiOptions): TuiApp {
   let viewDone: (() => void) | null = null;
+  let pending: ReadyUpdate | null = null;
+  /** The opt-in check at start: its notice, shown again when an unlock clears the screen. */
+  let newer: string | null = null;
+  const closing = new AbortController();
 
   const notice = (text: string, tone: "warning" | "error" | "info" = "info") =>
     void store.append({ kind: "notice", text, tone });
@@ -96,6 +106,7 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     if (engagement.keychainError !== null) {
       notice(`The OS keychain did not unlock it: ${engagement.keychainError.message}`, "warning");
     }
+    if (newer !== null) notice(newer);
     session.enter(engagement, engagementName);
   }
 
@@ -143,7 +154,17 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     await home(destroyed ? { kind: "pick" } : await unlockMenu(store, id, "Not destroyed."));
   }
 
+  /** Asks GitHub once, only when `AA_UPDATE_CHECK=1`; a failure is not worth a word at start. */
+  async function checkAtStart(): Promise<void> {
+    if (!checksAtStart(deps.env)) return;
+    const checked = await checkUpdates(deps.updates, closing.signal);
+    if (!checked.ok || checked.value.status !== "available" || store.get().closed) return;
+    newer = updateNotice(checked.value);
+    notice(newer);
+  }
+
   async function quitNow(): Promise<void> {
+    closing.abort();
     store.cancelDialogs();
     work.cancel();
     await session.lockNow("exit");
@@ -159,6 +180,10 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     switchEngagement: () => session.later(switchNow),
     destroyEngagement: () => session.later(destroyNow),
     showView,
+    installUpdate(ready) {
+      pending = ready;
+      quit();
+    },
     quit,
   };
 
@@ -220,6 +245,7 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     controller,
     start() {
       showNoEngagement();
+      void checkAtStart();
       if (options.setup !== undefined) return void setupThenHome(options.setup);
       const first: Next =
         options.engagement === undefined
@@ -227,5 +253,6 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
           : { kind: "open", id: options.engagement, method: "any" };
       void home(first);
     },
+    pendingUpdate: () => pending,
   };
 }

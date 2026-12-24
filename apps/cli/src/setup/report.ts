@@ -68,7 +68,7 @@ export function renderSetupText(report: SetupReport): string {
   const { server } = report;
   const lines = [
     `aa setup ${report.version}: installed in ${report.installedAt}`,
-    "Nothing leaves this machine: no telemetry, no update check.",
+    "Nothing leaves this machine: no telemetry, and updates are looked for only when you run aa update.",
     `model server: ${server.provider} at ${server.endpoint}: ${server.status} (${server.detail})`,
     `chat model: ${report.chatModel ?? "not chosen"}`,
     `embeddings model: ${report.embeddingsModel ?? "not chosen"}`,

@@ -2,6 +2,8 @@ import type { AaError, Result } from "@aa/core";
 import type { ActionSpec, FieldValues, ShellStore, ShellView } from "@aa/ui";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
+import type { ReadyUpdate } from "#src/update/download.ts";
+import type { UpdateOutcome } from "#src/update/flow.ts";
 
 /** The work in hand, as an action reports it: its stages, its progress and its stop signal. */
 export interface Work {
@@ -27,6 +29,11 @@ export interface AppControls {
   destroyEngagement(): void;
   /** Shows the review screen in place of the conversation until the assessor closes it. */
   showView(view: ShellView): Promise<void>;
+  /**
+   * Locks the engagement, then runs a verified update's installer: the terminal app closes first
+   * and leaves it the terminal; the desktop app waits for it and hears how it `ended`.
+   */
+  installUpdate(ready: ReadyUpdate, ended: (result: Result<UpdateOutcome>) => void): void;
   /** Locks the engagement (reason exit) and closes the app. */
   quit(): void;
 }

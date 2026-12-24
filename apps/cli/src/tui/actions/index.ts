@@ -8,6 +8,7 @@ import { OUTPUT_ACTIONS } from "#src/tui/actions/outputs.ts";
 import { RFI_ACTIONS } from "#src/tui/actions/rfi.ts";
 import { SETUP_ACTION } from "#src/tui/actions/setup.ts";
 import { SYSTEM_ACTIONS } from "#src/tui/actions/system.ts";
+import { UPDATE_ACTION } from "#src/tui/actions/update.ts";
 
 /** Every action of the app, in the palette's order: every `aa` command a session needs, and more. */
 export const TUI_ACTIONS: readonly TuiAction[] = [
@@ -19,5 +20,6 @@ export const TUI_ACTIONS: readonly TuiAction[] = [
   ...CONTROLS_ACTIONS,
   ...OUTPUT_ACTIONS,
   ...SYSTEM_ACTIONS,
+  UPDATE_ACTION,
   SETUP_ACTION,
 ];
