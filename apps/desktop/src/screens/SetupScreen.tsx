@@ -96,9 +96,9 @@ export function SetupScreen() {
           </p>
           <p>
             Nothing leaves this computer except calls to the model server you choose. There is no
-            telemetry and no update check. Setup checks the model server, the models, the OS
-            keychain and the installation; it stores nothing, and each engagement records its own
-            choices when you create it.
+            telemetry, and GitHub is asked for a newer version only when you say so. Setup checks
+            the model server, the models, the OS keychain and the installation; it stores nothing,
+            and each engagement records its own choices when you create it.
           </p>
           <div className="setup-footer">
             <Button disabled={busy} onClick={() => void start("")}>

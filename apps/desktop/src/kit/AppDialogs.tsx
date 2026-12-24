@@ -69,9 +69,22 @@ export function AppDialogs() {
           </dl>
           <p>
             A local-first assistant for IRAP assessors. Nothing leaves this computer except calls to
-            the model server an engagement names. No telemetry, and no update checks.
+            the model server an engagement names. No telemetry. GitHub is asked for a newer version
+            only when you check for updates, or at start if you turn that on in Settings.
           </p>
           <Button onClick={close}>Close</Button>
+        </Dialog>
+      );
+    case "updated":
+      return (
+        <Dialog title={`Version ${dialog.version} is installed`} onClose={close}>
+          <p>Close the app, then open it again to use the new version.</p>
+          <div className="form-actions">
+            <Button onClick={() => app.quit()}>Close the app</Button>
+            <Button variant="secondary" onClick={close}>
+              Later
+            </Button>
+          </div>
         </Dialog>
       );
     case "help":

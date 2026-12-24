@@ -8,7 +8,7 @@ import { ActionScreen } from "#src/screens/ActionScreen.tsx";
 import { useApp, useAppState, useSettings } from "#src/shell/context.ts";
 import { type Settings, TextSize, Theme } from "#src/state/settings.ts";
 import { Button } from "#src/ui/button.tsx";
-import { Input, NativeSelect } from "#src/ui/input.tsx";
+import { Checkbox, Input, NativeSelect } from "#src/ui/input.tsx";
 
 const THEME_WORDS: Readonly<Record<Theme, string>> = {
   system: "Follow the system",
@@ -114,6 +114,23 @@ function AppSettings() {
                 Use the default
               </Button>
             )}
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-updates`} className="field-label">
+            Check for updates when the app starts
+          </label>
+          <span id={`${id}-updates-hint`} className="field-hint">
+            Off by default. Asks the project's GitHub releases once at each start and sends nothing
+            about you or an engagement. Nothing is installed until you say so.
+          </span>
+          <div className="setting-control">
+            <Checkbox
+              id={`${id}-updates`}
+              aria-describedby={`${id}-updates-hint`}
+              checked={settings.checkUpdates}
+              onChange={(e) => set({ checkUpdates: e.target.checked })}
+            />
           </div>
         </div>
         <div className="field">

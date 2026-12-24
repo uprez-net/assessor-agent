@@ -37,7 +37,15 @@ const SECURITY_RULES: Partial<Record<AaErrorCode, string>> = {
     "Something in the engagement's files changed outside Assessor Agent. Nothing more is done with it until it is checked.",
   SECURITY_DECRYPT_FAILED: "The secret given does not open this engagement.",
   SECURITY_LIMIT_EXCEEDED: "A file passed a safety limit (size, entries or ratio) and was refused.",
+  SECURITY_UPDATE_REFUSED:
+    "Only a release signed with the project's own key is installed. The download was deleted and nothing was changed.",
   SECURITY_REFUSED: "Assessor Agent refused this to keep the engagement's data safe.",
+};
+
+/** What to do about an internal error that is not a fault to report first, by code. */
+const INTERNAL_NEXT: Partial<Record<AaErrorCode, string>> = {
+  INTERNAL_UPDATE_FAILED:
+    "This version still works as before. Try again later, or get the new version from the project's release page.",
 };
 
 const HEADINGS: Readonly<Record<ErrorKind, string>> = {
@@ -66,7 +74,9 @@ export function errorView(
       kind,
       heading: HEADINGS.internal,
       message,
-      next: "Prepare an issue report from System: it holds no client data, and nothing is sent.",
+      next:
+        INTERNAL_NEXT[error.code] ??
+        "Prepare an issue report from System: it holds no client data, and nothing is sent.",
       report: true,
     };
   }

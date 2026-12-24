@@ -382,3 +382,30 @@
 .settings > .field > select.setting-control {
   justify-self: stretch;
 }
+
+/* System, Updates: one changelog per release, the newest open (decision 0014). */
+.releases {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.release {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.release-title {
+  font-weight: 600;
+}
+.release h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.release ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
