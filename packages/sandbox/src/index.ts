@@ -7,6 +7,7 @@ export {
   type InstallerCommand,
   type InstallerOptions,
   installerEnv,
+  queryPackages,
   runInstaller,
   startInstaller,
 } from "#src/installer.ts";

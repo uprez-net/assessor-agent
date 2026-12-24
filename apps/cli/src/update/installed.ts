@@ -12,6 +12,7 @@ import {
   WINDOWS_APP,
   WINDOWS_FOLDER,
 } from "@aa/core";
+import type { InstallerCommand } from "@aa/sandbox";
 import type { Env } from "#src/data-root.ts";
 
 /** How this copy of `aa` was installed, which decides the installer that updates it. */
@@ -35,11 +36,16 @@ export interface InstalledInput {
   readonly exists: (path: string) => boolean;
   /** A file's text, or undefined when it cannot be read. */
   readonly readText: (path: string) => string | undefined;
+  /** What a package manager prints, or undefined when it fails or is not there. */
+  readonly query: (command: InstallerCommand) => string | undefined;
 }
 
 type Place = Omit<Installed, "target">;
 
-/** `dpkg`'s record of the package, and `apk`'s database (its older and newer places). */
+/**
+ * `dpkg`'s record of the package, and `apk`'s database (its older and newer places). `rpm` keeps
+ * its own in a binary database, so it is asked.
+ */
 const DPKG_RECORD = `/var/lib/dpkg/info/${PRODUCT_NAME}.list`;
 const APK_DATABASES = ["/lib/apk/db/installed", "/usr/lib/apk/db/installed"];
 const RPM = "/usr/bin/rpm";
@@ -55,12 +61,19 @@ function windowsPlace(root: string, input: InstalledInput): Place | null {
 }
 
 /** Which package manager owns `/opt/assessor-agent`; an archive unpacked there has none. */
-function packageFormat({ exists, readText }: InstalledInput): InstallerFormat | null {
+function packageFormat({
+  execPath,
+  exists,
+  readText,
+  query,
+}: InstalledInput): InstallerFormat | null {
   if (exists(DPKG_RECORD)) return "deb";
   const owned = `P:${PRODUCT_NAME}`;
   const inApk = (path: string) => readText(path)?.split("\n").includes(owned) === true;
   if (APK_DATABASES.some(inApk)) return "apk";
-  return exists(RPM) && exists(LINUX_PACKAGE.link) ? "rpm" : null;
+  if (!exists(RPM)) return null;
+  const owner = query([RPM, "-qf", "--queryformat", "%{NAME}", execPath]);
+  return owner === PRODUCT_NAME ? "rpm" : null;
 }
 
 function linuxPlace(root: string, input: InstalledInput): Place | null {

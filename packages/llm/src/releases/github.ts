@@ -20,6 +20,10 @@ import { GITHUB, type GithubSites, guardedGet } from "#src/releases/fetch.ts";
 const MAX_LIST_BYTES = 8 * MiB;
 
 const BAD_LIST = aaError("INTERNAL_UPDATE_FAILED", "GitHub's list of releases could not be read");
+const NONE_FINISHED = aaError(
+  "INTERNAL_UPDATE_FAILED",
+  "GitHub's newest releases are all drafts or pre-releases; look for a newer version on the project's releases page",
+);
 
 /** The fields used of a release as GitHub lists it; the rest is dropped. */
 const GithubRelease = z.object({
@@ -50,7 +54,10 @@ function publishedOf(listed: z.infer<typeof GithubRelease>): PublishedRelease | 
   };
 }
 
-/** The published releases in GitHub's answer, newest version first. */
+/**
+ * The published releases in GitHub's answer, newest version first. A full page with none is an
+ * error: an older page may hold one, so "no newer version" would be a guess.
+ */
 export function releasesOf(text: string): Result<PublishedRelease[]> {
   let json: unknown;
   try {
@@ -60,11 +67,11 @@ export function releasesOf(text: string): Result<PublishedRelease[]> {
   }
   const parsed = z.array(GithubRelease).max(MAX_LISTED_RELEASES).safeParse(json);
   if (!parsed.success) return err(BAD_LIST);
-  return ok(
-    parsed.data
-      .flatMap((listed) => publishedOf(listed) ?? [])
-      .sort((a, b) => compareVersions(b.version, a.version)),
-  );
+  const published = parsed.data.flatMap((listed) => publishedOf(listed) ?? []);
+  if (published.length === 0 && parsed.data.length === MAX_LISTED_RELEASES) {
+    return err(NONE_FINISHED);
+  }
+  return ok(published.sort((a, b) => compareVersions(b.version, a.version)));
 }
 
 /** The project's releases on GitHub (decision 0014): asked only when the user asks. */

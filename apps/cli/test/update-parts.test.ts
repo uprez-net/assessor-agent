@@ -34,6 +34,7 @@ const at = (input: Partial<InstalledInput>, present: readonly string[] = []) =>
     home: "/home/a",
     exists: (path) => present.includes(path),
     readText: () => undefined,
+    query: () => undefined,
     ...input,
   });
 
@@ -50,7 +51,16 @@ describe("how this copy was installed", () => {
   test("Linux: the package manager that owns /opt, or install.sh's two places", () => {
     const opt = { execPath: "/opt/assessor-agent/bun-linux-x64/aa" };
     expect(at(opt, ["/var/lib/dpkg/info/assessor-agent.list"])?.format).toBe("deb");
-    expect(at(opt, ["/usr/bin/rpm", "/usr/bin/aa"])?.format).toBe("rpm");
+    const asked: string[] = [];
+    const query = (command: readonly string[]) => {
+      asked.push(command.join(" "));
+      return "assessor-agent";
+    };
+    expect(at({ ...opt, query }, ["/usr/bin/rpm"])?.format).toBe("rpm");
+    expect(asked).toEqual([`/usr/bin/rpm -qf --queryformat %{NAME} ${opt.execPath}`]);
+    // An archive unpacked there on a system that has rpm: no package owns it, or another one does.
+    expect(at(opt, ["/usr/bin/rpm", "/usr/bin/aa"])).toBeNull();
+    expect(at({ ...opt, query: () => "other" }, ["/usr/bin/rpm"])).toBeNull();
     const readText = (path: string) =>
       path === "/lib/apk/db/installed" ? "P:musl\nV:1\n\nP:assessor-agent\n" : undefined;
     expect(at({ ...opt, readText })?.format).toBe("apk");

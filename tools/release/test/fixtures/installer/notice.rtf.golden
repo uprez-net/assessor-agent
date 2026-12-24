@@ -1,6 +1,6 @@
 {\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 Assessor Agent 0.2.1 (windows-x64)\par
 \par
-Assessor Agent runs on this computer only: it sends nothing anywhere, has no telemetry and looks for updates only when you ask it to. Your settings and engagements are kept when you upgrade or uninstall.\par
+Assessor Agent runs on this computer only: it has no telemetry, and it contacts only the model server you choose and, for the update checks you ask for or turn on, GitHub. Your settings and engagements are kept when you upgrade or uninstall.\par
 \par
 The third-party software it includes and the licences each comes under are listed in LICENCES.md in the install folder; the full licence texts are in the LICENCE-*.txt files and the third-party folder beside it.\par
 \par

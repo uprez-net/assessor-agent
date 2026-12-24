@@ -35,10 +35,7 @@ const ELSEWHERE = aaError(
   "SECURITY_UPDATE_REFUSED",
   "GitHub sent the download to an unexpected address",
 );
-const TOO_LARGE = aaError(
-  "SECURITY_UPDATE_REFUSED",
-  "The download is larger than the release says",
-);
+const TOO_LARGE = aaError("SECURITY_UPDATE_REFUSED", "GitHub sent more data than is allowed");
 const CANCELLED = aaError("USER_CANCELLED", "The update was stopped; nothing was changed");
 
 /** Sent with every request: no version, no platform and nothing about this computer. */
@@ -93,8 +90,16 @@ export async function guardedGet(get: GuardedGet): Promise<Result<void>> {
     silent.signal,
     ...(get.signal === undefined ? [] : [get.signal]),
   ]);
-  const send = (url: string) =>
-    fetch(url, { headers: HEADERS, redirect: "manual", signal, tls: { rejectUnauthorized: true } });
+  const send = async (url: string) => {
+    const response = await fetch(url, {
+      headers: HEADERS,
+      redirect: "manual",
+      signal,
+      tls: { rejectUnauthorized: true },
+    });
+    alive();
+    return response;
+  };
   const run = async (): Promise<Result<void>> => {
     let response = await send(get.url);
     if (response.status >= 300 && response.status < 400) {

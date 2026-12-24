@@ -45,7 +45,7 @@ const PASSED = [
 const NOT_STARTED = aaError("INTERNAL_UPDATE_FAILED", "The installer could not be started");
 const NOT_INSTALLED = aaError(
   "INTERNAL_UPDATE_FAILED",
-  "The installer did not finish, so this version is still the one installed",
+  "The installer did not finish and may have replaced some files; check with aa --version, then update again",
 );
 
 /** The variables of `env` an installer is given; API keys and the like never are. */
@@ -68,6 +68,27 @@ function start(command: InstallerCommand, { terminal, env }: InstallerOptions, d
       stderr: io,
       detached,
     });
+  } catch {
+    return undefined;
+  }
+}
+
+/** How long a package manager may take to answer a question about one file. */
+const QUERY_MS = 10_000;
+
+/** What a package manager prints when asked something, or undefined when it fails or is not there. */
+export function queryPackages(
+  command: InstallerCommand,
+  env: InstallerOptions["env"],
+): string | undefined {
+  try {
+    const asked = Bun.spawnSync([...command], {
+      env: installerEnv(env),
+      stdin: "ignore",
+      stderr: "ignore",
+      timeout: QUERY_MS,
+    });
+    return asked.success ? asked.stdout.toString() : undefined;
   } catch {
     return undefined;
   }

@@ -21,7 +21,10 @@ export interface ReleaseDownload {
  * access, implements it; nothing asks it unless the user did.
  */
 export interface ReleaseSource {
-  /** The newest releases, newest version first; drafts and pre-releases are left out. */
+  /**
+   * The newest releases, newest version first; drafts and pre-releases are left out. An error when
+   * those fill the whole list, since a finished release may lie beyond it.
+   */
   list(signal?: AbortSignal): Promise<Result<readonly PublishedRelease[]>>;
   download(download: ReleaseDownload): Promise<Result<void>>;
 }

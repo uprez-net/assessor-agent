@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { MAX_LISTED_RELEASES } from "@aa/core";
 import { GITHUB, type GithubSites } from "#src/releases/fetch.ts";
 import { githubReleases, releasesOf } from "#src/releases/github.ts";
 
@@ -90,6 +91,19 @@ describe("the project's releases on GitHub (decision 0014)", () => {
     ]);
   });
 
+  test("a full list with no finished release is an error, not 'no newer version'", () => {
+    const page = (count: number, extra: object = { prerelease: true }) =>
+      Array.from({ length: count }, (_, index) => listed(`v1.0.${index}`, extra));
+    const full = releasesOf(JSON.stringify(page(MAX_LISTED_RELEASES)));
+    expect(full.ok ? "ok" : full.error.message).toContain("releases page");
+    expect(releasesOf(JSON.stringify(page(MAX_LISTED_RELEASES - 1)))).toEqual({
+      ok: true,
+      value: [],
+    });
+    const one = [...page(MAX_LISTED_RELEASES - 1), listed("v0.9.0")];
+    expect(releasesOf(JSON.stringify(one)).ok).toBe(true);
+  });
+
   test("an answer that is not a list of releases is an error", () => {
     for (const text of ["", "{", "{}", '[{"tag_name":1}]']) expect(releasesOf(text).ok).toBe(false);
   });
@@ -141,6 +155,18 @@ describe("the project's releases on GitHub (decision 0014)", () => {
       "INTERNAL_UPDATE_FAILED",
     );
     expect(await codeOf(download(sitesOf("http://127.0.0.1:1")))).toBe("INTERNAL_UPDATE_FAILED");
+  });
+
+  test("each answer has the whole silence limit: a slow redirect takes none of the next's", async () => {
+    const storage = serve(async () => {
+      await Bun.sleep(300);
+      return new Response("x");
+    });
+    const site = serve(async () => {
+      await Bun.sleep(300);
+      return Response.redirect(`${storage}/x`, 302);
+    });
+    expect(await codeOf(download(sitesOf(site, storage), 10, undefined, 500))).toBe("ok");
   });
 
   test("a cancel stops it, and says so", async () => {

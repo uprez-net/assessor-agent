@@ -5,6 +5,7 @@ import { githubReleases } from "@aa/llm";
 import {
   type InstallerCommand,
   type InstallerOptions,
+  queryPackages,
   runInstaller,
   startInstaller,
 } from "@aa/sandbox";
@@ -58,6 +59,7 @@ export const systemUpdateHost = (env: Env): UpdateHost => ({
       home: resolved(homedir()),
       exists: existsSync,
       readText,
+      query: (command) => queryPackages(command, env),
     }),
   exists: existsSync,
   root: process.getuid?.() === 0,

@@ -69,8 +69,8 @@ export function AppDialogs() {
           </dl>
           <p>
             A local-first assistant for IRAP assessors. Nothing leaves this computer except calls to
-            the model server an engagement names. No telemetry. GitHub is asked for a newer version
-            only when you check for updates, or at start if you turn that on in Settings.
+            the model server an engagement names and a check of GitHub for a newer version, made
+            only when you ask for it, or at start if you turn that on in Settings. No telemetry.
           </p>
           <Button onClick={close}>Close</Button>
         </Dialog>

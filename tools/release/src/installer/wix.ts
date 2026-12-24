@@ -125,13 +125,13 @@ const rtfText = (text: string): string =>
 
 /**
  * The page the licence dialog shows: what is being installed, where its licences are, that
- * nothing leaves the machine, and that the installer is not signed yet.
+ * what it contacts, and that the installer is not signed yet.
  */
 export function noticeRtf(input: MsiInput): string {
   const lines = [
     `${DISPLAY_NAME} ${input.version} (${platformOf(input.target)})`,
     "",
-    `${DISPLAY_NAME} runs on this computer only: it sends nothing anywhere, has no telemetry and looks for updates only when you ask it to. Your settings and engagements are kept when you upgrade or uninstall.`,
+    `${DISPLAY_NAME} runs on this computer only: it has no telemetry, and it contacts only the model server you choose and, for the update checks you ask for or turn on, GitHub. Your settings and engagements are kept when you upgrade or uninstall.`,
     "",
     "The third-party software it includes and the licences each comes under are listed in LICENCES.md in the install folder; the full licence texts are in the LICENCE-*.txt files and the third-party folder beside it.",
     "",

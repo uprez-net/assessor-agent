@@ -4,7 +4,7 @@ This guide ships in the offline bundle as `SUPPORT.md`. It explains how to repor
 Assessor Agent (`aa`) without ever sharing client data, and what a crash report holds.
 
 `aa` never sends anything on its own: no telemetry, no crash upload (PRD SR-2), and no update
-check unless you ask for one.
+check unless you ask for one or turn on the check at start.
 When something goes wrong, `aa` writes what the maintainers need to a file or to your terminal,
 and you decide whether to pass it on. Both things you may pass on, the `aa support` report and a
 crash report, are redacted by design: they are built only from versions, the platform, check
