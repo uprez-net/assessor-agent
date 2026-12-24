@@ -14,7 +14,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 
 | | Principle | In practice |
 |---|---|---|
-| P1 | Local first | Works with no internet. The only network peer is the model endpoint you configure. No telemetry, no update checks. |
+| P1 | Local first | Works with no internet. The only network peer is the model endpoint you configure. No telemetry. GitHub is asked for a newer version only when you ask it to. |
 | P2 | Encrypted at rest, always | Evidence copies, extracted text, file names, search tokens, vectors, proposals and audit payloads are all encrypted (AES-256-GCM). There is no plaintext mode. |
 | P3 | Data security over features | Hostile files are parsed in a separate killable process; the model only gets read-only tools; secrets never reach logs. |
 | P4 | Human decides | The model proposes. Only an assessor's action creates an outcome, and nothing unreviewed is exported. |

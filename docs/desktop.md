@@ -73,7 +73,7 @@ of the window and stay until you choose **Dismiss**. With nothing open, Home sho
 | Outputs | Exports, the sealed pack and audit checks; Reveal in folder for anything written | `aa export`, `aa seal`, `aa audit verify` |
 | Models | A card for the chat model and one for embeddings, each with Change and Forget key; the chat card also has Test. Change asks for the provider, the key, then the model from the provider's list for that role, filtered as you type | `aa model` |
 | Settings | Theme, text size, idle lock, data folder, your name, rule settings, setup again | `aa rules`, `aa setup` |
-| System | Checks of this machine, a support report with no client data, help and About | `aa doctor`, `aa support` |
+| System | Updates, checks of this machine, a support report with no client data, help and About | `aa update`, `aa doctor`, `aa support` |
 
 The command palette (**Run an action**, Ctrl-K, or Cmd-K on a Mac) lists every action the terminal app has, found by
 the same fuzzy match. Each opens as a form with the same choices as its flags. Fields that are
@@ -87,6 +87,19 @@ path removed. Enter or **Add** puts them in the list. Each item shows whether it
 ZIP archive or a file; a path that does not exist or cannot be read is flagged and is not sent.
 The options are shown before anything is listed, and a summary follows the run. The window never
 reads a file: only the paths go to the engine, which checks and reads them as `aa ingest` does.
+
+## Updates
+
+System has an **Updates** panel. **Check for updates** asks the project's GitHub releases for a newer
+version and shows what changed in each release since yours. **Update to** the new version asks once
+more, downloads the installer, checks its signature, locks the engagement and runs the installer;
+your computer may ask for an administrator's password. On Windows the app then closes itself so the
+installer can replace it; elsewhere, close and reopen the app when it says the new version is
+installed.
+
+The app asks GitHub only when you press the button. To have it ask once each time it starts, turn on
+**Check for updates when the app starts** in Settings; Home then shows a banner when there is a newer
+version. Nothing is installed until you say so.
 
 ## Help and the glossary
 
@@ -117,8 +130,8 @@ from the keyboard, and every screen is checked against WCAG 2.2 AA in the end-to
 
 - **Engagements** are in the same data folder as `aa` uses, encrypted exactly as the terminal
   leaves them. Settings can point the app at another folder, as `--data-dir` does.
-- **The app's own settings** (theme, text size, idle minutes, the data folder and whether setup
-  was finished) are kept in the webview's local storage under one key. They say nothing about any
+- **The app's own settings** (theme, text size, idle minutes, the data folder, whether to check for
+  updates at start and whether setup was finished) are kept in the webview's local storage under one key. They say nothing about any
   client.
 - **The window's size and position** are kept in `window.json` in the app's config folder.
 
@@ -130,7 +143,8 @@ from the keyboard, and every screen is checked against WCAG 2.2 AA in the end-to
 - Passphrases, recovery codes and API keys are typed into masked fields, sent to the engine once
   and cleared from the form. The app never echoes them, logs them or keeps them.
 - Your name for the review records is kept for the session only, as in the terminal app.
-- The webview loads only the app's bundled files: no web page, no update check, no telemetry.
+- The webview loads only the app's bundled files: no web page and no telemetry. When you check for
+  updates, the engine asks GitHub, not the window.
   Links to other sites, new windows and deep links are refused, and developer tools are off in
   release builds. On Windows the webview keeps its profile in the app's own folder and writes no
   crash dumps.

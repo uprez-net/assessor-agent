@@ -12,8 +12,8 @@ instead.
 > **Before you run an installer, check it against `SHA256SUMS` from the same release** (below).
 > If you would rather not run an unsigned installer, use the archives and `INSTALL.md`.
 
-Nothing an installer does reaches the network. `aa` has no telemetry and never checks for
-updates. Installing, upgrading and uninstalling never touch your settings or engagements.
+Nothing an installer does reaches the network. `aa` has no telemetry and looks for
+updates only when you ask it to. Installing, upgrading and uninstalling never touch your settings or engagements.
 
 ## Which file
 
@@ -31,10 +31,11 @@ Download `SHA256SUMS` from the same release, and `SHA256SUMS.minisig` when it is
 ## 1. Check the file
 
 When the release has `SHA256SUMS.minisig`, check `SHA256SUMS` first with
-[minisign](https://jedisct1.github.io/minisign/) and the project's published public key:
+[minisign](https://jedisct1.github.io/minisign/) and the project's published public key
+(minisign 2.0 or later; the key is also in `SECURITY.md`):
 
 ```sh
-minisign -Vm SHA256SUMS -x SHA256SUMS.minisig -P <public key>
+minisign -Vm SHA256SUMS -x SHA256SUMS.minisig -P U0zzoYJGNULHmAfnC1Ve8FYRkVrNxa9ZXtF1l0rrO/y1vyVL/QBQNeXc
 ```
 
 Then check the installer against `SHA256SUMS`, in the folder holding both:
@@ -170,6 +171,15 @@ no musl build. Linux and Windows on arm64 come once there are native runners to 
 Uninstalling the CLI removes the app too; your settings and engagements are kept either way.
 
 ## Upgrading and uninstalling
+
+From v0.7.0, `aa` can update itself. `aa update` shows what changed in every newer release and asks
+before it installs; `/update` in the terminal app and **System > Updates** in the desktop app do the
+same. It downloads the installer for your platform from the project's GitHub release, checks the
+signature and checksum described above for you, locks an open engagement and runs the installer,
+which may ask for an administrator's password. `aa update --check` only looks. A copy unpacked from
+an archive cannot update itself.
+
+To upgrade by hand, or on a machine with no internet:
 
 Run the newer installer over the older one: it replaces the program files and keeps your settings
 and engagements. An install from a v0.2.0 archive is left where it is; remove its folder and its

@@ -228,9 +228,19 @@ then `sign-sums` after `draft`. Approve only after the checks in Cutting a relea
 4. Environment variable (not secret) `MINISIGN_PUBLIC_KEY`: the public key line from the `.pub` file
    (the second line, starting `U0` for SLH-DSA or `RW` for Ed25519). The workflow verifies the new signature with it. A secret of the same name
    is read too, but the public key is not secret, so a variable is the right place.
-5. Publish the public key where users will find it (for example `SECURITY.md`) in a separate pull
-   request, and keep the secret key file offline. An SLH-DSA signature needs minisign 2.0 or later
-   to verify; say so beside the key.
+5. Publish the public key in `SECURITY.md` and `docs/install.md`, and build it into `aa`
+   (`apps/cli/src/update/release-key.ts`; a test compares it with `SECURITY.md`), in one pull
+   request. Keep the secret key file offline. An SLH-DSA signature needs minisign 2.0 or later to
+   verify; say so beside the key.
+
+`aa update` (decision 0014) installs a release only if it is signed with the key built into the
+version doing the update, and offers it only once `SHA256SUMS`, `SHA256SUMS.minisig` and the
+installers are attached. It reads SLH-DSA signatures only, so do not go back to an Ed25519 key.
+
+**Changing the key.** Release a version that has the new public key built in but is still signed with
+the old key, then sign every later release with the new one. Anyone who skips that version has to
+update by hand once: their `aa` refuses the new key. If the old key leaked, change it at once and
+say in the release notes that this update must be installed by hand.
 
 The workflow passes the password on standard input. Before minisign runs, the sign step checks
 the secret's shape and fails with what to change, never printing any of it: a first line other

@@ -17,7 +17,10 @@ for that.
 - **Each engagement has its own key**, unlocked by the OS keychain, your passphrase, or the
   recovery code. Nothing is shared between engagements.
 - **Nothing is sent anywhere** except the text chunks a command sends to the model server you
-  configured. `aa` has no telemetry, no update check and no crash upload.
+  configured. `aa` has no telemetry and no crash upload. It asks the project's GitHub
+  releases for a newer version only when you run `aa update` (or press **Check for updates**), or
+  at start if you turn that on. That request says nothing about you or an engagement, and an
+  update is installed only if the project's signature on it verifies.
 - **Evidence files are opened in a separate, limited process** with no network access and hard
   limits on time, memory and size, so a malicious or broken file cannot take over `aa`.
 - **Every action is recorded** in a tamper-evident audit log that you can check at any time with
