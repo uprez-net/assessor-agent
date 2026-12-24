@@ -43,6 +43,7 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   settings: "Models, gap rules, scope and the name recorded with your decisions.",
   doctor: "Check that this computer can run Assessor Agent, and what to do about any failure.",
   support: "Prepare an issue report with no client data. Nothing is sent from the app.",
+  update: "Check GitHub for a newer version, see what changed, and install it if you want to.",
   help: "See every key and command.",
   clear: "Clear the conversation. Nothing of it is kept.",
   lock: "Lock the engagement: its keys leave memory and the screens clear.",

@@ -8,33 +8,31 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import {
+  DESKTOP_DIR,
+  DESKTOP_NAME,
+  desktopPackageFile,
+  type InstallerFormat,
+  installerFile,
+  LINUX_PACKAGE,
+  MACOS,
+  MACOS_APP_ID,
+  MACOS_PACKAGE_ID,
+  PRODUCT_NAME,
+} from "@aa/core";
 import type { Target } from "@aa/tools-build/targets";
 import { inRealDist, ReleaseError, readProduct, resolveEpoch, say } from "#src/context.ts";
 import { listFiles } from "#src/files.ts";
 import {
   DESKTOP_COMPONENT_PKG,
-  DESKTOP_DIR,
-  DESKTOP_NAME,
   desktopComponentPlist,
   desktopEntry,
-  desktopPackageFile,
   hasDesktop,
   LINUX_ICON,
-  MACOS_APP_ID,
   nfpmDesktopConfig,
 } from "#src/installer/desktop.ts";
 import { installShHeader } from "#src/installer/install-sh.ts";
-import {
-  binaryInRoot,
-  formatsOf,
-  type InstallerFormat,
-  installerFile,
-  LINUX_PACKAGE,
-  MACOS,
-  MACOS_PACKAGE_ID,
-  modeOf,
-  payloadPaths,
-} from "#src/installer/layout.ts";
+import { binaryInRoot, formatsOf, modeOf, payloadPaths } from "#src/installer/layout.ts";
 import { nfpmConfig, POSTINSTALL } from "#src/installer/linux.ts";
 import {
   COMPONENT_PKG,
@@ -56,7 +54,6 @@ import {
   wixArch,
   wixSource,
 } from "#src/installer/wix.ts";
-import { PRODUCT_NAME } from "#src/version.ts";
 
 /** Where each target's payload and generated sources are staged; never part of the output. */
 export const INSTALLER_WORK_DIR = "dist/installer-work";

@@ -1,14 +1,6 @@
+import { DESKTOP_DIR, DISPLAY_NAME, HOMEPAGE, platformOf, WINDOWS_FOLDER } from "@aa/core";
 import type { Target } from "@aa/tools-build/targets";
-import { DESKTOP_DIR } from "#src/installer/desktop.ts";
-import {
-  binaryInRoot,
-  DISPLAY_NAME,
-  HOMEPAGE,
-  PUBLISHER,
-  platformOf,
-  UNSIGNED_NOTE,
-  WINDOWS_FOLDER,
-} from "#src/installer/layout.ts";
+import { binaryInRoot, PUBLISHER, UNSIGNED_NOTE } from "#src/installer/layout.ts";
 
 /** What the `.msi` is made from. */
 export interface MsiInput {
@@ -139,7 +131,7 @@ export function noticeRtf(input: MsiInput): string {
   const lines = [
     `${DISPLAY_NAME} ${input.version} (${platformOf(input.target)})`,
     "",
-    `${DISPLAY_NAME} runs on this computer only: it sends nothing anywhere, has no telemetry and never checks for updates. Your settings and engagements are kept when you upgrade or uninstall.`,
+    `${DISPLAY_NAME} runs on this computer only: it sends nothing anywhere, has no telemetry and looks for updates only when you ask it to. Your settings and engagements are kept when you upgrade or uninstall.`,
     "",
     "The third-party software it includes and the licences each comes under are listed in LICENCES.md in the install folder; the full licence texts are in the LICENCE-*.txt files and the third-party folder beside it.",
     "",

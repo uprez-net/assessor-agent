@@ -1,10 +1,11 @@
 import { join } from "node:path";
+import { PRODUCT_NAME } from "@aa/core";
 import { staysInRealDist } from "@aa/tools-build/paths";
 import { REPO_ROOT } from "@aa/tools-build/run";
 import { diskRepo, type Repo } from "@aa/tools-checks/repo";
 import { parseEpoch } from "#src/epoch.ts";
 import type { Product } from "#src/sbom.ts";
-import { manifestVersion, PRODUCT_NAME, releaseVersion, VERSION_MANIFEST } from "#src/version.ts";
+import { manifestVersion, releaseVersion, VERSION_MANIFEST } from "#src/version.ts";
 
 /** The repository the release is built from, read-only. */
 export const repo: Repo = diskRepo(REPO_ROOT);

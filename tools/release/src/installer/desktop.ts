@@ -1,17 +1,18 @@
 import { posix } from "node:path";
-import type { Target } from "@aa/tools-build/targets";
-import { epochToIso } from "#src/epoch.ts";
 import {
+  DESKTOP_DIR,
+  DESKTOP_NAME,
   DISPLAY_NAME,
   HOMEPAGE,
   LINUX_PACKAGE,
-  MACOS_PACKAGE_ID,
-  PUBLISHER,
-  platformOf,
-  SUMMARY,
-  UNSIGNED_NOTE,
-} from "#src/installer/layout.ts";
-import { PRODUCT_NAME } from "#src/version.ts";
+  MACOS_APP,
+  MACOS_APP_ID,
+  PRODUCT_NAME,
+  WINDOWS_APP,
+} from "@aa/core";
+import type { Target } from "@aa/tools-build/targets";
+import { epochToIso } from "#src/epoch.ts";
+import { PUBLISHER, SUMMARY, UNSIGNED_NOTE } from "#src/installer/layout.ts";
 
 /**
  * The desktop app's part of every installer (P14-T16, decision 0010). There are no separate
@@ -35,19 +36,12 @@ export const DESKTOP_TARGETS: readonly Target[] = [
 
 export const hasDesktop = (target: Target): boolean => DESKTOP_TARGETS.includes(target);
 
-/** The folder, inside the install root and inside a staged payload, that holds the app. */
-export const DESKTOP_DIR = "desktop";
-/** The Linux package and the Linux and Windows program's file name. */
-export const DESKTOP_NAME = `${PRODUCT_NAME}-desktop`;
-/** The macOS bundle's folder name in /Applications. */
-export const MACOS_APP = `${DISPLAY_NAME}.app`;
-export const MACOS_APP_ID = `${MACOS_PACKAGE_ID}.desktop`;
 /** The desktop component package inside the `.pkg`. */
 export const DESKTOP_COMPONENT_PKG = "assessor-agent-desktop.pkg";
 
 /** The app's program in a staged desktop folder, per platform. */
 export function desktopProgram(target: Target): string {
-  if (target.startsWith("bun-windows-")) return `${DISPLAY_NAME}.exe`;
+  if (target.startsWith("bun-windows-")) return WINDOWS_APP;
   if (target.startsWith("bun-darwin-")) return `${MACOS_APP}/Contents/MacOS/${DESKTOP_NAME}`;
   return DESKTOP_NAME;
 }
@@ -101,13 +95,6 @@ export const infoPlist = (version: string): string =>
     "</plist>",
     "",
   ].join("\n");
-
-/** The Linux desktop package's file name, such as `assessor-agent-desktop-0.3.0-linux-x64.deb`. */
-export const desktopPackageFile = (
-  version: string,
-  target: Target,
-  format: "deb" | "rpm",
-): string => `${DESKTOP_NAME}-${version}-${platformOf(target)}.${format}`;
 
 /** The webview each Linux package needs (P6 relaxed for the app only, Amendment A4). */
 const WEBKIT: Readonly<Record<"deb" | "rpm", string>> = {

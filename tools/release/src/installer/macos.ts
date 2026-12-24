@@ -1,13 +1,14 @@
-import type { Target } from "@aa/tools-build/targets";
-import { desktopChoiceLines, MACOS_APP, MACOS_APP_ID } from "#src/installer/desktop.ts";
 import {
-  binaryInRoot,
   DISPLAY_NAME,
   MACOS,
+  MACOS_APP,
+  MACOS_APP_ID,
   MACOS_PACKAGE_ID,
   platformOf,
-  UNSIGNED_NOTE,
-} from "#src/installer/layout.ts";
+} from "@aa/core";
+import type { Target } from "@aa/tools-build/targets";
+import { desktopChoiceLines } from "#src/installer/desktop.ts";
+import { binaryInRoot, UNSIGNED_NOTE } from "#src/installer/layout.ts";
 
 /** What the `.pkg` is made from. */
 export interface PkgInput {
