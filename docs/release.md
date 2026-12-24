@@ -26,7 +26,8 @@ starts the build. Nobody pushes a tag by hand.
 | Push of a tag `v*` (for example `v0.1.0`), or a manual run on such a tag | The only runs that sign. The tag must equal `v` + the version in `apps/cli/package.json`, and the tagged commit must be reachable from `main`, or the run fails before anything is signed. The signing jobs then wait for a reviewer of the `release` environment. |
 | Manual run on a branch (Actions, Release, Run workflow) | Unsigned dry run: build twice, compare, hardened-runtime check, unsigned draft artefact (the offline bundle) and its offline install check on six platforms. |
 | Nightly (02:23 UTC, on `main`) | Unsigned: build twice, compare and run the hardened-runtime check, so a product change that breaks reproducibility shows up the next day, not at tag time. Skipped when the same commit passed a nightly in the last 7 days ([When CI runs](ci.md)). No draft artefact. |
-| Pull request to `staging` or `main` that changes `tools/release`, `tools/build`, `tools/checks`, `bun.lock` or the workflow | Unsigned dry run, as for a manual run. |
+| Pull request into `main` (a release always changes `bun.lock`) | Unsigned dry run, as for a manual run, unless the same tree already passed one ([A release is rehearsed once](ci.md#a-release-is-rehearsed-once)). |
+| Pull request into `staging` that changes `tools/release`, `tools/build` or a release workflow | The same dry run. A pull request that changes only `bun.lock` stops after the scope job. |
 
 What stops an unreviewed commit from being signed:
 
@@ -43,9 +44,11 @@ What stops an unreviewed commit from being signed:
 
 ## Jobs
 
-1. **verify**: `bun run verify` (not on pull requests, whose CI run already verifies the same
-   tree), then the tag and version check, then (on a tag) the check that the tagged commit is
-   reachable from `main` (defence in depth, see above).
+1. **verify**: `bun run verify`, unless CI already passed on the same tree (a notice says so; a
+   pull request's own CI run covers it, and a re-run always repeats it), then the tag and version
+   check, then (on a tag) the check that the tagged commit is reachable from `main` (defence in
+   depth, see above). It shows as "verify the release", so it is never taken for CI's required
+   `verify` check.
 2. **build (a) and build (b)**: two clean builds on separate fresh `blacksmith-4vcpu-ubuntu-2404` runners, with no
    cache (`setup-bun` runs with `no-cache: true` in every release job, so not even the Bun
    executable comes from the Actions cache). Each sets `SOURCE_DATE_EPOCH` to the commit time, runs the BUILD-SPEC build (`tools/build`'s
@@ -61,7 +64,9 @@ What stops an unreviewed commit from being signed:
    `tools/release/macos/entitlements.plist`, then runs `aa --version` and `aa doctor --offline`.
    It fails unless the JIT is on (a DFG-compile probe). A notice records how the binary behaves
    with no entitlements at all. macOS does not withhold the JIT from an ad-hoc signature, so the
-   real entitlement check is **signed-macos** on a tag run (see Decisions).
+   real entitlement check is **signed-macos** on a tag run (see Decisions). The draft does not
+   wait for it (Intel Mac runners can be slow to start), but draft-installers does, so nothing is
+   signed with minisign or attached unless it passed.
 5. **sign-macos** (`blacksmith-6vcpu-macos-26`, tag only, `release` environment, in `release-sign.yml`):
    codesigns both darwin binaries with the hardened runtime and the entitlements file, then
    notarises them. Each part runs only when its secrets exist, and otherwise prints a notice and
@@ -111,7 +116,7 @@ What stops an unreviewed commit from being signed:
    (`tools/release/ci/aa-checks.sh`), runs the JIT probe on macOS, installs again over itself,
    uninstalls, and checks that the binary, the link or `PATH` entry, the shortcut and the package
    receipt are gone while a file in the data root is still there.
-11. **draft-installers** (after bundle-check and installer-check): adds the installers to the
+11. **draft-installers** (after hardened-runtime, bundle-check and installer-check): adds the installers to the
    draft and writes `SHA256SUMS` again over everything.
 12. **sign-sums** (tag only, `release` environment, after draft-installers): downloads minisign 2.0.1
    (pinned by SHA-256), signs `SHA256SUMS` and replaces the draft artefact with the signed one. No checkout and no Bun run

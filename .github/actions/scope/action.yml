@@ -8,14 +8,17 @@
 #   into main, from checking again a tree its pull request already checked. A re-run never skips.
 # - push and pull_request, with `changes`: the changed files decide (tools/checks/src/ci-scope.ts):
 #   documentation only runs nothing, files outside the binary run only static checks and tests
-#   (verify=true, build=false), anything else runs everything.
+#   (verify=true, build=false), anything else runs everything. `release` says whether the change
+#   touches the release pipeline.
 # - schedule: runs only if this workflow has no successful scheduled run on the same commit in
 #   the last 7 days, so an unchanged main is checked weekly rather than every night.
-# - anything else (manual runs, tags): always runs.
+# - anything else (manual runs, and every run on a tag, pushed or not): always runs.
+# With `tests-marker`, on every event, `tested` says whether CI already passed on this tree, so a
+# release does not repeat the tests. It is false on a re-run.
 # The lookups need the job's `actions: read` permission. When a lookup fails, the run goes ahead:
 # skipping is only ever a saving, never a risk.
 name: CI scope
-description: Outputs which jobs the run needs (verify, build) and the tree it checks
+description: Outputs which jobs the run needs (verify, build, release) and the tree it checks
 
 inputs:
   changes:
@@ -23,6 +26,9 @@ inputs:
     default: "true"
   passed-marker:
     description: "Artifact name prefix a passed run leaves for its tree; empty turns the lookup off"
+    default: ""
+  tests-marker:
+    description: "Artifact name prefix a passed CI run leaves for its tree, for the output tested"
     default: ""
 
 outputs:
@@ -35,6 +41,12 @@ outputs:
   build:
     description: "true when the binaries are built and smoke tested"
     value: ${{ steps.decide.outputs.build }}
+  release:
+    description: "true when the Release workflow has something to build and check"
+    value: ${{ steps.decide.outputs.release }}
+  tested:
+    description: "true when CI already passed on this tree (needs tests-marker)"
+    value: ${{ steps.decide.outputs.tested }}
   tree:
     description: "The tree the run checks, for the caller's passed marker"
     value: ${{ steps.decide.outputs.tree }}
@@ -49,9 +61,11 @@ runs:
     - id: decide
       shell: bash
       env:
-        EVENT: ${{ github.event_name }}
+        # A pushed tag is a release: it never skips, so it is no `push` here.
+        EVENT: ${{ github.ref_type == 'tag' && 'tag' || github.event_name }}
         CHANGES: ${{ inputs.changes }}
         MARKER: ${{ inputs.passed-marker }}
+        TESTS_MARKER: ${{ inputs.tests-marker }}
         BEFORE: ${{ github.event.before }}
         REPO: ${{ github.repository }}
         REPO_ID: ${{ github.repository_id }}
@@ -62,21 +76,24 @@ runs:
         set -euo pipefail
         verify=true
         build=true
+        release=true
+        tested=false
         tree="$(git rev-parse 'HEAD^{tree}')"
 
         skip_all() {
           verify=false
           build=false
+          release=false
           echo "$1"
         }
 
-        # True when a first-attempt run here may trust a passed marker for this tree: one left by
-        # a run of this repo's own branches (never a fork's), not yet expired.
+        # True when a first-attempt run here may trust a passed marker ($1) for this tree: one left
+        # by a run of this repo's own branches (never a fork's), not yet expired.
         tree_passed() {
-          [[ -n "$MARKER" && "$ATTEMPT" == 1 && "$REPO_ID" =~ ^[0-9]+$ ]] || return 1
+          [[ -n "$1" && "$ATTEMPT" == 1 && "$REPO_ID" =~ ^[0-9]+$ ]] || return 1
           local count
           if ! count="$(gh api -X GET "repos/$REPO/actions/artifacts" \
-            -f name="$MARKER$tree" -f per_page=20 \
+            -f name="$1$tree" -f per_page=20 \
             --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $REPO_ID)] | length")"; then
             echo "::warning::Could not look up earlier runs of tree $tree, so this run goes ahead."
             return 1
@@ -95,6 +112,9 @@ runs:
           [[ -n "$base" ]] && git diff --name-only "$base" HEAD
         }
 
+        if tree_passed "$TESTS_MARKER"; then
+          tested=true
+        fi
         case "$EVENT" in
           schedule)
             since="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
@@ -110,13 +130,14 @@ runs:
             fi
             ;;
           push | pull_request)
-            if tree_passed; then
+            if tree_passed "$MARKER"; then
               skip_all "Tree $tree already passed this workflow in an earlier run."
             elif [[ "$CHANGES" == true ]]; then
               if files="$(changed_files)" && scope="$(bun tools/checks/src/ci-scope.ts <<<"$files")" &&
-                [[ "$scope" =~ ^verify=(true|false)$'\n'build=(true|false)$ ]]; then
+                [[ "$scope" =~ ^verify=(true|false)$'\n'build=(true|false)$'\n'release=(true|false)$ ]]; then
                 verify="${BASH_REMATCH[1]}"
                 build="${BASH_REMATCH[2]}"
+                release="${BASH_REMATCH[3]}"
               else
                 echo "::warning::Could not list the changed files, so everything runs."
               fi
@@ -126,6 +147,8 @@ runs:
         {
           echo "verify=$verify"
           echo "build=$build"
+          echo "release=$release"
+          echo "tested=$tested"
           echo "tree=$tree"
         } >> "$GITHUB_OUTPUT"
-        echo "verify=$verify build=$build tree=$tree"
+        echo "verify=$verify build=$build release=$release tested=$tested tree=$tree"
