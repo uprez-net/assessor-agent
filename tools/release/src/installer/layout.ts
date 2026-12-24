@@ -1,26 +1,14 @@
+import { type InstallerFormat, PRODUCT_NAME } from "@aa/core";
 import { binaryName, type Target } from "@aa/tools-build/targets";
-import { PRODUCT_NAME } from "#src/version.ts";
 
 /**
- * The one definition every installer reads (decision 0009): names, metadata, install locations
- * and what goes on the machine. Each installer installs the release archive's tree for its
+ * What every installer reads (decision 0009): its metadata and what goes on the machine; the
+ * names and install locations are `@aa/core`'s, which `aa update` shares. Each installer installs the release archive's tree for its
  * target, so `aa doctor` finds `SHA256SUMS` beside the binary's folder as in the offline bundle.
  */
 
-/** The product as people see it: Start menu, Apps & features, the macOS installer. */
-export const DISPLAY_NAME = "Assessor Agent";
 export const PUBLISHER = "Uprez";
-export const HOMEPAGE = "https://github.com/uprez-net/assessor-agent";
 export const SUMMARY = "Local-first assistant for IRAP assessors";
-/** The reverse-DNS id of the macOS package and the receipt `pkgutil --forget` removes. */
-export const MACOS_PACKAGE_ID = "net.uprez.assessor-agent";
-
-/** The kinds of installer a release ships; `sh` is the self-extracting `install.sh`. */
-export type InstallerFormat = "msi" | "pkg" | "deb" | "rpm" | "apk" | "sh";
-
-/** `bun-linux-x64-musl` becomes `linux-x64-musl`: the platform part of every release file name. */
-export const platformOf = (target: Target): string => target.slice("bun-".length);
-
 export const isMusl = (target: Target): boolean => target.endsWith("-musl");
 
 /** The installers of each target (decision 0009, Formats). */
@@ -29,34 +17,6 @@ export function formatsOf(target: Target): readonly InstallerFormat[] {
   if (target.startsWith("bun-darwin-")) return ["pkg"];
   return isMusl(target) ? ["apk", "sh"] : ["deb", "rpm", "sh"];
 }
-
-/** The release file name of one installer, such as `assessor-agent-0.2.1-linux-x64-install.sh`. */
-export const installerFile = (version: string, target: Target, format: InstallerFormat): string =>
-  format === "sh"
-    ? `${PRODUCT_NAME}-${version}-${platformOf(target)}-install.sh`
-    : `${PRODUCT_NAME}-${version}-${platformOf(target)}.${format}`;
-
-/** Where the program files go, and the `aa` link put on `PATH` where the OS uses one. */
-export interface InstallPlace {
-  readonly root: string;
-  readonly link: string;
-}
-
-/** `.deb`, `.rpm` and `.apk`: the package manager owns both paths. */
-export const LINUX_PACKAGE: InstallPlace = { root: "/opt/assessor-agent", link: "/usr/bin/aa" };
-/** `install.sh` with no root: nothing outside the home folder. */
-export const LINUX_USER: InstallPlace = {
-  root: "$HOME/.local/lib/assessor-agent",
-  link: "$HOME/.local/bin/aa",
-};
-/** `install.sh --system`: kept apart from the packages' paths, so the two never collide. */
-export const LINUX_SYSTEM: InstallPlace = {
-  root: "/usr/local/lib/assessor-agent",
-  link: "/usr/local/bin/aa",
-};
-export const MACOS: InstallPlace = { root: "/usr/local/assessor-agent", link: "/usr/local/bin/aa" };
-/** The folder name under `%LOCALAPPDATA%\Programs` (per user) or `%ProgramFiles%` (per machine). */
-export const WINDOWS_FOLDER = DISPLAY_NAME;
 
 /** Where the binary sits under the install root: the bundle's `<target>/aa`. */
 export const binaryInRoot = (target: Target): string => `${target}/${binaryName(target)}`;

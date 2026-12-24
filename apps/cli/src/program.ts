@@ -25,6 +25,7 @@ import { registerSetup } from "#src/commands/setup.ts";
 import { registerSupport } from "#src/commands/support.ts";
 import { registerTui } from "#src/commands/tui.ts";
 import { registerUnlockAndLock } from "#src/commands/unlock.ts";
+import { registerUpdate } from "#src/commands/update.ts";
 import type { Env } from "#src/data-root.ts";
 import type { DoctorCheck } from "#src/doctor/report.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
@@ -32,6 +33,7 @@ import type { ModelClient, ModelClientDeps } from "#src/model/client.ts";
 import type { Prompter } from "#src/prompt/prompter.ts";
 import type { ReviewTerminal } from "#src/review/run.ts";
 import type { AppTerminal } from "#src/tui/terminal.ts";
+import type { UpdateHost } from "#src/update/host.ts";
 import { VERSION } from "#src/version.ts";
 import { productionDeps } from "#src/wiring.ts";
 
@@ -59,6 +61,8 @@ export interface ProgramDeps {
   readonly reviewTerminal: ReviewTerminal;
   /** Where `aa tui` draws the app; tests drive its controller themselves. */
   readonly appTerminal: AppTerminal;
+  /** The project's releases, this install and the system's installer (`aa update`). */
+  readonly updates: UpdateHost;
   /** The desktop sidecar's channel (`aa __gui`): request lines in on stdin, events out on stdout. */
   readonly guiChannel: {
     readonly input: () => ReadableStream<Uint8Array>;
@@ -107,6 +111,7 @@ export function buildProgram(overrides: Partial<ProgramDeps> = {}): Command {
   registerDoctor(program, deps);
   registerSetup(program, deps);
   registerSupport(program, deps);
+  registerUpdate(program, deps);
   registerTui(program, deps);
   registerParseWorker(program);
   registerGui(program, deps);

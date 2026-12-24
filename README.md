@@ -1,6 +1,6 @@
 # Assessor Agent
 
-**A local-first command-line assistant for IRAP assessors.** Assessor Agent (`aa`) will read the evidence an assessed organisation hands over, map it to ISM controls, find the gaps and draft the controls matrix, all against a model the assessor runs on hardware they trust. Every byte of client evidence will be encrypted at rest, nothing will go anywhere except the model endpoint the assessor configures, and the assessor decides every outcome.
+**A local-first command-line assistant for IRAP assessors.** Assessor Agent (`aa`) will read the evidence an assessed organisation hands over, map it to ISM controls, find the gaps and draft the controls matrix, all against a model the assessor runs on hardware they trust. Every byte of client evidence will be encrypted at rest, none of it will go anywhere except the model endpoint the assessor configures, and the assessor decides every outcome.
 
 > **Status: pre-release, under active development.** The build follows [`docs/BUILD-SPEC.md`](docs/BUILD-SPEC.md) phase by phase. Progress is tracked in the [v0.1.0 roadmap](https://github.com/nabeel-w/assessor-agent/issues/61).
 
@@ -14,7 +14,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 
 | | Principle | In practice |
 |---|---|---|
-| P1 | Local first | Works with no internet. The only network peer is the model endpoint you configure. No telemetry, no update checks. |
+| P1 | Local first | Works with no internet. The only network peers are the model endpoint you configure and, for the update checks you ask for or turn on, GitHub. No telemetry. |
 | P2 | Encrypted at rest, always | Evidence copies, extracted text, file names, search tokens, vectors, proposals and audit payloads are all encrypted (AES-256-GCM). There is no plaintext mode. |
 | P3 | Data security over features | Hostile files are parsed in a separate killable process; the model only gets read-only tools; secrets never reach logs. |
 | P4 | Human decides | The model proposes. Only an assessor's action creates an outcome, and nothing unreviewed is exported. |

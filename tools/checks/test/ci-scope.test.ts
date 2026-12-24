@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import fc from "fast-check";
 import {
+  changesReleasePipeline,
   ciScope,
   DOCS_READ_BY_CODE,
   describeScope,
@@ -115,24 +116,62 @@ describe("ci-scope paths", () => {
   });
 });
 
+describe("the release pipeline", () => {
+  test("its tools and workflows need a dry run before staging", () => {
+    for (const path of [
+      "tools/release/src/installer/wix.ts",
+      "tools/release/macos/entitlements.plist",
+      "tools/build/src/command.ts",
+      ".github/workflows/release.yml",
+      ".github/workflows/release-sign.yml",
+    ]) {
+      expect(changesReleasePipeline(path)).toBe(true);
+      expect(existsSync(resolve(REPO_ROOT, path))).toBe(true);
+    }
+  });
+
+  test("a version bump, product code, tests and guides wait for the release pull request", () => {
+    for (const path of [
+      "bun.lock",
+      "apps/cli/package.json",
+      "apps/desktop/src-tauri/src/main.rs",
+      "tools/release/test/installer.test.ts",
+      "tools/checks/src/ci-scope.ts",
+      "docs/install.md",
+      ".github/workflows/release-publish.yml",
+    ]) {
+      expect(changesReleasePipeline(path)).toBe(false);
+    }
+  });
+});
+
 describe("ciScope", () => {
   test("the widest need among the paths wins", () => {
     expect(ciScope(["docs/tui.md", "changelog/v0.1.2.md"])).toEqual({
       verify: false,
       build: false,
+      release: false,
       reason: undefined,
     });
     expect(ciScope(["docs/tui.md", "packages/ui/test/app.test.tsx"])).toEqual({
       verify: true,
       build: false,
+      release: false,
       reason: "packages/ui/test/app.test.tsx",
     });
     expect(ciScope(["packages/ui/test/app.test.tsx", "packages/ui/src/app.tsx"])).toEqual({
       verify: true,
       build: true,
+      release: false,
       reason: "packages/ui/src/app.tsx",
     });
-    expect(ciScope([])).toEqual({ verify: false, build: false, reason: undefined });
+    expect(ciScope(["packages/ui/src/app.tsx", "tools/release/src/cli.ts"]).release).toBe(true);
+    expect(ciScope([])).toEqual({
+      verify: false,
+      build: false,
+      release: false,
+      reason: undefined,
+    });
   });
 
   test("describes each outcome with the path that decided it", () => {
@@ -152,12 +191,14 @@ describe("ciScope", () => {
       const proc = Bun.spawn(["bun", SCRIPT], { stdin: new Blob([input]), stderr: "pipe" });
       return (await new Response(proc.stdout).text()).trim();
     };
-    expect(await run("docs/release.md\nAGENTS.md\n")).toBe("verify=false\nbuild=false");
+    expect(await run("docs/release.md\nAGENTS.md\n")).toBe(
+      "verify=false\nbuild=false\nrelease=false",
+    );
     expect(await run("docs/release.md\ntools/release/src/cli.ts\n")).toBe(
-      "verify=true\nbuild=false",
+      "verify=true\nbuild=false\nrelease=true",
     );
     expect(await run("docs/release.md\npackages/core/src/index.ts\n")).toBe(
-      "verify=true\nbuild=true",
+      "verify=true\nbuild=true\nrelease=false",
     );
   });
 });

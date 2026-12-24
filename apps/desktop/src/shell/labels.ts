@@ -55,7 +55,7 @@ export const SCREEN_INTROS: Readonly<Record<Screen, string>> = {
   settings:
     "How the app looks and behaves on this computer. These settings hold no engagement data.",
   system:
-    "Check this computer, prepare an issue report, read the glossary and the shortcuts, and see the app's versions.",
+    "Update the app, check this computer, prepare an issue report, read the glossary and the shortcuts, and see the app's versions.",
 };
 
 /** A navigation group's tint, one token each in app.css (`--tint-<name>`). */

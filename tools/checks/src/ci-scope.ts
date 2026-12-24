@@ -10,8 +10,13 @@
  *
  * A path the lists below do not name needs everything, so a new folder is never skipped.
  *
+ * It also says whether a pull request into staging changes how a release is made, which needs a
+ * dry run of the Release workflow there and then. Every other change gets its dry run once, on the
+ * release pull request into main.
+ *
  * Usage: git diff --name-only <base> <head> | bun tools/checks/src/ci-scope.ts
- * Prints `verify=<bool>` and `build=<bool>` (lines for $GITHUB_OUTPUT) and, on stderr, why.
+ * Prints `verify=<bool>`, `build=<bool>` and `release=<bool>` (lines for $GITHUB_OUTPUT) and, on
+ * stderr, why.
  * Built-in modules only, so CI runs it without `bun install`.
  */
 
@@ -45,6 +50,14 @@ const PACKAGE_TEST_DIR = /^(packages|apps|tools)\/[^/]+\/test\//;
 /** A workflow file other than CI's own; tests read some of them (the evaluation workflows). */
 const OTHER_WORKFLOW = /^\.github\/workflows\/(?!ci\.yml$)[^/]+$/;
 
+/** The release pipeline: its tools and the workflows that run them. */
+const RELEASE_PIPELINE = [
+  "tools/release/",
+  "tools/build/",
+  ".github/workflows/release.yml",
+  ".github/workflows/release-sign.yml",
+];
+
 /** Configuration read only by the linter. */
 const LINT_CONFIG = new Set(["biome.json"]);
 
@@ -69,20 +82,30 @@ export function mayChangeBinary(path: string): boolean {
   );
 }
 
-/** What a change needs: `verify` for static checks and tests, `build` for build and smoke. */
+/** True when a change to the path changes how a release is built, packaged or signed. */
+export function changesReleasePipeline(path: string): boolean {
+  return RELEASE_PIPELINE.some((part) => path.startsWith(part)) && !PACKAGE_TEST_DIR.test(path);
+}
+
+/**
+ * What a change needs: `verify` for static checks and tests, `build` for build and smoke,
+ * `release` for a dry run of the Release workflow before the change reaches staging.
+ */
 export interface CiScope {
   verify: boolean;
   build: boolean;
+  release: boolean;
   /** The first path that needs the widest job, to say why. */
   reason: string | undefined;
 }
 
 /** The jobs a set of changed paths needs. Building implies verifying. */
 export function ciScope(paths: readonly string[]): CiScope {
+  const release = paths.some(changesReleasePipeline);
   const binary = paths.find(mayChangeBinary);
-  if (binary !== undefined) return { verify: true, build: true, reason: binary };
+  if (binary !== undefined) return { verify: true, build: true, release, reason: binary };
   const code = paths.find((path) => !isDocsOnly(path));
-  return { verify: code !== undefined, build: false, reason: code };
+  return { verify: code !== undefined, build: false, release, reason: code };
 }
 
 /** Changed paths from `git diff --name-only` output, one per line. */
@@ -103,7 +126,7 @@ export function describeScope(scope: CiScope, total: number): string {
 async function main(): Promise<void> {
   const paths = parsePaths(await Bun.stdin.text());
   const scope = ciScope(paths);
-  process.stdout.write(`verify=${scope.verify}\nbuild=${scope.build}\n`);
+  process.stdout.write(`verify=${scope.verify}\nbuild=${scope.build}\nrelease=${scope.release}\n`);
   process.stderr.write(`ci-scope: ${describeScope(scope, paths.length)}\n`);
 }
 

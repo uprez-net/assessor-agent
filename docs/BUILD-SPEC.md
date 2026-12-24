@@ -34,7 +34,7 @@ These eight principles override convenience, speed and any suggestion from a mod
 
 | # | Principle | What it means in code | How it is checked |
 |---|---|---|---|
-| P1 | **Local first** | The binary works with no internet. The only network peer is the model endpoint the assessor configures (localhost or a LAN address). No telemetry, no update checks, no CDN downloads, no font or model fetches at runtime. | Lint rule bans `fetch`, `net`, `http`, `tls`, `dgram`, `WebSocket` outside `packages/llm`. An egress test runs every command with networking blocked except one mock endpoint. |
+| P1 | **Local first** | The binary works with no internet. The only network peer is the model endpoint the assessor configures (localhost or a LAN address). No telemetry, no update check unless the user asks for one (Amendment A7), no CDN downloads, no font or model fetches at runtime. | Lint rule bans `fetch`, `net`, `http`, `tls`, `dgram`, `WebSocket` outside `packages/llm`. An egress test runs every command with networking blocked except one mock endpoint. |
 | P2 | **Encrypted at rest, always** | Every byte derived from client evidence is encrypted before it touches disk: evidence copies, extracted text, file names, chunks, tokens, vectors, proposals, decisions, RFIs, audit payloads, exports in progress. There is no plaintext mode. | A test ingests a file containing a known canary string, then scans every file in the engagement folder (including SQLite `-wal` and `-shm`) for the canary. Any hit fails the build. |
 | P3 | **Data security over features** | Least privilege everywhere: hostile files are parsed in a separate killable process; the model gets read-only tools; secrets never reach logs, prompts, crash output or the terminal history. | Hostile-file suite, prompt-injection suite, log-redaction tests. |
 | P4 | **Human decides** | The model proposes; only an assessor's action creates an outcome. Nothing is exported that a human did not accept or edit. | Schema makes `Outcome` constructible only from a `Decision`; export refuses unreviewed rows. |
@@ -336,7 +336,7 @@ These apply to every agent working in the repo, orchestrator or worker. The full
 **Never**
 
 1. Add, remove, upgrade or swap a dependency, or copy third-party code in. Propose it in the pull request description.
-2. Add network access outside `packages/llm`, or add any call to a hosted service, telemetry, update check, CDN or remote model, except the opt-in hosted model providers that Amendment A1 allows.
+2. Add network access outside `packages/llm`, or add any call to a hosted service, telemetry, update check, CDN or remote model, except the opt-in hosted model providers that Amendment A1 allows and the update check that Amendment A7 allows.
 3. Write client-derived data to disk unencrypted, including temp files, logs, test snapshots and debug dumps.
 4. Import `crypto.subtle`, `node:crypto` or `Bun.secrets` outside `packages/crypto`, or write SQL outside `packages/store`.
 5. Weaken a security test, skip a test, mark one `.todo` to get green, or lower a coverage or evaluation threshold.
@@ -533,6 +533,7 @@ Outcome vocabulary (from the IRAP assessment framework): Effective, Ineffective,
 | `aa seal` / `aa audit verify` | Sign and verify | no |
 | `aa doctor [--offline] [--engagement <id>] [--fix-permissions]` | Check platform, keychain, SQLite, data folder permissions (`--fix-permissions` narrows them to owner only), parse sandbox, OCR, bundle and, with an engagement, its endpoint (the probe is audited as `endpoint.probed`) | no |
 | `aa support [--out <path>]` | Prepare an issue report with no client data (versions, platform, doctor statuses, redacted crash reports); never sends anything (P7-T3, `docs/pilot-support.md`) | no |
+| `aa update [--check] [--yes]` | Ask GitHub for a newer version, show what changed, then download, verify and install it (Amendment A7) | no |
 | `aa destroy` | Crypto-shred an engagement | no |
 
 Every command supports `--json` for machine-readable output (one schema per command in `core`), exits 0 on success, 1 on user error, 2 on security refusal, 3 on internal error.
@@ -661,7 +662,7 @@ Decided by the product owner on 21 December 2026 (epic #229); the details are in
 - **P6 is relaxed for the desktop app only.** The desktop app (`apps/desktop`, Tauri 2) may depend on WebKitGTK on Linux and the WebView2 runtime on Windows as system dependencies. The CLI keeps P6 as written: one executable per platform with no extra runtime, and a CLI-only install adds nothing.
 - The desktop app runs the `aa` binary as a sidecar (`aa __gui`, JSON lines over stdio). It holds no product logic: Rust starts, watches and stops the sidecar and opens native dialogs; the webview, built with React, only draws. No port is opened.
 - The approved dependency list gains `react-dom` 19.3.1, `@tauri-apps/api` 2.13.0 and, for types, `@types/react-dom` 19.3.0; the Rust side pins the Tauri 2 crates and plugins listed in decision 0010, and CI pins the Rust toolchain (1.97.0) and `tauri-driver` (2.2.0). Nothing else is added without a new approval.
-- The webview loads only bundled assets under a strict CSP, has no updater, telemetry or update check, keeps no engagement data in webview storage, and its capabilities allow exactly: the sidecar, file and folder dialogs, and reveal in folder.
+- The webview loads only bundled assets under a strict CSP, has no updater or telemetry (Amendment A7 has the sidecar check for updates), keeps no engagement data in webview storage, and its capabilities allow exactly: the sidecar, file and folder dialogs, and reveal in folder.
 - Hosted providers keep Amendment A1's rules in the app: NC only, behind an audited consent, refused with exit code 2 for OS, P, S and TS in the UI and again by the sidecar.
 
 ## Amendment A5 (22 December 2026): answers in parts, provider model lists, embedding profiles and richer ingestion
@@ -692,3 +693,14 @@ Approved by the product owner. The details are in decision 0013.
 - **Dependencies.** The approved dependency list gains `radix-ui` 1.9.1, `clsx` 2.1.1 and `tailwind-merge` 3.7.3 (MIT) and `class-variance-authority` 0.7.1 (Apache-2.0), for the desktop webview only, and `tailwindcss` 4.3.5 and `tw-animate-css` 1.5.0 (MIT), for its build only.
 - **No native binary.** Tailwind is compiled by its core package in the existing Bun build. `@tailwindcss/cli` and `bun-plugin-tailwind` are not approved.
 - **The content security policy is unchanged.** Parts of Radix that add `<style>` elements while they run are not used.
+
+## Amendment A7 (24 December 2026): updates from inside the app
+
+Decided by the product owner on 24 December 2026. The details are in [decision 0014](decisions/0014-in-app-updates.md). Where this amendment and an earlier section disagree, this amendment wins.
+
+- **P1 and SR-2 are relaxed for one request.** `aa`, the terminal app and the desktop app may ask the project's GitHub releases for a newer version, only when the user asks, or once at start if the user turned that on (off by default). Nothing about the user, the computer or an engagement is sent. Every other command still makes no such call.
+- **The code for it is in `packages/llm` only,** and reaches only the project's own releases on `api.github.com` and `github.com`, and the one storage host GitHub redirects a download to.
+- **The user sees what changed in every newer release and decides.** Nothing is downloaded before a yes.
+- **Only a signed release is installed.** The minisign signature over `SHA256SUMS`, checked with the key built into the binary, must name the version being installed, and the installer must match its checksum. Otherwise the download is deleted and refused with exit code 2.
+- **The platform's own installer does the install,** after the engagement is locked. `packages/sandbox` starts it (decision 0005).
+- **No dependency is added.** `packages/crypto` gains a verifier for minisign 2's SLH-DSA signatures; it cannot sign.

@@ -1,8 +1,9 @@
 # Release pipeline (task P7-T1; BUILD-SPEC principle P8 "Verifiable", Package decisions "Supply
 # chain", Testing, evaluation and release). Jobs, owner steps and secrets: docs/release.md.
 #
-# verify -> two clean builds -> reproducible (identical SHA-256) -> hardened-runtime (no secrets)
-# -> on a v* tag only, in the `release` environment: sign (release-sign.yml: sign-macos,
+# verify -> two clean builds -> reproducible (identical SHA-256) -> hardened-runtime (no secrets,
+# beside the jobs below; the installers join the draft only if it passed) and, on a v* tag only,
+# in the `release` environment: sign (release-sign.yml: sign-macos,
 # signed-macos, sign-windows) -> draft (no secrets; the offline bundle, P7-T2) -> offline install
 # check on six platforms with networking blocked -> installers (Phase 13, decision 0009: .msi, .pkg,
 # .deb, .rpm, .apk, install.sh; unsigned; each offers the desktop app, Phase 14) -> installer
@@ -12,6 +13,11 @@
 # A tag run is a pushed v* tag, or a run on a v* tag that release-publish.yml starts after a
 # release pull request merges into main. Pull requests, the nightly run and manual runs on a
 # branch never sign.
+#
+# What each stage runs (docs/ci.md, A release is rehearsed once): a pull request into staging gets
+# a dry run only when it changes the release pipeline itself; the release pull request into main
+# gets one, unless its tree already passed one; the tag run builds, checks, signs and attaches,
+# and does not repeat the tests CI passed on the same tree.
 name: Release
 
 on:
@@ -26,16 +32,14 @@ on:
     - cron: "23 2 * * *"
   pull_request:
     branches: [staging, main]
+    # Every release changes bun.lock (the version), so every release pull request into main starts
+    # a run. On a pull request into staging the scope job stops a run that only bun.lock started.
     paths:
       - tools/release/**
       - tools/build/**
-      - tools/checks/**
       - bun.lock
       - .github/workflows/release.yml
       - .github/workflows/release-sign.yml
-      - docs/offline-install.md
-      - docs/install.md
-      - docs/model-setup.md
 
 concurrency:
   group: release-${{ github.ref }}
@@ -46,6 +50,10 @@ permissions:
   contents: read
 
 env:
+  # The artifact a passed dry run leaves for its tree (job `passed`), and the one CI leaves; the
+  # scope action looks both up.
+  PASSED_MARKER: release-passed-
+  TESTS_MARKER: ci-passed-
   # minisign (Package decisions, Supply chain, CI only), pinned by version and SHA-256 of the
   # release tarball from github.com/jedisct1/minisign. It is never a project dependency. 2.0 signs
   # with the post-quantum SLH-DSA keys `minisign -G` makes since 2.0 (minisign2.key) and with
@@ -68,7 +76,9 @@ env:
   SIGNING_EVENT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}
 
 jobs:
-  # The nightly skips a commit that passed a nightly in the last 7 days (docs/ci.md).
+  # Whether there is anything to do (docs/ci.md): a pull request skips a tree that passed a dry
+  # run, and one into staging also skips a change outside the release pipeline; the nightly skips
+  # a commit that passed a nightly in the last 7 days. A tag run never skips.
   scope:
     name: scope
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -77,18 +87,25 @@ jobs:
       contents: read
       actions: read
     outputs:
-      run: ${{ steps.scope.outputs.run }}
+      run: ${{ steps.scope.outputs.release }}
+      tested: ${{ steps.scope.outputs.tested }}
+      tree: ${{ steps.scope.outputs.tree }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # A pull request's merge commit and its base, to list what the pull request changes.
+          fetch-depth: 2
       - id: scope
         uses: ./.github/actions/scope
         with:
-          changes: "false"
+          changes: ${{ github.base_ref == 'staging' }}
+          passed-marker: ${{ env.PASSED_MARKER }}
+          tests-marker: ${{ env.TESTS_MARKER }}
 
+  # Its name is not `verify`: main's ruleset requires a check of that name, and it is CI's.
   verify:
-    name: verify
+    name: verify the release
     needs: scope
     if: needs.scope.outputs.run == 'true'
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -108,9 +125,14 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       # CI's verify checks every pull request on the same tree, so a pull request run does not
-      # repeat it here; tag, nightly and manual runs do.
-      - if: github.event_name != 'pull_request'
+      # repeat it here. Tag, nightly and manual runs repeat it only when CI left no passed marker
+      # for this exact tree, or when the run is a re-run.
+      - if: github.event_name != 'pull_request' && needs.scope.outputs.tested != 'true'
         run: bun run verify
+      - if: needs.scope.outputs.tested == 'true'
+        env:
+          TREE: ${{ needs.scope.outputs.tree }}
+        run: echo "::notice title=Tests not repeated::CI already passed on this tree ($TREE)."
       - name: release version matches the tag
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
@@ -196,7 +218,9 @@ jobs:
   # Every event, no secrets: the darwin binaries signed ad hoc with the hardened runtime and the
   # entitlements file must run with the JIT on. macOS did not withhold the JIT from an ad-hoc
   # signature even with no entitlements (the evidence step's notice), so the real check of the
-  # entitlements is signed-macos, with the Developer ID signature, on a tag run.
+  # entitlements is signed-macos, with the Developer ID signature, on a tag run. The draft does not
+  # wait for this job, since Intel Mac runners can take minutes to start; draft-installers does, so
+  # nothing is signed off (sign-sums) or attached unless it passed.
   hardened-runtime:
     name: hardened runtime (${{ matrix.target }})
     needs: reproducible
@@ -264,10 +288,10 @@ jobs:
   # the draft holds the unsigned ones (a dry run of the release).
   draft:
     name: draft release (artefact only)
-    needs: [verify, reproducible, hardened-runtime, sign]
+    needs: [verify, reproducible, sign]
     if: >-
       !cancelled() && github.event_name != 'schedule'
-      && needs.reproducible.result == 'success' && needs.hardened-runtime.result == 'success'
+      && needs.reproducible.result == 'success'
       && needs.sign.result == (needs.verify.outputs.signing == 'true' && 'success' || 'skipped')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
@@ -859,15 +883,16 @@ jobs:
           if (Test-Path $app) { throw "the desktop app is still there" }
           if (-not (Test-Path (Join-Path $env:AA_DATA_DIR "keep"))) { throw "the settings were removed" }
 
-  # The installers join the draft once every one of them installed and uninstalled cleanly, and
-  # SHA256SUMS is written again over everything (sign-sums signs this one). The SHA256SUMS each
-  # installer carries is the draft's earlier one, which lists every file it installs.
+  # The installers join the draft once every one of them installed and uninstalled cleanly and the
+  # darwin binaries ran under the hardened runtime, and SHA256SUMS is written again over everything
+  # (sign-sums signs this one). The SHA256SUMS each installer carries is the draft's earlier one,
+  # which lists every file it installs.
   draft-installers:
     name: add the installers to the draft
-    needs: [draft, bundle-check, installer-check]
+    needs: [draft, hardened-runtime, bundle-check, installer-check]
     if: >-
-      !cancelled() && needs.bundle-check.result == 'success'
-      && needs.installer-check.result == 'success'
+      !cancelled() && needs.hardened-runtime.result == 'success'
+      && needs.bundle-check.result == 'success' && needs.installer-check.result == 'success'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
@@ -1049,3 +1074,26 @@ jobs:
               --notes "Built from $TAG. Write the release notes before publishing."
           fi
           gh release upload "$TAG" dist/assets/* --clobber
+
+  # A dry run that passed in full leaves a marker, so a pull request with the same tree (the
+  # release pull request after its last merge into staging, or a second pull request from the same
+  # commit) does not repeat it. A tag run ignores the marker: it builds what it signs.
+  passed:
+    name: record the passed tree
+    needs: [scope, draft-installers]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request'
+      && needs.draft-installers.result == 'success'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - env:
+          TREE: ${{ needs.scope.outputs.tree }}
+        run: printf 'tree %s\ncommit %s\n' "$TREE" "$GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PASSED_MARKER }}${{ needs.scope.outputs.tree }}
+          path: ${{ runner.temp }}/passed.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14

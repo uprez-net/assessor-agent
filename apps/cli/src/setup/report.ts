@@ -63,12 +63,16 @@ export function nextCommands(
   ];
 }
 
+/** What may leave the machine, as setup says it at the command line and in the terminal app. */
+export const PRIVACY_NOTE =
+  "Nothing leaves this machine except calls to the model server you choose and, only when you run aa update or turn on the check at start (AA_UPDATE_CHECK=1), a question to GitHub about newer versions. There is no telemetry.";
+
 /** `aa setup`'s text: the server, the models, the keychain, the doctor's report and what next. */
 export function renderSetupText(report: SetupReport): string {
   const { server } = report;
   const lines = [
     `aa setup ${report.version}: installed in ${report.installedAt}`,
-    "Nothing leaves this machine: no telemetry, no update check.",
+    PRIVACY_NOTE,
     `model server: ${server.provider} at ${server.endpoint}: ${server.status} (${server.detail})`,
     `chat model: ${report.chatModel ?? "not chosen"}`,
     `embeddings model: ${report.embeddingsModel ?? "not chosen"}`,

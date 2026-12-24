@@ -1,13 +1,14 @@
-import type { Target } from "@aa/tools-build/targets";
-import { DESKTOP_DIR, DESKTOP_NAME, desktopEntry, LINUX_ICON } from "#src/installer/desktop.ts";
 import {
-  binaryInRoot,
+  DESKTOP_DIR,
+  DESKTOP_NAME,
   DISPLAY_NAME,
   LINUX_SYSTEM,
   LINUX_USER,
   platformOf,
-  UNSIGNED_NOTE,
-} from "#src/installer/layout.ts";
+} from "@aa/core";
+import type { Target } from "@aa/tools-build/targets";
+import { desktopEntry, LINUX_ICON } from "#src/installer/desktop.ts";
+import { binaryInRoot, UNSIGNED_NOTE } from "#src/installer/layout.ts";
 
 /** What the self-extracting script is made from: the release, the target and its payload. */
 export interface InstallShInput {

@@ -7,6 +7,7 @@ import { modelClient } from "#src/model/client.ts";
 import type { ProgramDeps } from "#src/program.ts";
 import { clackPrompter } from "#src/prompt/clack.ts";
 import { STARTUP_EXEC_PATH } from "#src/startup-exec-path.ts";
+import { systemUpdateHost } from "#src/update/host.ts";
 
 /** The hidden subcommand the parse sandbox starts (BUILD-SPEC, Parser isolation). */
 export const PARSE_WORKER_COMMAND = CliCommand.enum.__parse;
@@ -69,6 +70,7 @@ export const productionDeps = (): ProgramDeps => ({
     interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
     show: async (props) => (await import("@aa/ui")).showShell(props),
   },
+  updates: systemUpdateHost(process.env),
   guiChannel: {
     input: () => Bun.stdin.stream(),
     write: (line) => void process.stdout.write(line),

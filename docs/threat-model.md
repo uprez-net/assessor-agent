@@ -300,8 +300,11 @@ escapes the kill, though not the data limit.
 - `bun run check` (`check:network`) fails on `fetch`, `WebSocket`, `XMLHttpRequest`,
   `EventSource`, the node modules `net`, `http`, `https`, `tls`, `dgram`, `http2`, `dns` and
   `undici`, and Bun's network APIs anywhere outside `packages/llm`, tests included
-  (`tools/checks/src/checks/network.ts`). No telemetry, update check or crash upload exists (PRD
-  SR-2).
+  (`tools/checks/src/checks/network.ts`). No telemetry or crash upload exists (PRD SR-2).
+- The one request that is not to a model server is the update check (Amendment A7, decision 0014),
+  made only when the user asks or has opted in: `releases/fetch.ts` reaches only the project's
+  GitHub releases, follows one redirect to GitHub's storage host and no other, sends nothing about
+  the user or an engagement, and caps the size and silence of every reply.
 - Before every request the allow-list checks scheme, host, port and base path against the
   engagement's configured endpoint (`allow-list.ts`). The transport is the last check before
   bytes leave: requests outside the endpoint are refused, redirects are refused and never
@@ -418,6 +421,17 @@ no write tool, cannot set an outcome, and every proposal goes to a human.
 
 Open item: the offline install guide says the minisign public key is published in
 `SECURITY.md`; it is not there yet.
+
+**Updates from the app (Amendment A7, decision 0014).** Whoever controls the network, or the GitHub
+release, must not be able to run code on the assessor's machine. The minisign signature over
+`SHA256SUMS` is checked before an installer is downloaded, with the public key built into the
+binary (`apps/cli/src/update/release-key.ts`, `packages/crypto/src/minisign.ts`); the signed comment
+must name the version offered, so an old release cannot be replayed as a new one; and the
+installer must match its signed checksum before it is run. A failure at any step deletes the
+download and is refused with exit code 2. Release notes are unsigned: they are shown as plain,
+terminal-safe text. What is left: whoever holds the release key can sign a malicious update, and
+a program already running as the assessor could swap the file between the check and the install
+(out of scope, section 4).
 
 ### 5.9 Logs and crash reports (`apps/cli`)
 

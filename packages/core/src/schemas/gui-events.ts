@@ -8,6 +8,7 @@ import { GuiRequestId } from "#src/schemas/gui-requests.ts";
 import { Classification, IsmVersion } from "#src/schemas/ism.ts";
 import { InjectionFlag } from "#src/schemas/proposal.ts";
 import { Count, IsoInstant } from "#src/schemas/records.ts";
+import { UpdateReport } from "#src/schemas/update.ts";
 
 /**
  * The events of the desktop sidecar's channel (`aa __gui`, P14-T2): one JSON object per line on
@@ -143,6 +144,8 @@ export const GuiEvent = z.discriminatedUnion("event", [
   event("evidence", { items: z.array(EvidenceLibraryItem).max(1_000_000) }),
   /** The queued paths checked (#257): only what each is, never its contents. */
   event("evidenceChecks", { items: z.array(EvidencePathCheck).max(EVIDENCE_PATHS_MAX) }),
+  /** What `update.check` found, as `aa update --check --json` prints it. */
+  event("update", { report: UpdateReport }),
   event("evidenceDetail", {
     file: EvidenceLibraryItem,
     chunks: z.array(EvidenceChunkView).max(1_000_000),

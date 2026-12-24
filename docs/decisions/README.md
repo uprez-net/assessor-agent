@@ -15,3 +15,4 @@ One file per decision, numbered in order (`0001-platform-spike.md`, ...). Each r
 - [0011](0011-answers-providers-ingest.md): answers in parts (ask@4), provider model lists, embedding profiles and a forced index rebuild, richer ingestion, and lucide-react (v0.5.0).
 - [0012](0012-ism-december-2026-and-ssp-annex.md): the December 2026 ISM release beside September, ASD's SSP annex template read and written, and one assessment degree per assessment (#225).
 - [0013](0013-desktop-design-system.md): the desktop app's design system on shadcn/ui and Tailwind, compiled with no native binary and with the content security policy unchanged (#289, #292).
+- [0014](0014-in-app-updates.md): checking GitHub for a newer version when asked, and installing it from the app after checking its signature (Amendment A7).

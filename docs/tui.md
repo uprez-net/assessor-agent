@@ -53,6 +53,7 @@ Every command opens as a short form with the same choices as its flags; Tab move
 | `/audit`, `/audit-export` | Checks or exports the audit trail | `aa audit verify`, `aa audit export` |
 | `/model` (Ctrl-O), `/models`, `/model-test`, `/model-defaults`, `/model-forget-key` | Choose, list and test models; forget a keychain key | `aa model` |
 | `/settings` (Ctrl-S) | Models, rules, scope, your name, the idle lock | several |
+| `/update` | Shows what changed in newer versions and, on a yes, locks the engagement, closes the app and installs the newest. A copy unpacked from an archive gets the link to the release instead. Set `AA_UPDATE_CHECK=1` before starting the app to be told at start when there is one | `aa update` |
 | `/doctor`, `/support` | Checks the install; prepares an issue report with no client data | `aa doctor`, `aa support` |
 | `/help`, `/clear`, `/lock`, `/switch`, `/destroy`, `/quit` | The app itself | |
 

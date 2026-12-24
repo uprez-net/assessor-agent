@@ -116,6 +116,8 @@ export const GuiRequest = z.discriminatedUnion("request", [
   request("evidence.check", {
     paths: z.array(z.string().min(1).max(EVIDENCE_PATH_MAX)).min(1).max(EVIDENCE_PATHS_MAX),
   }),
+  /** Asks GitHub for newer releases (decision 0014); installing one is the `update` action. */
+  request("update.check", {}),
   request("setIdleMinutes", { minutes: IdleMinutes }),
   request("setAssessor", { name: z.string().max(200) }),
   /** Any key or click in the app: the idle lock's wait starts again. */
@@ -127,7 +129,7 @@ export type GuiRequestKind = GuiRequest["request"];
 
 /**
  * Requests the sidecar takes while work runs: they answer, stop or steer the work in hand rather
- * than start their own. Every other request waits for no one: it is refused while work runs.
+ * than start their own, or, as `update.check`, touch no engagement. Every other request waits for no one: it is refused while work runs.
  */
 export const GUI_CONTROL_REQUESTS: ReadonlySet<GuiRequestKind> = new Set([
   "cancel",
@@ -137,6 +139,7 @@ export const GUI_CONTROL_REQUESTS: ReadonlySet<GuiRequestKind> = new Set([
   "review.close",
   "activity",
   "clearConversation",
+  "update.check",
   "setIdleMinutes",
   "setAssessor",
   "lock",

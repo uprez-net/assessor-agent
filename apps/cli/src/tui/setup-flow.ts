@@ -27,7 +27,7 @@ import {
   resolveServer,
   type ServerCheck,
 } from "#src/setup/checks.ts";
-import { failureGuides, renderSetupText } from "#src/setup/report.ts";
+import { failureGuides, PRIVACY_NOTE, renderSetupText } from "#src/setup/report.ts";
 import { setupReport } from "#src/setup/run.ts";
 import {
   type SetupEvent,
@@ -111,7 +111,7 @@ async function welcome(context: ActionContext): Promise<SetupEvent | null> {
     STEP_TITLES.welcome,
     [
       `Assessor Agent ${VERSION}, installed in ${installedAt()}.`,
-      "Nothing leaves this machine: aa has no telemetry and never checks for updates.",
+      PRIVACY_NOTE,
       "Its third-party licences are listed in LICENCES.md in the install folder.",
       "Setup checks the model server, the models, the OS keychain and the installation. It stores nothing: you record the choices when you create an engagement.",
     ].join("\n"),
