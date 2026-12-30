@@ -79,7 +79,7 @@ it meets any ISM control. It describes design intent and the checks that test it
 | T10 | Classified material sent to a hosted AI service | Hosted providers refused for OS, P, S and TS engagements (exit 2), checked before every call | 5.6 |
 | T11 | A connector's key leaking, or reaching further than reading | Keychain only; removed on disconnect and destroy; a fixed table of read calls; over-wide keys refused where they can be told | 5.13 |
 | T12 | A connector collecting more than was agreed, or traffic going elsewhere | Off until an audited consent; a person starts each collection after a preview; named hosts and calls only; time and size caps; a record of each collection | 5.13 |
-| T13 | Secrets or hostile content arriving in what a connector collects | Masking before storage; the same sandbox, screening and quoting as any evidence | 5.4, 5.7, 5.13 |
+| T13 | Secrets or hostile content arriving in what a connector collects | Secrets masked, or the document left out, before storage; the same sandbox, screening and quoting as any evidence | 5.4, 5.7, 5.13 |
 
 ## 4. Out of scope
 
@@ -547,26 +547,36 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
 This section is the design that the connector pull requests of #303 must meet. It is rewritten to
 describe the code, with its files, as each one merges.
 
-- **Egress.** Connector requests are made only by `packages/llm`, to the hosts and calls in that
-  connector's fixed table, over https with checked certificates. A call that is not in the table is
-  refused before it is sent. No table holds a call that changes the client's system. A redirect is
-  refused unless the table names its target, and the key never goes to that target.
+- **Egress.** Connector requests are made only by `packages/llm`, to the calls in that connector's
+  fixed table, over https with checked certificates. An entry is a host, a method, a path and, where
+  the provider names the operation in a header or a parameter (AWS), that operation: there, a read
+  and a delete can share the first three. A call that is not in the table is refused before it is
+  signed or sent. No table holds a call that changes the client's system. A redirect is
+  refused unless the table names its target, and the key never goes to that target. A proxy set in the environment is
+  allowed, named in the preview and recorded, since one with its own trusted certificate can read
+  what passes.
 - **Consent.** An engagement has no connector until the assessor agrees to one. For OS, P, S and TS
-  the consent also records that they confirmed this computer and network are authorised for the
-  data. `aa` cannot check that claim.
+  they also confirm that this computer and network are authorised for the data, at connect and again
+  before each collection, and each answer is recorded. `aa` cannot check that claim.
 - **Who starts it.** Only the assessor, after a preview. The model's tools read the local store
   alone, so text planted in evidence cannot make `aa` contact a provider.
 - **What the provider learns.** The key, what was asked for and when, and this computer's network
   address. Nothing about the engagement's name, evidence, questions or findings.
-- **Keys.** One keychain entry for each engagement and connector, or a named environment variable.
-  Never in config, logs, the audit log, crash reports or prompts. Removed on disconnect and on
-  destroy; only the provider can revoke it.
+- **Keys.** A pasted key has one keychain entry for each engagement and connector, removed on
+  disconnect and on destroy. One in a named environment variable is read when needed and never
+  stored. Neither is ever in config, logs, the audit log, crash reports or prompts, and only the
+  provider can revoke it.
+- **Parsing.** Everything collected is parsed in the child of section 5.4, repository source read
+  for the security profile included, never in the process that holds the keys.
 - **What is stored.** Bytes stay in memory until ingest seals them. Values that look like secrets
-  are masked first, and values an assessment does not need are dropped as the reply is read. The
+  are masked in text first. A document that cannot be masked is checked by its extracted text, and
+  left out and named if it holds one. Values an assessment does not need are dropped as the reply is read. The
   account and scope are client data, so they are kept sealed; audit entries hold the connector,
   counts and fixed values.
-- **Truthfulness.** Each collection leaves a record of what was asked for, returned, refused, cut
-  short and masked, so partial evidence is never taken for the whole.
+- **Truthfulness.** Each collection's record is sealed as not complete before its first request and
+  completed at its end, with what was asked for, returned, refused, cut short, masked and left out.
+  One that a crash cut off is reported at the next unlock, so partial evidence is not taken for the
+  whole.
 
 Residual risk: a pasted key opens the client's system until it is revoked, and a program running as
 the assessor can read the keychain (section 4). A Vercel token cannot be made read-only, so a stolen
