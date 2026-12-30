@@ -1,12 +1,10 @@
-import { ok, type Result, type SearchMatch, type SearchReport } from "@aa/core";
+import { ok, type Result, type SearchReport } from "@aa/core";
 import {
-  hybridSearch,
-  type KeywordHit,
-  type KeywordIndex,
   type KeywordQuery,
   openKeywordIndex,
   prepareVectorLeg,
   searchHit,
+  searchLegs,
   type VectorLeg,
 } from "@aa/search";
 import { EVIDENCE_FILES_TABLE } from "@aa/store";
@@ -39,19 +37,6 @@ async function vectorLeg(
   return prepareVectorLeg(opened.store, opened.session, embedder, model, request.text);
 }
 
-function hits(
-  opened: OpenEngagement,
-  keyword: KeywordIndex,
-  leg: VectorLeg,
-  request: SearchRequest,
-  match: SearchMatch,
-): Promise<Result<KeywordHit[]>> {
-  const options = { limit: request.limit, match };
-  return leg.ready
-    ? hybridSearch(opened.store, keyword, leg, request.query, options)
-    : keyword.search(request.query, options);
-}
-
 /**
  * Indexes what was ingested since the last search (blinded tokens, and vectors when the vector
  * leg runs), searches, and records `search.ran` (counts only). The file paths shown come from the
@@ -67,23 +52,25 @@ export async function runSearch(
   if (!keyword.ok) return keyword;
   const indexed = await keyword.value.sync();
   if (!indexed.ok) return indexed;
-  const leg = await vectorLeg(opened, request, deps);
-  if (!leg.ok) return leg;
+  const prepared = await vectorLeg(opened, request, deps);
+  if (!prepared.ok) return prepared;
   const match = request.any ? "any" : "all";
-  const found = await hits(opened, keyword.value, leg.value, request, match);
+  const options = { limit: request.limit, match } as const;
+  const found = await searchLegs(store, keyword.value, prepared.value, request.query, options);
   if (!found.ok) return found;
+  const { hits, leg } = found.value;
   const files = await store.listFields(EVIDENCE_FILES_TABLE, ["id", "originalPath"]);
   if (!files.ok) return files;
   const paths = new Map(files.value.map((file) => [file.id, file.originalPath]));
   const report: SearchReport = {
     engagementId: store.engagementId,
-    mode: leg.value.ready ? "hybrid" : "keyword",
-    ...(!leg.value.ready && { keywordOnly: leg.value.reason }),
+    mode: leg.ready ? "hybrid" : "keyword",
+    ...(!leg.ready && { keywordOnly: leg.reason }),
     backend: keyword.value.backend,
     match,
     indexed: indexed.value,
-    embedded: leg.value.embedded,
-    hits: found.value.map((hit) => searchHit(hit, paths.get(hit.chunk.fileId) ?? "?")),
+    embedded: leg.embedded,
+    hits: hits.map((hit) => searchHit(hit, paths.get(hit.chunk.fileId) ?? "?")),
   };
   const { engagementId: _id, hits: shown, ...counts } = report;
   const audited = await log.append("assessor", {

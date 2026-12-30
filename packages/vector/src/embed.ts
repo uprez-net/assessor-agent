@@ -20,6 +20,12 @@ export const INDEX_MISMATCH = aaError(
   "The vector index was built with another embedding model or profile; run aa index rebuild",
 );
 
+/** An ingest or a rebuild beside a search has chunks left to embed (#302). */
+export const INDEX_UPDATING = aaError(
+  "USER_CONFLICT",
+  "The vector index is being updated by an ingest or a rebuild",
+);
+
 /** A vector too wide to store whole, of a model that cannot be shortened safely. */
 const tooWide = (model: string, length: number) =>
   aaError(

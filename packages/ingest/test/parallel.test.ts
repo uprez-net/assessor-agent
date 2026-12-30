@@ -93,6 +93,25 @@ describe("ingest with parallel parses", () => {
     }
   });
 
+  test("an ingest stopped while it waits ends at once, with nothing taken (#302)", async () => {
+    const { engagement, events } = recording(await ingestEngagement());
+    const folder = await evidenceFolder({ "a.txt": "Synthetic file" });
+    const gate = Promise.withResolvers<void>();
+    const { parse } = textParser();
+    const held = evidenceParser(async (job) => {
+      await gate.promise;
+      return parse(job);
+    }, parse.maxInputBytes);
+    const first = ingest(engagement, folder, { parse: held });
+    const stop = new AbortController();
+    const second = ingest(engagement, folder, { parse, signal: stop.signal });
+    stop.abort();
+    expect(unwrap(await second)).toMatchObject({ complete: false, found: 0, stored: 0 });
+    expect(events).toEqual([]);
+    gate.resolve();
+    expect(unwrap(await first)).toMatchObject({ complete: true, stored: 1 });
+  });
+
   test("a parse that times out or crashes stops no other file", async () => {
     const { report, stored } = await run(4);
     const parsed = stored.filter(([, status]) => status === "parsed");

@@ -1,7 +1,7 @@
 import { type Embedder, type KeywordOnlyReason, type ModelName, ok, type Result } from "@aa/core";
 import type { EngagementSession } from "@aa/crypto";
 import type { EngagementStore } from "@aa/store";
-import { hybridSearch } from "#src/hybrid.ts";
+import { searchLegs } from "#src/hybrid.ts";
 import type { KeywordHit, KeywordIndex } from "#src/keyword-index.ts";
 import { anyWordQuery, identifierQueries } from "#src/query.ts";
 import { prepareVectorLeg } from "#src/vector-leg.ts";
@@ -64,19 +64,16 @@ export const evidenceSearch =
     const options = { limit, match: "any" } as const;
     const leg =
       embedding === null
-        ? null
+        ? ok(null)
         : await prepareVectorLeg(store, session, embedding.embedder, embedding.model, text);
-    if (leg !== null && !leg.ok) return leg;
-    if (leg !== null && !leg.value.ready) onKeywordOnly?.(leg.value.reason);
-    const broad = await (leg?.value.ready
-      ? hybridSearch(store, keyword, leg.value, query, options)
-      : keyword.search(query, options));
-    if (!broad.ok || exact.value.length === 0) return broad;
+    if (!leg.ok) return leg;
+    const broad = await searchLegs(store, keyword, leg.value, query, options);
+    if (!broad.ok) return broad;
+    const { hits, leg: used } = broad.value;
+    if (used?.ready === false) onKeywordOnly?.(used.reason);
+    if (exact.value.length === 0) return ok(hits);
     const exactIds = new Set(exact.value.map(({ chunk }) => chunk.id));
     return ok(
-      [...exact.value, ...broad.value.filter(({ chunk }) => !exactIds.has(chunk.id))].slice(
-        0,
-        limit,
-      ),
+      [...exact.value, ...hits.filter(({ chunk }) => !exactIds.has(chunk.id))].slice(0, limit),
     );
   };

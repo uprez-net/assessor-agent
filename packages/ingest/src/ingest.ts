@@ -31,7 +31,13 @@ import {
 } from "#src/ingest-file.ts";
 import { type EvidenceParser, type MediaTypeClaim, parseWorkersOf } from "#src/parser.ts";
 import { reportBuilder } from "#src/report.ts";
-import { type FoundFile, isExact, type WalkTesting, walkEvidence } from "#src/walk.ts";
+import {
+  type FoundFile,
+  isExact,
+  NONE_SKIPPED,
+  type WalkTesting,
+  walkEvidence,
+} from "#src/walk.ts";
 
 /** Where one run of ingest has got to, after each file. */
 export interface IngestProgress {
@@ -179,7 +185,24 @@ const ingestTurns = sharedPer<EngagementStore, Limiter>(createLimiter);
  * sweep would remove the copy the first is about to record (#302).
  */
 export const ingestEvidence = (input: IngestInput): Promise<Result<IngestReport>> =>
-  ingestTurns(input.store).run(() => ingestInTurn(input));
+  ingestTurns(input.store).run(() => ingestInTurn(input), {
+    cancel: { signal: input.signal, result: () => stoppedInQueue(input) },
+  });
+
+/** The report of a run stopped while it waited: nothing was read, and nothing changed. */
+async function stoppedInQueue({ store, ...options }: IngestInput): Promise<Result<IngestReport>> {
+  const checked = await runOptions(store, options);
+  if (!checked.ok) return checked;
+  const report = reportBuilder({
+    engagementId: store.engagementId,
+    label: checked.value.label,
+    found: 0,
+    skipped: NONE_SKIPPED,
+    discarded: 0,
+  });
+  report.stopEarly();
+  return ok(report.build());
+}
 
 async function ingestInTurn(input: IngestInput): Promise<Result<IngestReport>> {
   const { store, log } = input;

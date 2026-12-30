@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { type Embedder, err, MAX_EMBED_TEXTS } from "@aa/core";
+import { type Embedder, err, ModelName } from "@aa/core";
 import { CHUNKS_TABLE } from "@aa/store";
 import { chunkRecord, unwrap } from "@aa/store/testing";
-import { headerFor, INDEX_MISMATCH, openVectorIndex } from "#src/index.ts";
+import { headerFor, INDEX_MISMATCH, INDEX_UPDATING, openVectorIndex } from "#src/index.ts";
 import { locationOf } from "#src/sign-table.ts";
 import { engagement, SERVER_MODEL, wordEmbedder, wordVector } from "./support.ts";
 
 /**
  * Jobs side by side on one engagement (#302): each opens its own index on the same store. Their
- * syncs never write over each other, and a search beside them reads a whole index or none.
+ * syncs never write over each other, and a search beside them reads a whole index, never a part.
  */
 const TEXTS = Array.from(
   { length: 150 },
@@ -68,7 +68,7 @@ describe("two indexes open on one store", () => {
     expect(unwrap(await first.search(QUERY))).toHaveLength(11);
   });
 
-  test("beside an ingest, a search uses the vectors stored so far and embeds nothing", async () => {
+  test("beside an ingest with chunks left, a search is refused, embeds nothing and does not wait", async () => {
     const { store, session } = await engagement(TEXTS);
     const bulk = unwrap(await openVectorIndex(store, session));
     const search = unwrap(await openVectorIndex(store, session));
@@ -76,9 +76,12 @@ describe("two indexes open on one store", () => {
     const syncing = bulk.sync(embedder, EXPECTED);
     await held;
     const own = wordEmbedder();
-    expect(unwrap(await search.sync(own.embedder, EXPECTED, { forSearch: true }))).toBe(0);
+    expect(await search.sync(own.embedder, EXPECTED, { forSearch: true })).toEqual(
+      err(INDEX_UPDATING),
+    );
+    // A search whose own sync came before the ingest finds out when it searches.
+    expect(await search.search(QUERY, { expected: EXPECTED })).toEqual(err(INDEX_UPDATING));
     expect(own.requests).toHaveLength(0);
-    expect(unwrap(await search.search(QUERY))).toHaveLength(MAX_EMBED_TEXTS);
     const other = { ...EXPECTED, model: "other-model" };
     expect(await search.sync(own.embedder, other, { forSearch: true })).toEqual(
       err(INDEX_MISMATCH),
@@ -87,7 +90,34 @@ describe("two indexes open on one store", () => {
     expect(unwrap(await syncing)).toBe(TEXTS.length);
     // With the ingest over, the next search syncs again.
     expect(unwrap(await search.sync(own.embedder, EXPECTED, { forSearch: true }))).toBe(0);
+    expect(unwrap(await search.search(QUERY, { expected: EXPECTED }))).toHaveLength(100);
     expect(search.size).toBe(TEXTS.length);
+  });
+
+  test("a rebuild with another model of the same size is noticed by the search", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const { embedder } = wordEmbedder();
+    const search = unwrap(await openVectorIndex(store, session));
+    unwrap(await search.sync(embedder, EXPECTED, { forSearch: true }));
+    const other = { ...EXPECTED, model: ModelName.parse("other-model") };
+    const rebuild = unwrap(await openVectorIndex(store, session));
+    unwrap(await rebuild.sync(embedder, other, { fromEmpty: true }));
+    expect(await search.search(QUERY, { expected: EXPECTED })).toEqual(err(INDEX_MISMATCH));
+  });
+
+  test("a sync stopped while it waits for another ends at once", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const { embedder, held, go } = heldEmbedder();
+    const first = unwrap(await openVectorIndex(store, session));
+    const second = unwrap(await openVectorIndex(store, session));
+    const syncing = first.sync(embedder, EXPECTED);
+    await held;
+    const stop = new AbortController();
+    const waiting = second.sync(embedder, EXPECTED, { signal: stop.signal });
+    stop.abort();
+    expect(unwrap(await waiting)).toBe(0);
+    go();
+    expect(unwrap(await syncing)).toBe(TEXTS.length);
   });
 
   test("beside a rebuild to another size, a search never reads a mix of the two", async () => {

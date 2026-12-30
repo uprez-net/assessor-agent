@@ -16,6 +16,7 @@ import type { EngagementStore } from "@aa/store";
 import {
   headerFor,
   INDEX_MISMATCH,
+  INDEX_UPDATING,
   openVectorIndex,
   type SyncOptions,
   type VectorIndex,
@@ -26,6 +27,8 @@ export interface ReadyVectorLeg {
   readonly ready: true;
   readonly index: VectorIndex;
   readonly embedding: Float32Array;
+  /** The header the query's embedding goes with, checked again when the index is searched. */
+  readonly expected: VectorIndexHeader;
   /** Chunks embedded before the search. */
   readonly embedded: number;
 }
@@ -49,11 +52,18 @@ const UNAVAILABLE: ReadonlySet<AaErrorCode> = new Set([
   "USER_NOT_FOUND",
 ]);
 
-/** True for an error that means the embedding model is not there to use (see above). */
-export const modelUnavailable = (error: AaError): boolean => UNAVAILABLE.has(error.code);
+/** Why the keyword leg can run alone after `error`, or null when the search must fail. */
+export function keywordReason(error: AaError): KeywordOnlyReason | null {
+  if (error === INDEX_MISMATCH) return "index_mismatch";
+  if (error === INDEX_UPDATING) return "index_updating";
+  return UNAVAILABLE.has(error.code) ? "model_unavailable" : null;
+}
 
-const keywordOnly = (reason: KeywordOnlyReason, embedded = 0): Result<VectorLeg> =>
-  ok({ ready: false, reason, embedded });
+/** The keyword leg alone, saying why, after an `error` that allows it; the error otherwise. */
+export function keywordInstead(error: AaError, embedded = 0): Result<NoVectorLeg> {
+  const reason = keywordReason(error);
+  return reason === null ? err(error) : ok({ ready: false, reason, embedded });
+}
 
 /**
  * `text` embedded as a query, with the query prefix of the model's embedding profile (Qwen3's
@@ -94,7 +104,7 @@ async function countedSync(
  * the index was built with this model (`model` as configured, and the model name and size the
  * server reports now), then embeds every chunk not yet in the index. The query is embedded first,
  * so an unreachable model costs one call, and an index of another model none of its chunks. Beside
- * an ingest or a rebuild it embeds no chunk: the search uses the vectors stored so far (#302).
+ * an ingest or a rebuild with chunks left to embed, the keyword leg runs alone (#302).
  */
 export async function prepareVectorLeg(
   store: EngagementStore,
@@ -106,19 +116,14 @@ export async function prepareVectorLeg(
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
   const embedded = await embedQuery(embedder, model, query);
-  if (!embedded.ok) {
-    return modelUnavailable(embedded.error) ? keywordOnly("model_unavailable") : embedded;
-  }
+  if (!embedded.ok) return keywordInstead(embedded.error);
   const { embedding, expected } = embedded.value;
   const { synced, stored } = await countedSync(index.value, embedder, expected, {
     forSearch: true,
   });
-  if (!synced.ok) {
-    // The batches stored before the failure stay, and the report counts them.
-    if (synced.error === INDEX_MISMATCH) return keywordOnly("index_mismatch", stored);
-    return modelUnavailable(synced.error) ? keywordOnly("model_unavailable", stored) : synced;
-  }
-  return ok({ ready: true, index: index.value, embedding, embedded: synced.value });
+  // The batches stored before a failure stay, and the report counts them.
+  if (!synced.ok) return keywordInstead(synced.error, stored);
+  return ok({ ready: true, index: index.value, embedding, expected, embedded: synced.value });
 }
 
 /** A fixed, synthetic query that tells the model's reply shape for a rebuild; no client text. */
@@ -166,6 +171,12 @@ export interface EmbedOutcome {
   readonly keywordOnly?: KeywordOnlyReason;
 }
 
+/** What an ingest reports when embedding stopped at `error`, or the error when it must fail. */
+function notEmbedded(error: AaError, embedded: number): Result<EmbedOutcome> {
+  const keywordOnly = keywordReason(error);
+  return keywordOnly === null ? err(error) : ok({ embedded, keywordOnly });
+}
+
 /**
  * Embeds every chunk not yet in the vector index (`aa ingest`, #269), so the first question does
  * not embed the corpus. The model is probed first (a fixed synthetic text) for its reply shape.
@@ -183,20 +194,12 @@ export async function syncVectorIndex(
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
   const probed = await embedQuery(embedder, model, PROBE);
-  if (!probed.ok) {
-    return modelUnavailable(probed.error)
-      ? ok({ embedded: 0, keywordOnly: "model_unavailable" })
-      : probed;
-  }
-  const { synced, stored: embedded } = await countedSync(
+  if (!probed.ok) return notEmbedded(probed.error, 0);
+  const { synced, stored } = await countedSync(
     index.value,
     embedder,
     probed.value.expected,
     options,
   );
-  if (synced.ok) return ok({ embedded: synced.value });
-  if (synced.error === INDEX_MISMATCH) return ok({ embedded, keywordOnly: "index_mismatch" });
-  return modelUnavailable(synced.error)
-    ? ok({ embedded, keywordOnly: "model_unavailable" })
-    : synced;
+  return synced.ok ? ok({ embedded: synced.value }) : notEmbedded(synced.error, stored);
 }

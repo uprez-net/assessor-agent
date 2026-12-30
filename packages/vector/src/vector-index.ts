@@ -29,7 +29,13 @@ import {
   release,
   shardToFill,
 } from "#src/append.ts";
-import { embedDocuments, INDEX_MISMATCH, profileOf, sameHeader } from "#src/embed.ts";
+import {
+  embedDocuments,
+  INDEX_MISMATCH,
+  INDEX_UPDATING,
+  profileOf,
+  sameHeader,
+} from "#src/embed.ts";
 import { openHeader } from "#src/header.ts";
 import { nearestBySignCodes } from "#src/prefilter.ts";
 import { quantise, storedDimensions, unitVector } from "#src/quantise.ts";
@@ -54,7 +60,7 @@ export interface SyncOptions {
   readonly fromEmpty?: boolean | undefined;
   /**
    * True for a search's own sync: beside an ingest or a rebuild it embeds nothing and does not
-   * wait, so the search uses the vectors stored so far (#302).
+   * wait, and is refused with INDEX_UPDATING while chunks are left to embed (#302).
    */
   readonly forSearch?: boolean | undefined;
 }
@@ -64,6 +70,12 @@ export interface VectorSearchOptions {
   readonly limit?: number | undefined;
   /** Prefilter candidates rescored exactly; 1,000 by default (the spec's top 1,000). */
   readonly candidates?: number | undefined;
+  /**
+   * The header of the model that embedded the query. Given it, the search is refused when the
+   * index is no longer that model's (INDEX_MISMATCH) or is part-way through an ingest or a
+   * rebuild (INDEX_UPDATING), since either may have begun after the search's own sync (#302).
+   */
+  readonly expected?: VectorIndexHeader | undefined;
 }
 
 /**
@@ -243,21 +255,36 @@ export async function openVectorIndex(
     return header !== null && !sameHeader(header, expected) ? err(INDEX_MISMATCH) : ok(undefined);
   }
 
+  /** Whether a search whose query `expected` describes may use the index loaded just now. */
+  function usable(expected: VectorIndexHeader): Result<void> {
+    if (header !== null && !sameHeader(header, expected)) return err(INDEX_MISMATCH);
+    if (shared.bulk === 0) return ok(undefined);
+    const missing = store.vectorIndex.unembeddedCount();
+    if (!missing.ok) return missing;
+    return missing.value === 0 ? ok(undefined) : err(INDEX_UPDATING);
+  }
+
   async function sync(
     embedder: Embedder,
     expected: VectorIndexHeader,
     options: SyncOptions = {},
   ): Promise<Result<number>> {
     if (!VectorIndexHeader.safeParse(expected).success) return err(TOO_SHORT);
-    const inTurn = () => syncInTurn(embedder, expected, options);
+    const inTurn = () =>
+      shared.syncs.run(() => syncInTurn(embedder, expected, options), {
+        cancel: { signal: options.signal, result: () => ok(0) },
+      });
     if (options.forSearch === true) {
-      if (shared.bulk === 0) return shared.syncs.run(inTurn);
-      const checked = await shared.turns.run(() => prepare(expected, false));
+      if (shared.bulk === 0) return inTurn();
+      const checked = await shared.turns.run(async () => {
+        const fresh = await refresh();
+        return fresh.ok ? usable(expected) : fresh;
+      });
       return checked.ok ? ok(0) : checked;
     }
     shared.bulk += 1;
     try {
-      return await shared.syncs.run(inTurn);
+      return await inTurn();
     } finally {
       shared.bulk -= 1;
     }
@@ -339,6 +366,8 @@ export async function openVectorIndex(
     const limit = options.limit ?? DEFAULT_LIMIT;
     const valid = [candidates, limit].every((n) => Number.isSafeInteger(n) && n > 0);
     if (!valid || limit > candidates) return err(BAD_OPTIONS);
+    const checked = options.expected === undefined ? ok(undefined) : usable(options.expected);
+    if (!checked.ok) return checked;
     if (header === null || table.count === 0) return ok([]);
     const profile = profileOf(header);
     if (profile === null) return err(INDEX_MISMATCH);

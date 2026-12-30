@@ -13,6 +13,13 @@ import {
   type WalkHooks,
 } from "#src/folders.ts";
 
+/** The counts of a walk that has passed over nothing. */
+export const NONE_SKIPPED: Readonly<Record<IngestSkipReason, number>> = {
+  symlink: 0,
+  hidden: 0,
+  special: 0,
+};
+
 /**
  * Which file a path named when the walk saw it: its device and inode (`lstat`), which reading it
  * later must find again, so a file replaced after the walk is not read in its place.
@@ -111,7 +118,7 @@ export async function walkEvidence(
   if (!found.ok) return found;
   const info = found.value;
   const name = basename(top) || "evidence";
-  const skipped: Record<IngestSkipReason, number> = { symlink: 0, hidden: 0, special: 0 };
+  const skipped: Record<IngestSkipReason, number> = { ...NONE_SKIPPED };
   // The file or folder the link names, by its own path, so reading it follows no link either.
   const real = await realpath(top).then(
     (path) => path,

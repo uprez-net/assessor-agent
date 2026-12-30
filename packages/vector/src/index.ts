@@ -9,6 +9,7 @@ export {
   embedDocuments,
   headerFor,
   INDEX_MISMATCH,
+  INDEX_UPDATING,
   int8Similarity,
   sameHeader,
 } from "#src/embed.ts";

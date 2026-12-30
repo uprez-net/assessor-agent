@@ -12,7 +12,7 @@ export interface SharedIndex {
   readonly turns: Limiter;
   /** Goes up with every write; an index that last loaded or wrote another version is stale. */
   version: number;
-  /** Ingests and rebuilds syncing or waiting to: a search does not wait for these. */
+  /** Ingests and rebuilds syncing or waiting to: a search beside one uses keywords alone. */
   bulk: number;
 }
 

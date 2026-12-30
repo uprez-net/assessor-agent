@@ -68,6 +68,32 @@ describe("memory search", () => {
     expect(requests).toHaveLength(4);
   });
 
+  test("an item edited or deleted during a search stores no vector of its old text (#302)", async () => {
+    const { store, context, items, embedder } = await seeded();
+    const [edited, deleted, kept] = items as [MemoryItem, MemoryItem, MemoryItem];
+    let calls = 0;
+    const embedding: MemoryEmbedding = {
+      model: MODEL,
+      embedder: {
+        async embed(request) {
+          calls += 1;
+          // The second call embeds the notes, already listed.
+          if (calls === 2) {
+            unwrap(await editMemoryItem(context, edited.id, { text: "Synthetic new words." }));
+            unwrap(await deleteMemoryItem(context, deleted.id));
+          }
+          return embedder.embed(request);
+        },
+      },
+    };
+    const request = { query: query("restore log"), text: "restore log" };
+    const found = unwrap(await searchMemory(store, embedding, request));
+    expect(found).toMatchObject({ mode: "hybrid", embedded: 1 });
+    const stored = unwrap(await store.list(MEMORY_VECTORS_TABLE));
+    expect(stored.map((vector) => vector.id)).toEqual([kept.id]);
+    expect(unwrap(await searchMemory(store, embedding, request)).embedded).toBe(1);
+  });
+
   test("keyword only says why, and finds items by their words", async () => {
     const { store, items } = await seeded();
     const found = unwrap(
