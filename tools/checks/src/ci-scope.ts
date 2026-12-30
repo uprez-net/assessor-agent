@@ -22,11 +22,13 @@
 
 /**
  * Documents that code or tests read, so a change to one can fail CI: the provider guide test
- * reads docs/providers.md and the README, and the offline bundle ships the three guides.
+ * reads docs/providers.md and the README, the walkthrough test docs/desktop.md, and the offline
+ * bundle ships the three guides.
  */
 export const DOCS_READ_BY_CODE: readonly string[] = [
   "README.md",
   "docs/providers.md",
+  "docs/desktop.md",
   "docs/offline-install.md",
   "docs/model-setup.md",
   "docs/pilot-support.md",

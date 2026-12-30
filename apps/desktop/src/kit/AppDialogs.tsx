@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { GlossaryList } from "#src/kit/Glossary.tsx";
 import { DESKTOP_KEYS } from "#src/kit/keys.ts";
+import { Walkthrough } from "#src/kit/Walkthrough.tsx";
 import { useApp, useAppState, useUi } from "#src/shell/context.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Input } from "#src/ui/input.tsx";
@@ -91,6 +92,18 @@ export function AppDialogs() {
       return (
         <Dialog title="Help and shortcuts" onClose={close} wide>
           <HelpSheet />
+          <Button onClick={close}>Close</Button>
+        </Dialog>
+      );
+    case "walkthrough":
+      return (
+        <Dialog title="An assessment, step by step" onClose={close} wide>
+          <Walkthrough
+            onGo={(screen) => {
+              close();
+              app.go(screen);
+            }}
+          />
           <Button onClick={close}>Close</Button>
         </Dialog>
       );

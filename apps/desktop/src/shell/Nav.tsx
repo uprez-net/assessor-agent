@@ -2,8 +2,8 @@ import appIcon from "#src/assets/app-icon-64.png";
 import { Tooltip } from "#src/kit/Help.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { paletteKeyLabel } from "#src/kit/keys.ts";
-import { useApp, useAppState, useSettings, useUi } from "#src/shell/context.ts";
-import { NEEDS_ENGAGEMENT, navGroups, SCREEN_ICONS, SCREEN_LABELS } from "#src/shell/labels.ts";
+import { useApp, useNeedsEngagement, useSettings, useUi } from "#src/shell/context.ts";
+import { navGroups, SCREEN_ICONS, SCREEN_LABELS } from "#src/shell/labels.ts";
 import type { Screen } from "#src/state/controller.ts";
 
 /**
@@ -50,8 +50,7 @@ export function Nav() {
 function NavItem({ id }: { id: Screen }) {
   const app = useApp();
   const screen = useUi((ui) => ui.screen);
-  const open = useAppState((state) => state.engagement !== null);
-  const locked = !open && NEEDS_ENGAGEMENT.has(id);
+  const locked = useNeedsEngagement()(id);
   const button = (
     <button
       type="button"

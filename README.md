@@ -1,8 +1,10 @@
 # Assessor Agent
 
-**A local-first command-line assistant for IRAP assessors.** Assessor Agent (`aa`) will read the evidence an assessed organisation hands over, map it to ISM controls, find the gaps and draft the controls matrix, all against a model the assessor runs on hardware they trust. Every byte of client evidence will be encrypted at rest, none of it will go anywhere except the model endpoint the assessor configures, and the assessor decides every outcome.
+**A local-first command-line assistant for IRAP assessors.** Assessor Agent (`aa`) reads the evidence an assessed organisation hands over, maps it to ISM controls, finds the gaps and drafts the controls matrix, all against a model the assessor runs on hardware they trust. Every byte of client evidence is encrypted at rest, none of it goes anywhere except the model endpoint the assessor configures, and the assessor decides every outcome.
 
-> **Status: pre-release, under active development.** The build follows [`docs/BUILD-SPEC.md`](docs/BUILD-SPEC.md) phase by phase. Progress is tracked in the [v0.1.0 roadmap](https://github.com/nabeel-w/assessor-agent/issues/61).
+> **Status: early releases (0.x), under active development.** Installers for every platform are on the [releases page](https://github.com/uprez-net/assessor-agent/releases/latest), unsigned for now; [`changelog/`](changelog) says what each release changed. The build follows [`docs/BUILD-SPEC.md`](docs/BUILD-SPEC.md), and what comes next is in the [issues](https://github.com/uprez-net/assessor-agent/issues).
+>
+> **New here?** [An assessment, step by step](docs/desktop.md#an-assessment-step-by-step) goes from install to a sealed pack on synthetic evidence.
 
 ## Why
 
@@ -23,7 +25,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 | P7 | One source of truth | One zod schema per concept drives types, storage, model output, CLI output and exports. |
 | P8 | Verifiable | Every action goes into a hash-chained, signed audit log; releases are reproducible and signed. |
 
-## What it will do
+## What it does
 
 | Command | Purpose | Model needed |
 |---|---|---|
@@ -77,7 +79,7 @@ On Debian, Ubuntu, Fedora and RHEL it is a second package,
 ### Archives
 
 Or install by hand from an archive; there is nothing to clone or build. Each
-release on the [releases page](https://github.com/nabeel-w/assessor-agent/releases/latest) has one
+release on the [releases page](https://github.com/uprez-net/assessor-agent/releases/latest) has one
 archive per platform, `assessor-agent-<version>-<target>.tar.gz`, holding the binary, a
 `SHA256SUMS` file and `INSTALL.md`, the full install guide (also for machines with no network).
 
@@ -91,7 +93,7 @@ Linux and macOS (on macOS use `shasum -a 256 --check` in place of `sha256sum --c
 
 ```sh
 TARGET=bun-linux-x64   # your platform, from the table above
-REPO=nabeel-w/assessor-agent
+REPO=uprez-net/assessor-agent
 VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
 curl -fLO "https://github.com/$REPO/releases/download/v$VERSION/assessor-agent-$VERSION-$TARGET.tar.gz"
 mkdir -p ~/.local/opt/assessor-agent
@@ -104,7 +106,7 @@ Windows (PowerShell):
 
 ```powershell
 $target = "bun-windows-x64"   # bun-windows-arm64 on ARM64
-$repo = "nabeel-w/assessor-agent"
+$repo = "uprez-net/assessor-agent"
 $version = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest").tag_name.TrimStart("v")
 $archive = "assessor-agent-$version-$target.tar.gz"
 Invoke-WebRequest "https://github.com/$repo/releases/download/v$version/$archive" -OutFile $archive
@@ -171,7 +173,7 @@ docs/                build spec, PRD, implementation plan, decision records
 - [Product requirements](docs/PRD.md): what the product must do (FR- and SR- ids).
 - [Implementation plan](docs/IMPLEMENTATION-PLAN.md): why TypeScript on Bun, and the milestones.
 - [The interactive app](docs/tui.md): `aa tui`, its commands and keys.
-- [The desktop app](docs/desktop.md): its screens, shortcuts, where its data lives and what it never stores.
+- [The desktop app](docs/desktop.md): an assessment step by step, then its screens, shortcuts, where its data lives and what it never stores.
 - [Model providers](docs/providers.md): pointing `aa` at a local model server, or at a hosted provider by API key (NC engagements only).
 - [Model server setup](docs/model-setup.md): installing a local model server offline.
 - [Security notes for assessors](docs/security-notes.md), the [threat model](docs/threat-model.md) and a [template AI usage policy and AI impact note](docs/ai-usage-policy-template.md).
