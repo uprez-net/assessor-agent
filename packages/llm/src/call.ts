@@ -5,6 +5,7 @@ import {
   aaError,
   checkAuditEvent,
   err,
+  type Limiter,
   type LlmAuditSink,
   type LlmCallContext,
   LlmCallContextSnapshot,
@@ -20,7 +21,6 @@ import { z } from "zod";
 import { type AllowedEndpoint, allowEndpoint, type EndpointPolicy } from "#src/allow-list.ts";
 import type { Environment } from "#src/api-key-lookup.ts";
 import { CANCELLED, type CallFailure, classify, failure } from "#src/failure.ts";
-import type { Limiter } from "#src/limiter.ts";
 import type { ProviderProfile } from "#src/provider-registry.ts";
 import { type CallMeter, guardedFetch, newMeter } from "#src/transport.ts";
 import type { ServerReport } from "#src/wire.ts";
@@ -75,7 +75,9 @@ export interface CallSettings {
   readonly env: Environment;
   readonly timeoutMs: number;
   readonly retry: RetryPolicy;
+  /** The queue this client's calls wait in, and how many may run at once when one starts. */
   readonly limiter: Limiter;
+  readonly parallel: number | undefined;
 }
 
 /** One model call as its audit entry describes it. */
@@ -286,5 +288,5 @@ export async function runCall<T extends Observed>(
     const recorded = await record(settings, callEvent(settings, spec, meter, settled, durationMs));
     if (!recorded.ok) return recorded;
     return settled.result.ok ? ok(settled.result.value) : err(settled.result.error.error);
-  });
+  }, settings.parallel);
 }

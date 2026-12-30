@@ -3,12 +3,15 @@ import {
   aaError,
   Classification,
   type ClockPort,
+  createLimiter,
   err,
   type IngestReport,
+  type Limiter,
   ok,
   pipeInOrder,
   type Result,
   SuppliedBy,
+  sharedPer,
   systemClock,
 } from "@aa/core";
 import {
@@ -160,6 +163,8 @@ async function attemptsSoFar(store: EngagementStore): Promise<Result<Map<string,
   return ok(counts);
 }
 
+const ingestTurns = sharedPer<EngagementStore, Limiter>(createLimiter);
+
 /**
  * `aa ingest` (P2-T6; FR-10, FR-12, FR-13): walks `path`, and for each file reads it once,
  * hashes it (SHA-256), skips it if a file with the same path and hash is stored, else writes its
@@ -170,9 +175,13 @@ async function attemptsSoFar(store: EngagementStore): Promise<Result<Map<string,
  * run goes on; a failure of the store or the audit log stops the run. A file that was not stored
  * (it could not be read, or its parse failed for a reason of the machine's) is taken again by the
  * next run, up to `MAX_INGEST_ATTEMPTS` runs for a parse failure; a file the parser failed on is
- * stored as failed and is not.
+ * stored as failed and is not. A second run on the same open engagement waits for the first: its
+ * sweep would remove the copy the first is about to record (#302).
  */
-export async function ingestEvidence(input: IngestInput): Promise<Result<IngestReport>> {
+export const ingestEvidence = (input: IngestInput): Promise<Result<IngestReport>> =>
+  ingestTurns(input.store).run(() => ingestInTurn(input));
+
+async function ingestInTurn(input: IngestInput): Promise<Result<IngestReport>> {
   const { store, log } = input;
   const checked = await runOptions(store, input);
   if (!checked.ok) return checked;

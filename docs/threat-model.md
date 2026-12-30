@@ -317,7 +317,8 @@ escapes the kill, though not the data limit.
 - TLS is required for any host that is not loopback unless `--insecure-lan` was given at
   `aa init`; that choice is sealed in the `engagement.created` entry, and an endpoint edited in
   `engagement.toml` is refused at unlock as tampering.
-- One model request at a time per engagement by default (`limiter.ts`, SR-9).
+- One model request at a time per engagement by default (`limiter.ts`, SR-9), also when several
+  jobs run on it at once: its chat and embeddings clients share one queue (#302).
 
 - The egress suite for hosted providers (A1-T5, #69) runs the evaluation matrix with every
   request routed to a local mock server: each hosted entry's traffic goes only to its own

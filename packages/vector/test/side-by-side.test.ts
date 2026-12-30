@@ -1,0 +1,127 @@
+import { describe, expect, test } from "bun:test";
+import { type Embedder, err, MAX_EMBED_TEXTS } from "@aa/core";
+import { CHUNKS_TABLE } from "@aa/store";
+import { chunkRecord, unwrap } from "@aa/store/testing";
+import { headerFor, INDEX_MISMATCH, openVectorIndex } from "#src/index.ts";
+import { locationOf } from "#src/sign-table.ts";
+import { engagement, SERVER_MODEL, wordEmbedder, wordVector } from "./support.ts";
+
+/**
+ * Jobs side by side on one engagement (#302): each opens its own index on the same store. Their
+ * syncs never write over each other, and a search beside them reads a whole index or none.
+ */
+const TEXTS = Array.from(
+  { length: 150 },
+  (_, n) => `Synthetic chunk ${n} about backup control ${n % 7}.`,
+);
+const EXPECTED = unwrap(headerFor("synthetic-embed", SERVER_MODEL, 64));
+const QUERY = wordVector(TEXTS[3] as string);
+
+/** `wordEmbedder`, held at its second call until `go`; `held` resolves once it is there. */
+function heldEmbedder() {
+  const base = wordEmbedder();
+  const held = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let calls = 0;
+  const embedder: Embedder = {
+    async embed(request) {
+      calls += 1;
+      if (calls === 2) {
+        held.resolve();
+        await gate.promise;
+      }
+      return base.embedder.embed(request);
+    },
+  };
+  return { embedder, held: held.promise, go: gate.resolve };
+}
+
+describe("two indexes open on one store", () => {
+  test("syncs at once embed each chunk once, and both see every vector", async () => {
+    const { store, session, chunks } = await engagement(TEXTS);
+    const { embedder, requests } = wordEmbedder();
+    const open = async () => unwrap(await openVectorIndex(store, session));
+    const [first, second] = [await open(), await open()];
+    const counts = await Promise.all([
+      first.sync(embedder, EXPECTED, { forSearch: true }),
+      second.sync(embedder, EXPECTED, { forSearch: true }),
+    ]);
+    expect(counts.map(unwrap)).toEqual([TEXTS.length, 0]);
+    expect(requests.flatMap((request) => request.texts)).toHaveLength(TEXTS.length);
+    const slots = TEXTS.map((_, position) => locationOf(position));
+    expect(unwrap(store.vectorIndex.chunksAt(slots))).toEqual(chunks.map((c) => c.id).sort());
+    for (const index of [first, second, await open()]) {
+      expect(unwrap(await index.search(QUERY))).toHaveLength(100);
+      expect(index.size).toBe(TEXTS.length);
+    }
+  });
+
+  test("an index loads what another stored before it appends or searches", async () => {
+    const { store, session, file } = await engagement(TEXTS.slice(0, 10));
+    const { embedder } = wordEmbedder();
+    const first = unwrap(await openVectorIndex(store, session));
+    const second = unwrap(await openVectorIndex(store, session));
+    unwrap(await first.sync(embedder, EXPECTED));
+    expect(unwrap(await second.search(QUERY))).toHaveLength(10);
+    unwrap(await store.insert(CHUNKS_TABLE, chunkRecord(file.id, TEXTS[20] as string)));
+    expect(unwrap(await second.sync(embedder, EXPECTED))).toBe(1);
+    expect(unwrap(await first.search(QUERY))).toHaveLength(11);
+  });
+
+  test("beside an ingest, a search uses the vectors stored so far and embeds nothing", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const bulk = unwrap(await openVectorIndex(store, session));
+    const search = unwrap(await openVectorIndex(store, session));
+    const { embedder, held, go } = heldEmbedder();
+    const syncing = bulk.sync(embedder, EXPECTED);
+    await held;
+    const own = wordEmbedder();
+    expect(unwrap(await search.sync(own.embedder, EXPECTED, { forSearch: true }))).toBe(0);
+    expect(own.requests).toHaveLength(0);
+    expect(unwrap(await search.search(QUERY))).toHaveLength(MAX_EMBED_TEXTS);
+    const other = { ...EXPECTED, model: "other-model" };
+    expect(await search.sync(own.embedder, other, { forSearch: true })).toEqual(
+      err(INDEX_MISMATCH),
+    );
+    go();
+    expect(unwrap(await syncing)).toBe(TEXTS.length);
+    // With the ingest over, the next search syncs again.
+    expect(unwrap(await search.sync(own.embedder, EXPECTED, { forSearch: true }))).toBe(0);
+    expect(search.size).toBe(TEXTS.length);
+  });
+
+  test("beside a rebuild to another size, a search never reads a mix of the two", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const search = unwrap(await openVectorIndex(store, session));
+    unwrap(await search.sync(wordEmbedder().embedder, EXPECTED));
+    const small = unwrap(headerFor("synthetic-embed", SERVER_MODEL, 32));
+    const rebuild = unwrap(await openVectorIndex(store, session));
+    const rebuilding = rebuild.sync(wordEmbedder(32).embedder, small, { fromEmpty: true });
+    let done = false;
+    const finished = rebuilding.then(() => {
+      done = true;
+    });
+    while (!done) {
+      const found = await search.search(QUERY);
+      expect(found.ok || found.error === INDEX_MISMATCH).toBe(true);
+      await Bun.sleep(0);
+    }
+    await finished;
+    expect(unwrap(await rebuilding)).toBe(TEXTS.length);
+    expect(unwrap(await search.search(wordVector(TEXTS[3] as string, 32)))).toHaveLength(100);
+  });
+
+  test("a search beside a sync that locks the session midway fails as locked", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const index = unwrap(await openVectorIndex(store, session));
+    const { embedder, held, go } = heldEmbedder();
+    const syncing = index.sync(embedder, EXPECTED);
+    await held;
+    session.lock();
+    const search = await index.search(QUERY);
+    expect(search.ok ? null : search.error.code).toBe("USER_ENGAGEMENT_LOCKED");
+    go();
+    expect((await syncing).ok).toBe(false);
+    expect(index.size).toBe(0);
+  });
+});

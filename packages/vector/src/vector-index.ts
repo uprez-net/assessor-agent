@@ -34,6 +34,7 @@ import { openHeader } from "#src/header.ts";
 import { nearestBySignCodes } from "#src/prefilter.ts";
 import { quantise, storedDimensions, unitVector } from "#src/quantise.ts";
 import { type Candidate, rescore } from "#src/rescore.ts";
+import { sharedIndex } from "#src/shared-index.ts";
 import { locationOf, type SignTable, signTable } from "#src/sign-table.ts";
 
 /** A vector hit: the chunk and its cosine similarity to the query (int8), -1 to 1. */
@@ -49,6 +50,13 @@ export interface SyncOptions {
   readonly onProgress?: ((embedded: number, total: number) => void) | undefined;
   /** Once aborted, no new wave of batches starts; the batches already stored stay. */
   readonly signal?: AbortSignal | undefined;
+  /** Empties the index first, whatever its header (`aa index rebuild`). */
+  readonly fromEmpty?: boolean | undefined;
+  /**
+   * True for a search's own sync: beside an ingest or a rebuild it embeds nothing and does not
+   * wait, so the search uses the vectors stored so far (#302).
+   */
+  readonly forSearch?: boolean | undefined;
 }
 
 export interface VectorSearchOptions {
@@ -62,12 +70,14 @@ export interface VectorSearchOptions {
  * The vector leg of search over one unlocked engagement (P3-T2). Holds the vector key,
  * HKDF(DK, `index/vectors`), and every vector's sign codes, decrypted at open; the int8 vectors
  * stay sealed until a search rescores them. When the session locks, the key is dropped, the sign
- * codes are zeroised and `sync` and `search` are USER_ENGAGEMENT_LOCKED.
+ * codes are zeroised and `sync` and `search` are USER_ENGAGEMENT_LOCKED. Several may be open on
+ * one store at once (#302): their syncs run one at a time, and each loads what another stored
+ * before it reads or writes.
  */
 export interface VectorIndex {
   /** The index header, or null while the index is empty. */
   readonly header: VectorIndexHeader | null;
-  /** Vectors stored (a deleted chunk's vector stays until the index is rebuilt). */
+  /** Vectors stored when last loaded (a deleted chunk's stays until the index is rebuilt). */
   readonly size: number;
   /**
    * Embeds every chunk with no vector yet, in batches of up to 64, up to `parallel` batches at
@@ -83,8 +93,6 @@ export interface VectorIndex {
   ): Promise<Result<number>>;
   /** The chunks nearest `embedding` (the query's raw embedding, of the header's model). */
   search(embedding: Float32Array, options?: VectorSearchOptions): Promise<Result<VectorHit[]>>;
-  /** Empties the index (`aa index rebuild`). */
-  clear(): Result<void>;
 }
 
 const MALFORMED = aaError("INTERNAL_PARSE_FAILED", "The vector index is malformed");
@@ -137,6 +145,17 @@ async function texts(store: EngagementStore, ids: readonly ChunkId[]) {
   );
 }
 
+/** The stored index, opened: its header and every vector's sign codes. */
+async function loadIndex(store: EngagementStore, key: AeadKey) {
+  const sealed = store.vectorIndex.header();
+  if (!sealed.ok) return sealed;
+  if (sealed.value === null) return ok({ header: null, table: signTable(1) });
+  const header = await openHeader(key, sealed.value);
+  if (!header.ok) return header;
+  const table = await loadSigns(store, key, header.value.dimensions);
+  return table.ok ? ok({ header: header.value, table: table.value }) : table;
+}
+
 /** The vector index of `store`, whose engagement `session` has unlocked. */
 export async function openVectorIndex(
   store: EngagementStore,
@@ -146,20 +165,38 @@ export async function openVectorIndex(
   if (!root.ok) return root;
   const derived = await deriveAeadKey(root.value, aeadKeyLabel.vectors);
   if (!derived.ok) return derived;
-  const opening = derived.value;
-  const vectorKey = heldUntilLock(session, opening);
-  const sealed = store.vectorIndex.header();
-  if (!sealed.ok) return sealed;
+  const vectorKey = heldUntilLock(session, derived.value);
+  const shared = sharedIndex(store);
   let header: VectorIndexHeader | null = null;
   let table = signTable(1);
-  if (sealed.value !== null) {
-    const opened = await openHeader(opening, sealed.value);
-    if (!opened.ok) return opened;
-    const loaded = await loadSigns(store, opening, opened.value.dimensions);
-    if (!loaded.ok) return loaded;
-    header = opened.value;
-    table = loaded.value;
+  let loaded: number | null = null;
+  // The decrypted sign codes are plaintext derived from DK: zeroised when the session locks.
+  session.onLock(() => table.clear());
+
+  /** Loads the stored index unless this one is up to date. Only within a turn. */
+  async function refresh(): Promise<Result<void>> {
+    if (loaded === shared.version) return ok(undefined);
+    const key = vectorKey();
+    if (!key.ok) return key;
+    const stored = await loadIndex(store, key.value);
+    if (!stored.ok) return stored;
+    // The session may have locked meanwhile, after `onLock` cleared the table this one replaces.
+    const unlocked = vectorKey();
+    if (!unlocked.ok) {
+      stored.value.table.clear();
+      return unlocked;
+    }
+    table.clear();
+    ({ header, table } = stored.value);
+    loaded = shared.version;
+    return ok(undefined);
   }
+
+  /** Records that this index just wrote, so every other one open on the store loads again. */
+  const wrote = () => {
+    shared.version += 1;
+    loaded = shared.version;
+  };
 
   async function embedBatch(
     embedder: Embedder,
@@ -178,9 +215,6 @@ export async function openVectorIndex(
     return ok(vectors.value.map((vector, i) => ({ chunkId: chunkIds[i] as ChunkId, vector })));
   }
 
-  // The decrypted sign codes are plaintext derived from DK: zeroised when the session locks.
-  session.onLock(() => table.clear());
-
   /** The next wave: up to `count` batches of ids still to embed, after `after`. */
   function nextWave(after: ChunkId | null, count: number): Result<ChunkId[][]> {
     const wave: ChunkId[][] = [];
@@ -195,16 +229,51 @@ export async function openVectorIndex(
     return ok(wave);
   }
 
+  /** Checks the stored index has the header `expected`, or none, once emptied if asked to be. */
+  async function prepare(expected: VectorIndexHeader, fromEmpty: boolean): Promise<Result<void>> {
+    const fresh = await refresh();
+    if (!fresh.ok) return fresh;
+    if (fromEmpty) {
+      const cleared = store.vectorIndex.clear();
+      if (!cleared.ok) return cleared;
+      wrote();
+      header = null;
+      table.clear();
+    }
+    return header !== null && !sameHeader(header, expected) ? err(INDEX_MISMATCH) : ok(undefined);
+  }
+
   async function sync(
     embedder: Embedder,
     expected: VectorIndexHeader,
     options: SyncOptions = {},
   ): Promise<Result<number>> {
+    if (!VectorIndexHeader.safeParse(expected).success) return err(TOO_SHORT);
+    const inTurn = () => syncInTurn(embedder, expected, options);
+    if (options.forSearch === true) {
+      if (shared.bulk === 0) return shared.syncs.run(inTurn);
+      const checked = await shared.turns.run(() => prepare(expected, false));
+      return checked.ok ? ok(0) : checked;
+    }
+    shared.bulk += 1;
+    try {
+      return await shared.syncs.run(inTurn);
+    } finally {
+      shared.bulk -= 1;
+    }
+  }
+
+  /** The sync in hand: until it ends, no other writes to the index. */
+  async function syncInTurn(
+    embedder: Embedder,
+    expected: VectorIndexHeader,
+    options: SyncOptions,
+  ): Promise<Result<number>> {
     const held = vectorKey();
     if (!held.ok) return held;
     const key = held.value;
-    if (!VectorIndexHeader.safeParse(expected).success) return err(TOO_SHORT);
-    if (header !== null && !sameHeader(header, expected)) return err(INDEX_MISMATCH);
+    const ready = await shared.turns.run(() => prepare(expected, options.fromEmpty === true));
+    if (!ready.ok) return ready;
     if (header === null) table = signTable(expected.dimensions / 8);
     const total = store.vectorIndex.unembeddedCount();
     if (!total.ok) return total;
@@ -226,6 +295,7 @@ export async function openVectorIndex(
         const fits = rest.slice(0, VECTOR_SHARD_CAPACITY - open.count);
         const appended = await appendToShard(store, key, expected, table, open, fits);
         if (!appended.ok) return appended;
+        wrote();
         header = expected;
         embedded += fits.length;
         rest = rest.slice(fits.length);
@@ -246,7 +316,7 @@ export async function openVectorIndex(
         );
         for (const vectors of batches) {
           if (!vectors.ok) return vectors;
-          const stored = await append(vectors.value);
+          const stored = await shared.turns.run(() => append(vectors.value));
           if (!stored.ok) return stored;
           options.onProgress?.(embedded, total.value);
         }
@@ -260,6 +330,8 @@ export async function openVectorIndex(
     embedding: Float32Array,
     options: VectorSearchOptions = {},
   ): Promise<Result<VectorHit[]>> {
+    const fresh = await refresh();
+    if (!fresh.ok) return fresh;
     const held = vectorKey();
     if (!held.ok) return held;
     const key = held.value;
@@ -290,6 +362,8 @@ export async function openVectorIndex(
     return ok(scored.value.slice(0, limit).map(({ chunkId, score }) => ({ chunkId, score })));
   }
 
+  const opened = await shared.turns.run(refresh);
+  if (!opened.ok) return opened;
   return ok({
     get header() {
       return header;
@@ -298,13 +372,6 @@ export async function openVectorIndex(
       return table.count;
     },
     sync,
-    search,
-    clear() {
-      const cleared = store.vectorIndex.clear();
-      if (!cleared.ok) return cleared;
-      header = null;
-      table.clear();
-      return ok(undefined);
-    },
+    search: (embedding, options) => shared.turns.run(() => search(embedding, options)),
   });
 }

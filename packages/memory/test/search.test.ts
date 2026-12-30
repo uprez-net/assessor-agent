@@ -57,6 +57,17 @@ describe("the keyword leg over memory", () => {
 });
 
 describe("memory search", () => {
+  test("searches at once embed each item once (#302)", async () => {
+    const { store, embedding, requests } = await seeded();
+    const search = () =>
+      searchMemory(store, embedding, { query: query("restore log"), text: "restore log" });
+    const found = (await Promise.all([search(), search(), search()])).map(unwrap);
+    expect(found.map((result) => result.embedded)).toEqual([NOTES.length, 0, 0]);
+    expect(found[1]?.hits).toEqual(found[0]?.hits ?? []);
+    // Three queries, and one batch of notes.
+    expect(requests).toHaveLength(4);
+  });
+
   test("keyword only says why, and finds items by their words", async () => {
     const { store, items } = await seeded();
     const found = unwrap(

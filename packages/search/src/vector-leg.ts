@@ -73,11 +73,28 @@ export async function embedQuery(
   return expected.ok ? ok({ embedding, expected: expected.value }) : expected;
 }
 
+/** `index.sync`, and how many chunks it stored: a failure part-way keeps those before it. */
+async function countedSync(
+  index: VectorIndex,
+  embedder: Embedder,
+  expected: VectorIndexHeader,
+  options: SyncOptions,
+): Promise<{ synced: Result<number>; stored: number }> {
+  let stored = 0;
+  const onProgress = (done: number, total: number) => {
+    stored = done;
+    options.onProgress?.(done, total);
+  };
+  const synced = await index.sync(embedder, expected, { ...options, onProgress });
+  return { synced, stored };
+}
+
 /**
  * Gets the vector leg ready for `query`: embeds the query (with the instruction prefix), checks
  * the index was built with this model (`model` as configured, and the model name and size the
  * server reports now), then embeds every chunk not yet in the index. The query is embedded first,
- * so an unreachable model costs one call, and an index of another model none of its chunks.
+ * so an unreachable model costs one call, and an index of another model none of its chunks. Beside
+ * an ingest or a rebuild it embeds no chunk: the search uses the vectors stored so far (#302).
  */
 export async function prepareVectorLeg(
   store: EngagementStore,
@@ -93,11 +110,11 @@ export async function prepareVectorLeg(
     return modelUnavailable(embedded.error) ? keywordOnly("model_unavailable") : embedded;
   }
   const { embedding, expected } = embedded.value;
-  const before = index.value.size;
-  const synced = await index.value.sync(embedder, expected);
+  const { synced, stored } = await countedSync(index.value, embedder, expected, {
+    forSearch: true,
+  });
   if (!synced.ok) {
     // The batches stored before the failure stay, and the report counts them.
-    const stored = index.value.size - before;
     if (synced.error === INDEX_MISMATCH) return keywordOnly("index_mismatch", stored);
     return modelUnavailable(synced.error) ? keywordOnly("model_unavailable", stored) : synced;
   }
@@ -133,10 +150,14 @@ export async function rebuildVectorIndex(
   if (!index.ok) return index;
   const probed = await embedQuery(embedder, model, PROBE);
   if (!probed.ok) return probed;
-  const cleared = index.value.clear();
-  if (!cleared.ok) return cleared;
-  const synced = await index.value.sync(embedder, probed.value.expected, options);
-  return synced.ok ? synced : err(partial(synced.error, index.value.size));
+  const { synced, stored } = await countedSync(index.value, embedder, probed.value.expected, {
+    ...options,
+    fromEmpty: true,
+  });
+  if (synced.ok) return synced;
+  // Still holding a header with nothing embedded, the index was never emptied.
+  const emptied = index.value.header === null || stored > 0;
+  return emptied ? err(partial(synced.error, stored)) : synced;
 }
 
 /** What embedding the new chunks at ingest did: how many, and why it stopped short, if it did. */
@@ -167,10 +188,13 @@ export async function syncVectorIndex(
       ? ok({ embedded: 0, keywordOnly: "model_unavailable" })
       : probed;
   }
-  const before = index.value.size;
-  const synced = await index.value.sync(embedder, probed.value.expected, options);
+  const { synced, stored: embedded } = await countedSync(
+    index.value,
+    embedder,
+    probed.value.expected,
+    options,
+  );
   if (synced.ok) return ok({ embedded: synced.value });
-  const embedded = index.value.size - before;
   if (synced.error === INDEX_MISMATCH) return ok({ embedded, keywordOnly: "index_mismatch" });
   return modelUnavailable(synced.error)
     ? ok({ embedded, keywordOnly: "model_unavailable" })

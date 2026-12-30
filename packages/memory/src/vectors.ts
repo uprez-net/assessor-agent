@@ -1,11 +1,14 @@
 import {
+  createLimiter,
   type Embedder,
+  type Limiter,
   MAX_EMBED_TEXTS,
   type MemoryItem,
   type MemoryItemId,
   type MemoryVector,
   ok,
   type Result,
+  sharedPer,
   type VectorIndexHeader,
 } from "@aa/core";
 import { embedDocuments, int8Similarity, sameHeader, unitVector } from "@aa/search";
@@ -30,13 +33,20 @@ async function store(target: EngagementStore, vector: MemoryVector): Promise<Res
   return inserted.ok ? ok(undefined) : inserted;
 }
 
+const syncTurns = sharedPer<EngagementStore, Limiter>(createLimiter);
+
 /**
  * The embedding of every item in `items`, made with the model `expected` describes. An item with
  * no stored embedding, or one of an older revision or another model, is embedded now (a batch
  * of up to 64 texts at a time; each call's audit entry names the items it sent) and its embedding
  * stored, sealed. So memory needs no rebuild when the model changes: each search heals it.
+ * One sync at a time per store, so searches side by side embed an item once (#302).
  */
-export async function syncMemoryVectors(
+export const syncMemoryVectors = (
+  ...args: Parameters<typeof syncInTurn>
+): Promise<Result<MemoryVectors>> => syncTurns(args[0]).run(() => syncInTurn(...args));
+
+async function syncInTurn(
   target: EngagementStore,
   embedder: Embedder,
   expected: VectorIndexHeader,

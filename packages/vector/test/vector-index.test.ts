@@ -77,10 +77,12 @@ describe("the vector index", () => {
       expect(await index.sync(wordEmbedder().embedder, other)).toEqual(err(INDEX_MISMATCH));
     }
     expect(errorCode(await index.search(new Float32Array(32)))).toBe("USER_CONFLICT");
-    unwrap(index.clear());
+    const small = unwrap(headerFor("synthetic-embed", SERVER_MODEL, 32));
+    const down = err(aaError("INTERNAL_MODEL_UNAVAILABLE", "synthetic"));
+    const failing = { embed: async () => down };
+    expect(await index.sync(failing, small, { fromEmpty: true })).toEqual(down);
     expect(index.header).toBeNull();
     expect(index.size).toBe(0);
-    const small = unwrap(headerFor("synthetic-embed", SERVER_MODEL, 32));
     expect(unwrap(await index.sync(wordEmbedder(32).embedder, small))).toBe(4);
     expect(unwrap(await openVectorIndex(store, session)).header).toEqual(small);
   });

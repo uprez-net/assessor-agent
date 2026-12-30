@@ -3,10 +3,12 @@ import {
   aaError,
   type ChatReply,
   type ChatRequest,
+  createLimiter,
   type EmbedReply,
   type EmbedRequest,
   err,
   fromThrowable,
+  type Limiter,
   type LlmAuditSink,
   type LlmMessage,
   type LlmPort,
@@ -43,7 +45,6 @@ import {
   replyProblem,
   SCHEMA_REQUEST_REFUSED,
 } from "#src/failure.ts";
-import { createLimiter } from "#src/limiter.ts";
 import {
   checkEmbeddingsProvider,
   providerProfile,
@@ -68,6 +69,8 @@ export interface LlmClientOptions {
   readonly timeoutMs?: number;
   /** Model requests at once (`--parallel N`); 1 by default. */
   readonly parallel?: number;
+  /** The queue its calls wait in, shared by the engagement's clients (SR-9); its own by default. */
+  readonly limiter?: Limiter;
   readonly retry?: RetryPolicy;
 }
 
@@ -179,7 +182,8 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     env: options.env ?? process.env,
     timeoutMs,
     retry,
-    limiter: createLimiter(options.parallel),
+    limiter: options.limiter ?? createLimiter(),
+    parallel: options.parallel,
   };
   /** The model's request shape: the provider's row with the model's own recorded facts. */
   const modelShape = requestShape(endpoint);

@@ -5,6 +5,7 @@ import { unwrap, verified } from "@aa/audit/testing";
 import { type AuditEvent, type IngestReport, MAX_INGEST_ATTEMPTS } from "@aa/core";
 import { evidenceParser, MAX_PARSE_WORKERS, parseWorkersOf } from "#src/index.ts";
 import {
+  copyOf,
   evidenceFolder,
   ingest,
   ingestEngagement,
@@ -75,6 +76,21 @@ describe("ingest with parallel parses", () => {
     expect(parallel.audited).toEqual(serial.audited);
     expect(parallel.stored.sort()).toEqual(serial.stored.sort());
     expect(await verified(parallel.engagement)).toMatchObject({ status: "intact" });
+  });
+
+  test("a second ingest at once waits, so it never sweeps away the first one's copies (#302)", async () => {
+    const { engagement, events } = recording(await ingestEngagement());
+    const { parse } = slowParser();
+    const texts = Object.entries(FILES).filter(([, text]) => !text.startsWith("FAIL"));
+    const folder = await evidenceFolder(Object.fromEntries(texts));
+    const run = () => ingest(engagement, folder, { parse, parseWorkers: 4 });
+    const [first, second] = (await Promise.all([run(), run()])).map(unwrap);
+    expect(first).toMatchObject({ discarded: 0, stored: texts.length, complete: true });
+    expect(second).toMatchObject({ discarded: 0, stored: 0, complete: true });
+    expect(events.map(({ event }) => event.action)).not.toContain("evidence.discarded");
+    for (const file of (await storedFiles(engagement)).values()) {
+      expect((await copyOf(engagement, file)).byteLength).toBeGreaterThan(0);
+    }
   });
 
   test("a parse that times out or crashes stops no other file", async () => {
