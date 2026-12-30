@@ -82,7 +82,7 @@ const evidenceList = on<"evidence.list">(async (_request, context) => {
   const opened = context.session.opened();
   if (opened === null) return context.fail(LOCKED);
   await context.runner.run("Listing the stored evidence", false, async () => {
-    const items = await listEvidence(opened.store);
+    const items = await listEvidence(opened);
     if (items.ok)
       context.options.emit({ event: "evidence", requestId: context.id, items: items.value });
     else context.fail(items.error);
@@ -93,7 +93,7 @@ const evidenceOne = on<"evidence.detail">(async (request, context) => {
   const opened = context.session.opened();
   if (opened === null) return context.fail(LOCKED);
   await context.runner.run("Opening the evidence file", false, async () => {
-    const detail = await evidenceDetail(opened.store, request.fileId);
+    const detail = await evidenceDetail(opened, request.fileId);
     if (detail.ok) {
       context.options.emit({ event: "evidenceDetail", requestId: context.id, ...detail.value });
     } else context.fail(detail.error);

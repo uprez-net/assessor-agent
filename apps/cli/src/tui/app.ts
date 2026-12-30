@@ -1,4 +1,5 @@
 import type { FieldValues, ShellController, ShellStore, ShellView } from "@aa/ui";
+import { partialNotice } from "#src/connectors/partial.ts";
 import { actionsWithChoices } from "#src/controls/releases.ts";
 import { closeEngagement, type OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
@@ -109,6 +110,8 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     if (engagement.keychainError !== null) {
       notice(`The OS keychain did not unlock it: ${engagement.keychainError.message}`, "warning");
     }
+    const partial = partialNotice(engagement.log);
+    if (partial !== null) notice(partial, "warning");
     if (newer !== null) notice(newer);
     session.enter(engagement, engagementName);
   }

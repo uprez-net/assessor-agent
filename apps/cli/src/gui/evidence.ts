@@ -9,6 +9,8 @@ import {
 } from "@aa/core";
 import { screenChunk } from "@aa/guards";
 import { CHUNKS_TABLE, type EngagementStore, EVIDENCE_FILES_TABLE } from "@aa/store";
+import { partialEvidence } from "#src/connectors/partial.ts";
+import type { OpenEngagement } from "#src/engagement/session.ts";
 import { shown } from "#src/output.ts";
 
 /**
@@ -16,6 +18,9 @@ import { shown } from "#src/output.ts";
  * sidecar and sent to the app for the screen in hand. Read-only: nothing is written, audited or
  * changed, and no file is opened outside the store.
  */
+
+/** An open engagement's files, and its log, which knows the imports that did not finish. */
+type LoggedStore = Pick<OpenEngagement, "store" | "log">;
 
 const FILE_FIELDS = [
   "id",
@@ -50,11 +55,15 @@ async function chunkCounts(store: EngagementStore): Promise<Result<Map<string, n
 }
 
 /** Every stored evidence file, oldest first, as the Evidence library lists it. */
-export async function listEvidence(store: EngagementStore): Promise<Result<EvidenceLibraryItem[]>> {
+export async function listEvidence({
+  store,
+  log,
+}: LoggedStore): Promise<Result<EvidenceLibraryItem[]>> {
   const files = await store.listFields(EVIDENCE_FILES_TABLE, FILE_FIELDS);
   if (!files.ok) return files;
   const counts = await chunkCounts(store);
   if (!counts.ok) return counts;
+  const partial = partialEvidence(log);
   return ok(
     files.value.map((file) => ({
       id: file.id,
@@ -67,16 +76,18 @@ export async function listEvidence(store: EngagementStore): Promise<Result<Evide
       parseStatus: file.parseStatus,
       ...(file.parseFailure !== undefined && { parseFailure: file.parseFailure }),
       chunks: counts.value.get(file.id) ?? 0,
+      ...(partial(file.originalPath) && { partial: true as const }),
     })),
   );
 }
 
 /** One file of the library with its chunks, and what the injection screen flags in each (FR-15). */
 export async function evidenceDetail(
-  store: EngagementStore,
+  opened: LoggedStore,
   fileId: EvidenceFileId,
 ): Promise<Result<{ file: EvidenceLibraryItem; chunks: EvidenceChunkView[] }>> {
-  const files = await listEvidence(store);
+  const { store } = opened;
+  const files = await listEvidence(opened);
   if (!files.ok) return files;
   const file = files.value.find((item) => item.id === fileId);
   if (file === undefined) return err(NO_SUCH_FILE);

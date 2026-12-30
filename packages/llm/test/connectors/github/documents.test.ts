@@ -1,0 +1,62 @@
+import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
+import { documentsIn, groupsOf } from "#src/connectors/github/documents.ts";
+import { MAX_DOCUMENT_BYTES } from "#src/connectors/github/table.ts";
+
+const file = (path: string, sizeBytes = 10) => ({ path, blob: "c".repeat(40), sizeBytes });
+const suggested = (...paths: string[]) => documentsIn(paths.map((p) => file(p))).map((f) => f.path);
+
+describe("which files of a repository are documents", () => {
+  test("documents about how a system is run and protected are", () => {
+    const paths = [
+      "README.md",
+      "SECURITY",
+      "apps/web/readme.txt",
+      "architecture/overview.pdf",
+      "docs/adr/0001-use-tls.md",
+      "infra/backup-plan.docx",
+      "notes/access control.md",
+      "runbooks/restore.md",
+    ];
+    expect(suggested(...paths)).toEqual(paths.toSorted());
+  });
+
+  test("source code, data, other people's code and test data are not", () => {
+    const paths = [
+      "src/security.ts",
+      "src/index.js",
+      "docs/build.py",
+      "docs/logo.png",
+      "security.yaml",
+      "node_modules/x/README.md",
+      "vendor/y/SECURITY.md",
+      "test/fixtures/policy.md",
+      "src/notes.md",
+      ".env",
+    ];
+    expect(suggested(...paths)).toEqual([]);
+  });
+
+  test("an empty file or one over the limit is not", () => {
+    expect(
+      documentsIn([file("README.md", 0), file("SECURITY.md", MAX_DOCUMENT_BYTES + 1)]),
+    ).toEqual([]);
+  });
+
+  test("groups keep every file once and stay within the most asked for", () => {
+    const segment = fc.constantFrom("a", "b", "c", "d");
+    const path = fc.array(segment, { minLength: 1, maxLength: 6 }).map((parts) => parts.join("/"));
+    fc.assert(
+      fc.property(fc.uniqueArray(path), fc.integer({ min: 1, max: 6 }), (paths, most) => {
+        const files = paths.map((p) => file(p));
+        const groups = groupsOf(files, most);
+        expect(groups.length).toBeLessThanOrEqual(most);
+        const kept = groups.flatMap((group) => group.files.map((own) => own.path));
+        expect(kept.toSorted()).toEqual(paths.toSorted());
+        for (const group of groups)
+          for (const { path: own } of group.files)
+            expect(group.folder === "" || own.startsWith(`${group.folder}/`)).toBe(true);
+      }),
+    );
+  });
+});

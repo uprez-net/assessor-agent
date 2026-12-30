@@ -22,13 +22,15 @@ export type IngestSkipReason = z.infer<typeof IngestSkipReason>;
  * it was replaced by a link, a pipe or anything else that is not a regular file) and
  * `changed_while_reading` (it is no longer the file the walk found, or its bytes or size changed
  * while it was read), and the parse failures that describe the machine rather than the file
- * (`TRANSIENT_PARSE_FAILURES`). Running ingest again takes a file that was not stored.
+ * (`TRANSIENT_PARSE_FAILURES`). `holds_secret` is only for a collected document (Amendment A8)
+ * that is not plain text, so a secret in it could not be masked. Running ingest again takes a file that was not stored.
  */
 export const IngestFailure = z.enum([
   ...ParseFailure.options,
   "unreadable",
   "not_regular",
   "changed_while_reading",
+  "holds_secret",
 ]);
 export type IngestFailure = z.infer<typeof IngestFailure>;
 

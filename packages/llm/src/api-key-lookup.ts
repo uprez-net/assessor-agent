@@ -29,6 +29,7 @@ const NO_STORED_KEY = aaError(
   "USER_NOT_FOUND",
   "No API key is stored in the OS keychain for this provider and endpoint",
 );
+const NO_ENTRY = aaError("USER_NOT_FOUND", "The OS keychain no longer holds the key");
 const NO_ENV_KEY = aaError("USER_NOT_FOUND", "The named environment variable holds no API key");
 const BAD_REQUEST = aaError("INTERNAL_UNEXPECTED", "The API key provider or source is invalid");
 const WRONG_HOST = aaError(
@@ -129,6 +130,17 @@ export async function readStoredApiKey(
 ): Promise<Result<ApiKey | null>> {
   const stored = await onEntry(binding, (name) => keyStore.get(name));
   return andThen(stored, (value) => (value === null ? ok(null) : ApiKey.from(value)));
+}
+
+/** A key the assessor gave for something other than a model: from its keychain entry or variable. */
+export async function readApiKey(
+  source: Exclude<ApiKeySource, { from: "none" }>,
+  entry: KeyStoreEntryName,
+  deps: { readonly keyStore: KeyStorePort; readonly env: Environment },
+): Promise<Result<ApiKey>> {
+  if (source.from === "env") return readEnvironment(deps.env, source.variable);
+  const stored = mapErr(await deps.keyStore.get(entry), withEnvHint);
+  return andThen(stored, (value) => (value === null ? err(NO_ENTRY) : ApiKey.from(value)));
 }
 
 async function readKeychain(keyStore: KeyStorePort, binding: KeyBinding): Promise<Result<ApiKey>> {

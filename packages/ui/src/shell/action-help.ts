@@ -11,6 +11,10 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   review: "Go through the proposals one control at a time and accept, edit or reject each.",
   ingest:
     "Add documents, folders or ZIP archives to the engagement, read and indexed on this computer.",
+  import:
+    "Read documents straight from a service such as GitHub, with a read-only key. You choose which ones first.",
+  connections:
+    "Disconnect a service, which removes its key, or keep an import that did not finish.",
   search: "Find passages in the evidence by meaning and by keywords.",
   "index-rebuild":
     "Embed every chunk again with the embeddings model in force, after that model changes.",

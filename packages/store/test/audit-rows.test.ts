@@ -8,6 +8,7 @@ import {
   AuditEntry,
   type AuditEvent,
   BlobId,
+  CollectionId,
   ControlDetailsId,
   DecisionId,
   EngagementId,
@@ -131,6 +132,30 @@ describe("the audit table", () => {
         action: "reject",
         outcome: "Not assessed",
       },
+      "connector.connected": {
+        connector: "github",
+        account: "synthetic-user",
+        key: { from: "keychain" },
+        authorised: true,
+      },
+      "connector.disconnected": { connector: "github" },
+      "connector.collection_started": {
+        collectionId: CollectionId.generate(),
+        connector: "github",
+        source: "github.com/synthetic/repository",
+        version: "0".repeat(40),
+        documents: 3,
+        authorised: true,
+      },
+      "connector.collection_finished": {
+        collectionId: CollectionId.generate(),
+        complete: true,
+        stored: 3,
+        unchanged: 0,
+        notStored: 0,
+        masked: 1,
+      },
+      "connector.partial_accepted": { collectionId: CollectionId.generate() },
       "model.configured": {
         config: {
           chat: {

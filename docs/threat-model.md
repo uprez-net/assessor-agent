@@ -542,10 +542,12 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
   to date by the OS, not by this project. Whoever can act as the logged-in user can drive the app
   as they can drive `aa`; the OS login and screen lock protect it, as in section 5.1.
 
-### 5.13 Connectors (Amendment A8, decision 0015): design, not yet in the code
+### 5.13 Connectors (Amendment A8, decision 0015): GitHub documents in the code, the rest a design
 
-This section is the design that the connector pull requests of #303 must meet. It is rewritten to
-describe the code, with its files, as each one merges.
+GitHub's documents import is in the code: the calls and the reader in `packages/llm/src/connectors`,
+consent, keys and the import in `apps/cli/src/connectors`, and storage from memory in
+`packages/ingest/src/collected.ts`. What this section says of AWS, Vercel and the repository security
+profile is the design that their pull requests of #303 must meet.
 
 - **Egress.** Connector requests are made only by `packages/llm`, to the calls in that connector's
   fixed table, over https with checked certificates. An entry is a host, a method, a path and, where
@@ -556,8 +558,9 @@ describe the code, with its files, as each one merges.
   allowed, named in the preview and recorded, since one with its own trusted certificate can read
   what passes.
 - **Consent.** An engagement has no connector until the assessor agrees to one. For OS, P, S and TS
-  they also confirm that this computer and network are authorised for the data, at connect and again
-  before each collection, and each answer is recorded. `aa` cannot check that claim.
+  they also confirm that this computer and network are authorised for the data, when they connect and
+  at the start of every later import, before anything is asked of the provider, and the answer is
+  recorded with each collection. `aa` cannot check that claim.
 - **Who starts it.** Only the assessor, after a preview. The model's tools read the local store
   alone, so text planted in evidence cannot make `aa` contact a provider.
 - **What the provider learns.** The key, what was asked for and when, and this computer's network
@@ -571,10 +574,10 @@ describe the code, with its files, as each one merges.
 - **What is stored.** Bytes stay in memory until ingest seals them. Values that look like secrets
   are masked in text first. A document that cannot be masked is checked by its extracted text, and
   left out and named if it holds one. Values an assessment does not need are dropped as the reply is read. The
-  account and scope are client data, so they are kept sealed; audit entries hold the connector,
-  counts and fixed values.
-- **Truthfulness.** Each collection's record is sealed as not complete before its first request and
-  completed at its end, with what was asked for, returned, refused, cut short, masked and left out.
+  account and scope are client data, so they are kept only in sealed audit entries and in the
+  collection record, which is evidence like any other.
+- **Truthfulness.** A sealed audit entry says a collection started before its first document is asked
+  for, and another how it ended. Its record is stored as evidence at the end, with what was asked for, returned, refused, cut short, masked and left out.
   One that a crash cut off is reported at the next unlock, so partial evidence is not taken for the
   whole.
 

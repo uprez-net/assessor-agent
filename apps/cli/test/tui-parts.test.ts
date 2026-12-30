@@ -38,6 +38,8 @@ describe("the app's actions", () => {
       "ingest",
       "search",
       "index-rebuild",
+      "import",
+      "connections",
       "models",
       "model-list",
       "model-test",

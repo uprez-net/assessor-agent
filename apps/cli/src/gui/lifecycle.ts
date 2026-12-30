@@ -1,4 +1,5 @@
 import { aaError, type GuiUnlockMethod } from "@aa/core";
+import { partialNotice } from "#src/connectors/partial.ts";
 import { parsePublicKey } from "#src/engagement/pin.ts";
 import type { UnlockWith } from "#src/engagement/session.ts";
 import { RECOVERY_PROMPT } from "#src/engagement/wizard.ts";
@@ -42,6 +43,8 @@ const unlock = on<"unlock">(async (request, context) => {
         tone: "warning",
       });
     }
+    const partial = partialNotice(opened.log);
+    if (partial !== null) context.options.emit({ event: "notice", text: partial, tone: "warning" });
     context.emitActions();
     context.emitHeader();
   };

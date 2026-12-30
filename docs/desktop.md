@@ -65,7 +65,8 @@ you closed the app before it opened, the engagement is listed on Home: open it w
 ### 3. Add the evidence
 
 **Do this.** Go to **Evidence**. Drop files, folders or ZIP archives on the page, or choose **Add
-files…** or **Add folders…**. For practice, add the `policies` folder. Give the
+files…** or **Add folders…**. If the client keeps documents on GitHub, choose **GitHub** under
+**Import from** ([how](#importing-from-github)). For practice, add the `policies` folder. Give the
 **Classification of this evidence** and who it was **Supplied by** if you know, then choose **Add
 the evidence**. You can use other screens while it runs.
 
@@ -232,7 +233,7 @@ of the window and stay until you choose **Dismiss**. With nothing open, Home sho
 |---|---|---|
 | Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one. The form asks the name, the classification, the ISM release (a list of the ones this version bundles, the newest chosen), the provider, then only the address that provider needs: a local server's address, an OpenAI-compatible service's base URL, or nothing for a hosted service | `aa init`, unlock, `aa destroy` |
 | Ask | Questions with verified source citations, plus keyword and semantic search. Up and Down recall earlier questions | `aa ask`, `aa search` |
-| Evidence | Add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), with the parse workers and model requests at once; the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
+| Evidence | Import documents from a connected service such as GitHub; add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), with the parse workers and model requests at once; the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
 | Analysis | Mapping, gaps, controls in scope and their changes, scope changes | `aa map`, `aa gaps`, `aa controls` |
 | Review | Accept, edit or reject each proposal, with a justification for each edit and reject, and record a control's details | `aa review` |
 | RFIs | The RFI log: add, answer, close, list | `aa rfi` |
@@ -255,9 +256,46 @@ ZIP archive or a file; a path that does not exist or cannot be read is flagged a
 The options are shown before anything is listed, and a summary follows the run. The window never
 reads a file: only the paths go to the engine, which checks and reads them as `aa ingest` does.
 
+## Importing from GitHub
+
+Reads documents straight from a client's private or public repository, so nobody has to download and
+send them. It takes documents (README, SECURITY, architecture, decision records, runbooks and
+policies), not the source code.
+
+**Before you start:** get the client's written agreement, and make sure this computer and its network
+are authorised for the engagement's classification. The app asks you to confirm that each time and
+records your answer.
+
+1. **Get a key.** On GitHub, open Settings, Developer settings, Personal access tokens, and make a
+   fine-grained token. Choose only the repositories in scope, give **Contents** read-only access and
+   set an expiry date. A classic token that can also change things is refused.
+2. **Connect.** On **Evidence**, choose **GitHub** under **Import from**, agree, then paste the key. It
+   is kept in this computer's keychain. You do this once for each engagement.
+3. **Pick the repository** from the list, or type it as `owner/name`.
+4. **Check the list of documents.** Each folder has a switch; switch off what you do not need, and type
+   the path of any other file you want. Then choose **Import**.
+
+**You should see** "Imported from GitHub" with the commit, and the documents in the evidence library
+with a collection record that says what was asked for and what was left out. Importing again later
+takes only what has changed.
+
+**If not:**
+
+- **The key did not work.** It may be expired, or not cover that repository. The app offers to connect
+  again with a new one.
+- **A document is marked `holds_secret`.** It is a Word, PDF or similar file with a password or key in
+  it, so it was left out. Ask the client for a clean copy. In plain text files the secret is masked
+  instead, and the result says how many were.
+- **The import did not finish.** What was read is kept and marked partial under **Needs a look**.
+  Import again for the rest, or keep it as it is under **Connections**.
+
+When you finish the assessment, choose **Connections**, then **Disconnect GitHub**, and ask the client
+to revoke the key: removing it from this computer does not. Vercel, AWS, Google Cloud and Azure are
+shown as "Not available yet".
+
 ## Working while a job runs
 
-Adding evidence, mapping, finding gaps and rebuilding the search index can take a long time, so
+Adding or importing evidence, mapping, finding gaps and rebuilding the search index can take a long time, so
 they run in the background, one at a time. The strip at the foot of the window has a row for each
 job in hand, with its stage, its progress and **Stop** when it can stop. Stop keeps what is done.
 

@@ -31,6 +31,9 @@ export function wrapLog(log: AuditLog, append: AuditLog["append"]): AuditLog {
     get modelConfig() {
       return log.modelConfig;
     },
+    get connectors() {
+      return log.connectors;
+    },
   };
 }
 
