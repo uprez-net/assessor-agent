@@ -12,6 +12,8 @@ export interface SharedIndex {
   readonly turns: Limiter;
   /** Goes up with every write; an index that last loaded or wrote another version is stale. */
   version: number;
+  /** Goes up each time the index is emptied, by a rebuild. */
+  emptied: number;
   /** Ingests and rebuilds syncing or waiting to: a search beside one uses keywords alone. */
   bulk: number;
 }
@@ -20,5 +22,6 @@ export const sharedIndex = sharedPer<EngagementStore, SharedIndex>(() => ({
   syncs: createLimiter(),
   turns: createLimiter(),
   version: 0,
+  emptied: 0,
   bulk: 0,
 }));

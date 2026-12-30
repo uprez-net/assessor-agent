@@ -62,7 +62,8 @@ describe("memory search", () => {
     const search = () =>
       searchMemory(store, embedding, { query: query("restore log"), text: "restore log" });
     const found = (await Promise.all([search(), search(), search()])).map(unwrap);
-    expect(found.map((result) => result.embedded)).toEqual([NOTES.length, 0, 0]);
+    // Whichever search has the first turn embeds them all.
+    expect(found.map((result) => result.embedded).sort()).toEqual([0, 0, NOTES.length]);
     expect(found[1]?.hits).toEqual(found[0]?.hits ?? []);
     // Three queries, and one batch of notes.
     expect(requests).toHaveLength(4);

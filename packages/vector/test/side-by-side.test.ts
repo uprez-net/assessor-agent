@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Embedder, err, ModelName } from "@aa/core";
+import { aaError, type Embedder, err, MAX_EMBED_TEXTS, ModelName } from "@aa/core";
 import { CHUNKS_TABLE } from "@aa/store";
 import { chunkRecord, unwrap } from "@aa/store/testing";
 import { headerFor, INDEX_MISMATCH, INDEX_UPDATING, openVectorIndex } from "#src/index.ts";
@@ -103,6 +103,42 @@ describe("two indexes open on one store", () => {
     const rebuild = unwrap(await openVectorIndex(store, session));
     unwrap(await rebuild.sync(embedder, other, { fromEmpty: true }));
     expect(await search.search(QUERY, { expected: EXPECTED })).toEqual(err(INDEX_MISMATCH));
+  });
+
+  test("a rebuild that emptied the index and then failed is noticed by the search", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const { embedder } = wordEmbedder();
+    const search = unwrap(await openVectorIndex(store, session));
+    unwrap(await search.sync(embedder, EXPECTED, { forSearch: true }));
+    const rebuild = unwrap(await openVectorIndex(store, session));
+    const down = err(aaError("INTERNAL_MODEL_UNAVAILABLE", "synthetic"));
+    const failing = { embed: async () => down };
+    expect(await rebuild.sync(failing, EXPECTED, { fromEmpty: true })).toEqual(down);
+    expect(await search.search(QUERY, { expected: EXPECTED })).toEqual(err(INDEX_UPDATING));
+    // The next search embeds what is missing, and may then use the index.
+    expect(unwrap(await search.sync(embedder, EXPECTED, { forSearch: true }))).toBe(TEXTS.length);
+    expect(unwrap(await search.search(QUERY, { expected: EXPECTED }))).toHaveLength(100);
+  });
+
+  test("stopping a sync cancels the embedding call in hand and keeps what was stored", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const base = wordEmbedder();
+    const stop = new AbortController();
+    const embedder: Embedder = {
+      async embed(request) {
+        if (base.requests.length === 0) return base.embedder.embed(request);
+        // A call the stop does not reach would never end.
+        const cancelled = Promise.withResolvers<void>();
+        request.signal?.addEventListener("abort", () => cancelled.resolve());
+        stop.abort();
+        await cancelled.promise;
+        return err(aaError("USER_CANCELLED", "synthetic"));
+      },
+    };
+    const index = unwrap(await openVectorIndex(store, session));
+    const synced = await index.sync(embedder, EXPECTED, { signal: stop.signal });
+    expect(unwrap(synced)).toBe(MAX_EMBED_TEXTS);
+    expect(index.size).toBe(MAX_EMBED_TEXTS);
   });
 
   test("a sync stopped while it waits for another ends at once", async () => {

@@ -74,9 +74,11 @@ export async function embedQuery(
   embedder: Embedder,
   model: ModelName,
   text: string,
+  signal?: AbortSignal,
 ): Promise<Result<{ embedding: Float32Array; expected: VectorIndexHeader }>> {
   const { queryPrefix } = embeddingProfileFor(model);
-  const reply = await embedder.embed({ texts: [`${queryPrefix}${text}`] });
+  const texts = [`${queryPrefix}${text}`];
+  const reply = await embedder.embed({ texts, ...(signal !== undefined && { signal }) });
   if (!reply.ok) return reply;
   const embedding = reply.value.vectors[0] ?? new Float32Array(0);
   const expected = headerFor(model, reply.value.serverModel, embedding.length);
@@ -153,7 +155,7 @@ export async function rebuildVectorIndex(
 ): Promise<Result<number>> {
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
-  const probed = await embedQuery(embedder, model, PROBE);
+  const probed = await embedQuery(embedder, model, PROBE, options.signal);
   if (!probed.ok) return probed;
   const { synced, stored } = await countedSync(index.value, embedder, probed.value.expected, {
     ...options,
@@ -193,8 +195,10 @@ export async function syncVectorIndex(
 ): Promise<Result<EmbedOutcome>> {
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
-  const probed = await embedQuery(embedder, model, PROBE);
-  if (!probed.ok) return notEmbedded(probed.error, 0);
+  const probed = await embedQuery(embedder, model, PROBE, options.signal);
+  if (!probed.ok) {
+    return options.signal?.aborted ? ok({ embedded: 0 }) : notEmbedded(probed.error, 0);
+  }
   const { synced, stored } = await countedSync(
     index.value,
     embedder,

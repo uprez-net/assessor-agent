@@ -9,6 +9,7 @@ import {
 } from "@aa/llm/testing";
 import { unwrap } from "@aa/store/testing";
 import { modelClient } from "#src/model/client.ts";
+import { runModelTest } from "#src/model/test-call.ts";
 import { newWorld, type World, withOpened } from "./engagement-support.ts";
 
 /**
@@ -66,3 +67,18 @@ test.each([
   },
   60_000,
 );
+
+test("aa model test reports the model's own time, not its wait behind another job", async () => {
+  const { world, id } = await configured();
+  server.script(async (request) => {
+    await Bun.sleep(1_500);
+    return completion("ok")(request);
+  }, completion("OK"));
+  await withOpened(world, id, async (opened) => {
+    const { port } = unwrap(await modelClient(opened, "chat", world));
+    const busy = port.chat({ messages: USER });
+    const report = unwrap(await runModelTest(opened, "chat", world));
+    expect((await busy).ok).toBe(true);
+    expect(report.latencyMs).toBeLessThan(1_000);
+  });
+}, 60_000);

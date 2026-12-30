@@ -54,7 +54,7 @@ export interface SyncOptions {
   readonly parallel?: number | undefined;
   /** After each batch is stored: chunks embedded so far, and how many there were to embed. */
   readonly onProgress?: ((embedded: number, total: number) => void) | undefined;
-  /** Once aborted, no new wave of batches starts; the batches already stored stay. */
+  /** Once aborted, calls in hand are cancelled and none starts; the batches stored stay. */
   readonly signal?: AbortSignal | undefined;
   /** Empties the index first, whatever its header (`aa index rebuild`). */
   readonly fromEmpty?: boolean | undefined;
@@ -72,8 +72,9 @@ export interface VectorSearchOptions {
   readonly candidates?: number | undefined;
   /**
    * The header of the model that embedded the query. Given it, the search is refused when the
-   * index is no longer that model's (INDEX_MISMATCH) or is part-way through an ingest or a
-   * rebuild (INDEX_UPDATING), since either may have begun after the search's own sync (#302).
+   * index is no longer that model's (INDEX_MISMATCH), or has chunks left to embed because of an
+   * ingest or a rebuild (INDEX_UPDATING): either may have begun, and a rebuild even have failed,
+   * since this index's own sync (#302).
    */
   readonly expected?: VectorIndexHeader | undefined;
 }
@@ -182,6 +183,8 @@ export async function openVectorIndex(
   let header: VectorIndexHeader | null = null;
   let table = signTable(1);
   let loaded: number | null = null;
+  /** `shared.emptied` at this index's own last sync, which left no chunk to embed. */
+  let syncedAt: number | null = null;
   // The decrypted sign codes are plaintext derived from DK: zeroised when the session locks.
   session.onLock(() => table.clear());
 
@@ -214,6 +217,7 @@ export async function openVectorIndex(
     embedder: Embedder,
     expected: VectorIndexHeader,
     ids: readonly ChunkId[],
+    signal: AbortSignal | undefined,
   ): Promise<Result<NewVector[]>> {
     const batch = await texts(store, ids);
     if (!batch.ok) return batch;
@@ -222,6 +226,7 @@ export async function openVectorIndex(
     const vectors = await embedDocuments(embedder, expected, {
       texts: batch.value.map(({ text }) => text),
       context: { chunkIds },
+      ...(signal !== undefined && { signal }),
     });
     if (!vectors.ok) return vectors;
     return ok(vectors.value.map((vector, i) => ({ chunkId: chunkIds[i] as ChunkId, vector })));
@@ -248,6 +253,7 @@ export async function openVectorIndex(
     if (fromEmpty) {
       const cleared = store.vectorIndex.clear();
       if (!cleared.ok) return cleared;
+      shared.emptied += 1;
       wrote();
       header = null;
       table.clear();
@@ -258,7 +264,7 @@ export async function openVectorIndex(
   /** Whether a search whose query `expected` describes may use the index loaded just now. */
   function usable(expected: VectorIndexHeader): Result<void> {
     if (header !== null && !sameHeader(header, expected)) return err(INDEX_MISMATCH);
-    if (shared.bulk === 0) return ok(undefined);
+    if (shared.bulk === 0 && syncedAt === shared.emptied) return ok(undefined);
     const missing = store.vectorIndex.unembeddedCount();
     if (!missing.ok) return missing;
     return missing.value === 0 ? ok(undefined) : err(INDEX_UPDATING);
@@ -334,15 +340,18 @@ export async function openVectorIndex(
         if (options.signal?.aborted === true) return ok(embedded);
         const wave = nextWave(after, parallel);
         if (!wave.ok) return wave;
-        if (wave.value.length === 0) return ok(embedded);
+        if (wave.value.length === 0) {
+          syncedAt = shared.emptied;
+          return ok(embedded);
+        }
         after = wave.value.at(-1)?.at(-1) ?? null;
         // Up to `parallel` embedding calls at once; their vectors are stored in chunk order, and
         // a failure keeps the batches before it.
         const batches = await mapInOrder(wave.value, parallel, (ids) =>
-          embedBatch(embedder, expected, ids),
+          embedBatch(embedder, expected, ids, options.signal),
         );
         for (const vectors of batches) {
-          if (!vectors.ok) return vectors;
+          if (!vectors.ok) return options.signal?.aborted ? ok(embedded) : vectors;
           const stored = await shared.turns.run(() => append(vectors.value));
           if (!stored.ok) return stored;
           options.onProgress?.(embedded, total.value);
