@@ -34,7 +34,7 @@ These eight principles override convenience, speed and any suggestion from a mod
 
 | # | Principle | What it means in code | How it is checked |
 |---|---|---|---|
-| P1 | **Local first** | The binary works with no internet. The only network peer is the model endpoint the assessor configures (localhost or a LAN address). No telemetry, no update check unless the user asks for one (Amendment A7), no CDN downloads, no font or model fetches at runtime. | Lint rule bans `fetch`, `net`, `http`, `tls`, `dgram`, `WebSocket` outside `packages/llm`. An egress test runs every command with networking blocked except one mock endpoint. |
+| P1 | **Local first** | The binary works with no internet. The only network peer is the model endpoint the assessor configures (localhost or a LAN address). No telemetry, no update check unless the user asks for one (Amendment A7), no connector unless the assessor connects one (Amendment A8), no CDN downloads, no font or model fetches at runtime. | Lint rule bans `fetch`, `net`, `http`, `tls`, `dgram`, `WebSocket` outside `packages/llm`. An egress test runs every command with networking blocked except one mock endpoint. |
 | P2 | **Encrypted at rest, always** | Every byte derived from client evidence is encrypted before it touches disk: evidence copies, extracted text, file names, chunks, tokens, vectors, proposals, decisions, RFIs, audit payloads, exports in progress. There is no plaintext mode. | A test ingests a file containing a known canary string, then scans every file in the engagement folder (including SQLite `-wal` and `-shm`) for the canary. Any hit fails the build. |
 | P3 | **Data security over features** | Least privilege everywhere: hostile files are parsed in a separate killable process; the model gets read-only tools; secrets never reach logs, prompts, crash output or the terminal history. | Hostile-file suite, prompt-injection suite, log-redaction tests. |
 | P4 | **Human decides** | The model proposes; only an assessor's action creates an outcome. Nothing is exported that a human did not accept or edit. | Schema makes `Outcome` constructible only from a `Decision`; export refuses unreviewed rows. |
@@ -704,3 +704,16 @@ Decided by the product owner on 24 December 2026. The details are in [decision 0
 - **Only a signed release is installed.** The minisign signature over `SHA256SUMS`, checked with the key built into the binary, must name the version being installed, and the installer must match its checksum. Otherwise the download is deleted and refused with exit code 2.
 - **The platform's own installer does the install,** after the engagement is locked. `packages/sandbox` starts it (decision 0005).
 - **No dependency is added.** `packages/crypto` gains a verifier for minisign 2's SLH-DSA signatures; it cannot sign.
+
+## Amendment A8 (30 December 2026): connectors
+
+Decided by the product owner on 30 December 2026 (#303). The details are in [decision 0015](decisions/0015-connectors.md). Where this amendment and an earlier section disagree, this amendment wins.
+
+- **P1 and SR-1 are relaxed for connectors.** An assessor may connect an engagement of any classification to GitHub, Vercel, AWS, Google Cloud or Azure and collect evidence from it. Connectors are off until connected, after an audited consent; for OS, P, S and TS it also records that the assessor confirmed this computer and network are authorised for the data. With none connected, no such request is made.
+- **Amendment A1 is unchanged.** Collected evidence goes to a hosted model only in an NC engagement.
+- **Only a person starts a collection,** and only after seeing what will be collected. The model has no tool that reaches a connector, and nothing is collected on a schedule.
+- **Read-only, to named hosts.** The code is in `packages/llm` only. Each connector has a fixed table of hosts and calls, and anything else is refused before it is sent. `aa` makes no call that changes the client's system.
+- **Keys** are pasted or read from a named environment variable, kept only in the OS keychain through `packages/crypto`, and removed on disconnect and on destroy.
+- **Nothing collected touches disk unencrypted.** It passes from memory through the normal ingest, sandbox and screening. Values that look like secrets are masked before they are stored, and every collection leaves a record that says what was asked for, returned, cut short and masked.
+- **GitHub gives documents, not the codebase:** the relevant documents, and one repository security profile written by rules, never by the model.
+- **No dependency is added.** `packages/crypto` gains HMAC-SHA256 request signing for AWS and RS256 for Google Cloud.

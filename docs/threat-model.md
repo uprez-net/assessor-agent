@@ -77,6 +77,9 @@ it meets any ISM control. It describes design intent and the checks that test it
 | T8 | Someone with write access to the data root editing or deleting the record | Hash-chained, Ed25519-signed audit log; public key pinned outside the folder | 5.3 |
 | T9 | A tampered or substituted release binary | Signed checksums; reproducible builds; SBOM; bundle check in `aa doctor` | 5.8 |
 | T10 | Classified material sent to a hosted AI service | Hosted providers refused for OS, P, S and TS engagements (exit 2), checked before every call | 5.6 |
+| T11 | A connector's key leaking, or reaching further than reading | Keychain only; removed on disconnect and destroy; a fixed table of read calls; over-wide keys refused where they can be told | 5.13 |
+| T12 | A connector collecting more than was agreed, or traffic going elsewhere | Off until an audited consent; a person starts each collection after a preview; named hosts and calls only; time and size caps; a record of each collection | 5.13 |
+| T13 | Secrets or hostile content arriving in what a connector collects | Masking before storage; the same sandbox, screening and quoting as any evidence | 5.4, 5.7, 5.13 |
 
 ## 4. Out of scope
 
@@ -538,6 +541,38 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
 - **Limits.** The webview engine is the operating system's (WebView2, WebKit, WebKitGTK), kept up
   to date by the OS, not by this project. Whoever can act as the logged-in user can drive the app
   as they can drive `aa`; the OS login and screen lock protect it, as in section 5.1.
+
+### 5.13 Connectors (Amendment A8, decision 0015): design, not yet in the code
+
+This section is the design that the connector pull requests of #303 must meet. It is rewritten to
+describe the code, with its files, as each one merges.
+
+- **Egress.** Connector requests are made only by `packages/llm`, to the hosts and calls in that
+  connector's fixed table, over https with checked certificates. A call that is not in the table is
+  refused before it is sent. No table holds a call that changes the client's system. A redirect is
+  refused unless the table names its target, and the key never goes to that target.
+- **Consent.** An engagement has no connector until the assessor agrees to one. For OS, P, S and TS
+  the consent also records that they confirmed this computer and network are authorised for the
+  data. `aa` cannot check that claim.
+- **Who starts it.** Only the assessor, after a preview. The model's tools read the local store
+  alone, so text planted in evidence cannot make `aa` contact a provider.
+- **What the provider learns.** The key, what was asked for and when, and this computer's network
+  address. Nothing about the engagement's name, evidence, questions or findings.
+- **Keys.** One keychain entry for each engagement and connector, or a named environment variable.
+  Never in config, logs, the audit log, crash reports or prompts. Removed on disconnect and on
+  destroy; only the provider can revoke it.
+- **What is stored.** Bytes stay in memory until ingest seals them. Values that look like secrets
+  are masked first, and values an assessment does not need are dropped as the reply is read. The
+  account and scope are client data, so they are kept sealed; audit entries hold the connector,
+  counts and fixed values.
+- **Truthfulness.** Each collection leaves a record of what was asked for, returned, refused, cut
+  short and masked, so partial evidence is never taken for the whole.
+
+Residual risk: a pasted key opens the client's system until it is revoked, and a program running as
+the assessor can read the keychain (section 4). A Vercel token cannot be made read-only, so a stolen
+one could write. Masking is by pattern and misses secrets with no known shape. A provider or client
+that wants to mislead can return false data over a genuine connection: a collection proves what the
+API said, not that it is true.
 
 ## 6. How the claims are checked
 
