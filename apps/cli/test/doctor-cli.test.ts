@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { normalize } from "node:path";
 import { runAa as run } from "./run-aa.ts";
 
 const runAa = (args: string[]) => run(args, { AA_DATA_DIR: "/tmp/aa-doctor-test", NO_COLOR: "" });
@@ -9,7 +10,10 @@ describe("aa doctor (end to end)", () => {
     expect(code).toBe(0);
     const report = JSON.parse(stdout);
     expect(report.offline).toBe(true);
-    expect(report.dataRoot).toEqual({ path: "/tmp/aa-doctor-test", source: "AA_DATA_DIR" });
+    expect(report.dataRoot).toEqual({
+      path: normalize("/tmp/aa-doctor-test"),
+      source: "AA_DATA_DIR",
+    });
     expect(report.platform.os).toBe(process.platform);
   });
 

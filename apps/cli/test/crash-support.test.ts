@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, normalize, resolve } from "node:path";
 import {
   type CrashReport,
   fixedClock,
@@ -125,7 +125,7 @@ describe("crash handler", () => {
   test("crashDataRoot follows --data-dir in either form, else the environment", () => {
     expect(crashDataRoot(["init", "--data-dir", "/d1"], {})).toBe("/d1");
     expect(crashDataRoot(["init", "--data-dir=/d2"], {})).toBe("/d2");
-    expect(crashDataRoot(["init"], { AA_DATA_DIR: "/d3" })).toBe("/d3");
+    expect(crashDataRoot(["init"], { AA_DATA_DIR: "/d3" })).toBe(normalize("/d3"));
   });
 
   test("reportCrash saves the report and tells the user where, with no client text", () => {

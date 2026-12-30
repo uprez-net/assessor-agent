@@ -12,7 +12,12 @@ import {
   type VectorIndexHeader,
 } from "@aa/core";
 import { embedDocuments, int8Similarity, sameHeader, unitVector } from "@aa/search";
-import { type EngagementStore, MEMORY_ITEMS_TABLE, MEMORY_VECTORS_TABLE } from "@aa/store";
+import {
+  type EngagementStore,
+  MEMORY_ITEMS_TABLE,
+  MEMORY_VECTORS_TABLE,
+  tableRecord,
+} from "@aa/store";
 
 /** Every item's int8 embedding, by item id, and how many were embedded just now. */
 export interface MemoryVectors {
@@ -24,13 +29,18 @@ const int8 = (base64: string) => new Int8Array(Buffer.from(base64, "base64"));
 const base64 = (vector: Int8Array) =>
   Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength).toString("base64");
 
-/** Stores an item's new embedding over its old one. */
-async function store(target: EngagementStore, vector: MemoryVector): Promise<Result<void>> {
-  const updated = await target.update(MEMORY_VECTORS_TABLE, vector);
-  if (!updated.ok) return updated;
-  if (updated.value) return ok(undefined);
-  const inserted = await target.insert(MEMORY_VECTORS_TABLE, vector);
-  return inserted.ok ? ok(undefined) : inserted;
+/** Stores a batch's new embeddings, each over its old one; the first ones go in together. */
+async function store(
+  target: EngagementStore,
+  vectors: readonly MemoryVector[],
+): Promise<Result<void>> {
+  const added: MemoryVector[] = [];
+  for (const vector of vectors) {
+    const updated = await target.update(MEMORY_VECTORS_TABLE, vector);
+    if (!updated.ok) return updated;
+    if (!updated.value) added.push(vector);
+  }
+  return target.insertAll(added.map((vector) => tableRecord(MEMORY_VECTORS_TABLE, vector)));
 }
 
 /** The `items` still stored at the revision they were listed at. */
@@ -92,15 +102,19 @@ async function syncInTurn(
     const still = await unchanged(target, batch);
     if (!still.ok) return still;
     const kept = new Set(still.value);
-    for (const [i, item] of batch.entries()) {
-      if (!kept.has(item)) continue;
-      const vector = embedded.value[i] as Int8Array;
-      const record = { id: item.id, revision: item.revision, header: expected };
-      const written = await store(target, { ...record, vector: base64(vector) });
-      if (!written.ok) return written;
-      vectors.set(item.id, vector);
-      embeddedCount += 1;
-    }
+    const made = batch
+      .map((item, i) => ({ item, vector: embedded.value[i] as Int8Array }))
+      .filter(({ item }) => kept.has(item));
+    const records = made.map(({ item: { id, revision }, vector }) => ({
+      id,
+      revision,
+      header: expected,
+      vector: base64(vector),
+    }));
+    const written = await store(target, records);
+    if (!written.ok) return written;
+    for (const { item, vector } of made) vectors.set(item.id, vector);
+    embeddedCount += made.length;
   }
   return ok({ vectors, embedded: embeddedCount });
 }

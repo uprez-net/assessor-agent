@@ -37,9 +37,17 @@ describe("staysInRealDist (PR #105 review note 1)", () => {
   });
 
   test("refuses a dangling link, which a write would follow out of dist/, and a link loop", async () => {
-    await symlink(join(outside, "not-made"), join(REPO_ROOT, BASE, "real", "dangling"));
-    await symlink(join(REPO_ROOT, BASE, "real", "b"), join(REPO_ROOT, BASE, "real", "a"));
-    await symlink(join(REPO_ROOT, BASE, "real", "a"), join(REPO_ROOT, BASE, "real", "b"));
+    await symlink(join(outside, "not-made"), join(REPO_ROOT, BASE, "real", "dangling"), "junction");
+    await symlink(
+      join(REPO_ROOT, BASE, "real", "b"),
+      join(REPO_ROOT, BASE, "real", "a"),
+      "junction",
+    );
+    await symlink(
+      join(REPO_ROOT, BASE, "real", "a"),
+      join(REPO_ROOT, BASE, "real", "b"),
+      "junction",
+    );
     expect(staysInRealDist(REPO_ROOT, `${BASE}/real/dangling`)).toBe(false);
     expect(staysInRealDist(REPO_ROOT, `${BASE}/real/a`)).toBe(false);
   });
