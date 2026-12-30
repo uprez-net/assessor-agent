@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { aaError, type Embedder, err, MAX_EMBED_TEXTS, ModelName } from "@aa/core";
+import {
+  type AaErrorCode,
+  aaError,
+  type Embedder,
+  err,
+  MAX_EMBED_TEXTS,
+  ModelName,
+} from "@aa/core";
 import { CHUNKS_TABLE } from "@aa/store";
 import { chunkRecord, unwrap } from "@aa/store/testing";
 import { headerFor, INDEX_MISMATCH, INDEX_UPDATING, openVectorIndex } from "#src/index.ts";
@@ -139,6 +146,48 @@ describe("two indexes open on one store", () => {
     const synced = await index.sync(embedder, EXPECTED, { signal: stop.signal });
     expect(unwrap(synced)).toBe(MAX_EMBED_TEXTS);
     expect(index.size).toBe(MAX_EMBED_TEXTS);
+  });
+
+  /** Three full batches at once, in whatever order they reach the model: the first ends as `first` once stopped, the others have finished. */
+  async function stoppedWave(first: AaErrorCode, last?: AaErrorCode) {
+    const texts = Array.from({ length: 3 * MAX_EMBED_TEXTS }, (_, n) => `Synthetic chunk ${n}.`);
+    const { store, session } = await engagement(texts);
+    const base = wordEmbedder();
+    const stop = new AbortController();
+    let calls = 0;
+    const embedder: Embedder = {
+      async embed(request) {
+        calls += 1;
+        const call = calls;
+        if (call === 1) {
+          const aborted = Promise.withResolvers<void>();
+          request.signal?.addEventListener("abort", () => aborted.resolve());
+          await aborted.promise;
+          return err(aaError(first, "synthetic"));
+        }
+        if (call === 3) setTimeout(() => stop.abort(), 5);
+        if (call === 3 && last !== undefined) return err(aaError(last, "synthetic"));
+        return base.embedder.embed(request);
+      },
+    };
+    const index = unwrap(await openVectorIndex(store, session));
+    const synced = await index.sync(embedder, EXPECTED, { parallel: 3, signal: stop.signal });
+    return { index, synced };
+  }
+
+  test("a stop stores the batches that had finished, and the next sync fills the gap", async () => {
+    const { index, synced } = await stoppedWave("USER_CANCELLED");
+    expect(unwrap(synced)).toBe(2 * MAX_EMBED_TEXTS);
+    expect(unwrap(await index.sync(wordEmbedder().embedder, EXPECTED))).toBe(MAX_EMBED_TEXTS);
+    expect(index.size).toBe(3 * MAX_EMBED_TEXTS);
+  });
+
+  test.each([
+    ["SECURITY_REFUSED", undefined],
+    ["USER_CANCELLED", "SECURITY_REFUSED"],
+  ] as const)("a stop never hides a security refusal (%s, %s)", async (first, last) => {
+    const { synced } = await stoppedWave(first, last);
+    expect(synced.ok ? null : synced.error.code).toBe("SECURITY_REFUSED");
   });
 
   test("a sync stopped while it waits for another ends at once", async () => {

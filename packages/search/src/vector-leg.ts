@@ -197,7 +197,8 @@ export async function syncVectorIndex(
   if (!index.ok) return index;
   const probed = await embedQuery(embedder, model, PROBE, options.signal);
   if (!probed.ok) {
-    return options.signal?.aborted ? ok({ embedded: 0 }) : notEmbedded(probed.error, 0);
+    const stopped = probed.error.code === "USER_CANCELLED";
+    return stopped ? ok({ embedded: 0 }) : notEmbedded(probed.error, 0);
   }
   const { synced, stored } = await countedSync(
     index.value,

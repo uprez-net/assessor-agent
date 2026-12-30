@@ -351,7 +351,10 @@ export async function openVectorIndex(
           embedBatch(embedder, expected, ids, options.signal),
         );
         for (const vectors of batches) {
-          if (!vectors.ok) return options.signal?.aborted ? ok(embedded) : vectors;
+          // A stop cancels only the calls still running: the batches that finished are stored, and
+          // any other error, a security refusal above all, is still the result.
+          if (!vectors.ok && vectors.error.code === "USER_CANCELLED") continue;
+          if (!vectors.ok) return vectors;
           const stored = await shared.turns.run(() => append(vectors.value));
           if (!stored.ok) return stored;
           options.onProgress?.(embedded, total.value);
