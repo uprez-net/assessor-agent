@@ -83,15 +83,6 @@ export function createJobs(emit: Emit, runnerIn: (store: ShellStore) => WorkRunn
     background: () => [...open].some(({ job }) => job.lane === "background"),
     /** True while an unlock is in hand: a lock must come after it. */
     unlocking: () => [...open].some(({ job }) => job.turn === "unlock"),
-    /**
-     * True while a job works that ends by itself, which the idle lock waits for. One that waits
-     * for the assessor does not count: a question, or the review once its screen is up.
-     */
-    working: (reviewing: boolean) =>
-      [...open].some(({ job, store }) => {
-        const { busy, dialog } = store.get();
-        return busy !== null && dialog === null && !(reviewing && job.turn === "review");
-      }),
     /** The job that asks prompt `promptId` now. */
     asking: (promptId: number) =>
       [...open].find(({ store }) => store.get().dialog?.id === promptId),

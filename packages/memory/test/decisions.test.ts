@@ -87,6 +87,26 @@ describe("recordDecision (P5-T5, FR-30, FR-31)", () => {
     ]);
   });
 
+  test("a decision on a proposal that a newer one replaced is refused, and nothing recorded", async () => {
+    const { context, store, events, proposal: old } = await withProposal();
+    const newer = proposal({ outcome: "Ineffective" });
+    unwrap(await store.insert(PROPOSALS_TABLE, newer));
+    const on = { ismId: old.ismId, assessor: ASSESSOR };
+    const edit = { ...on, action: "edit", outcome: "Effective", reason: REASON } as const;
+    const accept = { ...on, action: "accept" } as const;
+    for (const stale of [
+      { ...accept, proposalId: old.id },
+      { ...edit, proposalId: old.id },
+      edit,
+    ]) {
+      expect(errorCode(await recordDecision(context, stale))).toBe("USER_CONFLICT");
+    }
+    expect(events).toEqual([]);
+    expect(unwrap(await listDecisions(store))).toEqual([]);
+    const { decision } = unwrap(await recordDecision(context, { ...accept, proposalId: newer.id }));
+    expect(decision.outcome).toBe("Ineffective");
+  });
+
   test("an edit or a reject sets the assessor's outcome; the newest decision counts", async () => {
     const { context, store, proposal: p } = await withProposal();
     const base = { proposalId: p.id, ismId: p.ismId, assessor: ASSESSOR };

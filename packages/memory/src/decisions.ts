@@ -7,6 +7,7 @@ import {
   err,
   type IsmId,
   type MemoryItem,
+  newestPerControl,
   ok,
   type Proposal,
   type ProposalId,
@@ -61,6 +62,10 @@ const NOT_ITS_OUTCOME = aaError(
   "USER_INVALID_ARGUMENT",
   "An accept keeps the proposal's outcome; edit it to set another",
 );
+const NOT_NEWEST = aaError(
+  "USER_CONFLICT",
+  "Not recorded: a newer proposal for this control was made since. Close the review and open it again to see it",
+);
 const NO_OUTCOME = aaError("USER_INVALID_ARGUMENT", "An edit or a reject sets an outcome");
 const NO_REASON = aaError(
   "USER_INVALID_ARGUMENT",
@@ -77,6 +82,18 @@ async function actedOn(
   if (!proposal.ok) return proposal;
   if (proposal.value === null) return err(NO_PROPOSAL);
   return proposal.value.ismId === input.ismId ? ok(proposal.value) : err(OTHER_CONTROL);
+}
+
+/**
+ * Refuses an action on anything but the control's newest proposal, or on none when it has one: a
+ * map may run beside the review (#302), and a decision on what it replaced would hide the new
+ * proposal from the assessor.
+ */
+async function onNewest(context: MemoryContext, input: AssessorAction): Promise<Result<void>> {
+  const all = await context.store.listFields(PROPOSALS_TABLE, ["id", "ismId"]);
+  if (!all.ok) return all;
+  const newest = newestPerControl(all.value).find(({ ismId }) => ismId === input.ismId);
+  return newest?.id === input.proposalId ? ok(undefined) : err(NOT_NEWEST);
 }
 
 /** The outcome the action sets: an accept's is the proposal's, any other is the assessor's. */
@@ -113,6 +130,7 @@ export async function recordDecision(
   // recorded without one still read.
   if (input.action !== "accept" && reason === "") return err(NO_REASON);
   const parsed = Decision.safeParse({
+    // Made before the check below: a proposal made after that is newer, so it shows as new.
     id: DecisionId.generate(),
     ...(input.proposalId !== undefined && { proposalId: input.proposalId }),
     ismId: input.ismId,
@@ -123,6 +141,8 @@ export async function recordDecision(
     at: context.clock.now().toString(),
   });
   if (!parsed.success) return err(INVALID);
+  const newest = await onNewest(context, input);
+  if (!newest.ok) return newest;
   const decision = parsed.data;
   const item = await prepareMemoryItem(
     context,

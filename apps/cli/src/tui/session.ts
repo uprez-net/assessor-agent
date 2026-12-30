@@ -17,8 +17,6 @@ export const NEEDS_ENGAGEMENT = "Unlock an engagement first.";
 export interface SessionHooks {
   /** The engagement locked (audited, the keys dropped): clear every view and say why. */
   afterLock(reason: LockReason, closed: Result<unknown>): void;
-  /** Whether the idle lock waits for what is in hand; without it, for any work. */
-  idleWaits?(): boolean;
   /** The idle lock fired with no work running: lock, then show the locked screen. */
   onIdle(): void;
   /** When the idle lock fires, in milliseconds since the epoch; null with no engagement open. */
@@ -34,6 +32,8 @@ export interface SessionView extends ReportTarget {
 export interface SessionOptions extends SessionView {
   readonly dataRoot: string;
   readonly idleMinutes: number;
+  /** The idle lock fires while work runs too, and its `onIdle` waits for the work (`later`). */
+  readonly idleLocksDuringWork?: boolean;
   readonly timer: TimerPort;
   readonly now: () => number;
   readonly hooks: SessionHooks;
@@ -44,7 +44,7 @@ export interface SessionOptions extends SessionView {
  * which runs one piece at a time, and the desktop sidecar (P14-T2), which runs jobs side by side
  * (#302), share. Lock, switch, destroy and quit wait for all of it to end (`later`), so work is
  * never cut off by its own request or another's, and work never locks under itself: the idle wait
- * starts again until it ends (`idleWaits`).
+ * starts again until it ends, or with `idleLocksDuringWork` the lock is asked for and waits.
  */
 export interface Session {
   opened(): OpenEngagement | null;
@@ -89,7 +89,9 @@ export function createSession(options: SessionOptions): Session {
 
   const refreshLock = () => {
     lastLockRefresh = now();
-    hooks.onLockAt(idle === null ? null : lastLockRefresh + minutes * 60_000);
+    // A lock that waits for work comes when that ends, not after another idle wait.
+    const counting = idle !== null && afterWork === null;
+    hooks.onLockAt(counting ? lastLockRefresh + minutes * 60_000 : null);
   };
   const stopIdle = () => {
     idle?.stop();
@@ -97,7 +99,7 @@ export function createSession(options: SessionOptions): Session {
   };
   const armIdle = () => {
     stopIdle();
-    const waits = hooks.idleWaits ?? running;
+    const waits = () => running() && options.idleLocksDuringWork !== true;
     idle = startIdleTimer(minutes, () => (waits() ? armIdle() : hooks.onIdle()), options.timer);
     refreshLock();
   };

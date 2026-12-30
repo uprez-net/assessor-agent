@@ -150,6 +150,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     idleMinutes: options.idleMinutes,
     timer: options.deps.timer,
     now: () => options.deps.clock.now().epochMilliseconds,
+    idleLocksDuringWork: true,
     hooks: {
       afterLock(reason, closed) {
         review.close();
@@ -160,7 +161,6 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
         emitActions();
         emitHeader();
       },
-      idleWaits: () => jobs.working(review.open()),
       onIdle: () => lockLater("idle"),
       onLockAt: (lockAt) => {
         if (lockAt === null) return;
@@ -176,7 +176,10 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     lockReason = reason;
     await session.lockNow(AUDITED[reason]);
   }
-  /** What waits for the assessor (a question, the review screen) closes; other work is left to end. */
+  /**
+   * What waits for the assessor (a question, the review screen) closes at once, and other work is
+   * left to end, with nothing new beside it: so an idle lock leaves nothing open to whoever comes by.
+   */
   function lockLater(reason: GuiLockReason): void {
     if (exiting || (session.opened() === null && !jobs.unlocking())) return;
     jobs.close();

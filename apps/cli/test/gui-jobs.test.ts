@@ -119,18 +119,19 @@ describe("while a map runs in the background", () => {
     expect(actions.lastIndexOf("model.called")).toBeLessThan(actions.lastIndexOf("rules.ran"));
   });
 
-  test("the review's idle lock waits for it too", async () => {
-    const { driver, map, fire } = await mapping();
-    await openReview(driver);
+  test("the idle lock closes the review at once, and locks when the map has ended", async () => {
+    const { driver, run, map, fire } = await mapping();
+    const review = await openReview(driver);
+    const from = driver.events.length;
     fire();
-    await Bun.sleep(20);
-    expect((await driver.request({ request: "evidence.list" })).map((e) => e.event)).toContain(
-      "evidence",
-    );
+    await driver.next("reviewClosed", () => true, from);
+    await driver.next("done", (event) => event.requestId === review, from);
+    // Nobody who comes by can open it again, or anything else.
+    expect(errorsOf(await run("review")).map((error) => error.message)).toEqual([LOCKING]);
+    expect(driver.events.some((event) => event.event === "locked")).toBe(false);
     await driver.request({ request: "cancel", job: map.id });
     await map.ended;
     map.release();
-    fire();
     await driver.next("locked", (event) => event.reason === "idle");
   });
 });
