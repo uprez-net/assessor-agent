@@ -12,7 +12,7 @@ import {
 import { xmlOf } from "#src/connectors/aws/xml.ts";
 import { NOT_LISTED } from "#src/connectors/calls.ts";
 import { type AwsKey, awsKeyOf, BAD_KEY } from "#src/connectors/cloud/credentials.ts";
-import { type Ask, asker, cloudDocument, jsonOf } from "#src/connectors/cloud/engine.ts";
+import { type Ask, asker, cloudDocument, jsonOf, listAll } from "#src/connectors/cloud/engine.ts";
 import { textAt } from "#src/connectors/cloud/fields.ts";
 import { serviceOfCall } from "#src/connectors/cloud/services.ts";
 import type { CloudReader, CloudReaderOptions } from "#src/connectors/cloud/types.ts";
@@ -24,6 +24,11 @@ const ROOT_KEY = aaError(
 const NO_ACCOUNT = aaError("INTERNAL_CONNECTOR_FAILED", "AWS did not say whose key this is");
 const HOME: AwsRegion = "ap-southeast-2";
 const IDENTITY = "GetCallerIdentityResponse.GetCallerIdentityResult";
+/** The Regions the account has switched on: in any other, AWS says that the key itself is wrong. */
+const ENABLED_REGIONS = {
+  call: "DescribeRegions",
+  list: "DescribeRegionsResponse.regionInfo.regionName",
+};
 const REGIONS = Object.entries(AWS_REGIONS) as [AwsRegion, string][];
 const isRegion = (text: string | undefined): text is AwsRegion =>
   text !== undefined && Object.hasOwn(AWS_REGIONS, text);
@@ -60,8 +65,11 @@ export function awsReader(options: CloudReaderOptions): CloudReader {
     async scopes() {
       const id = await account();
       if (!id.ok) return id;
+      const listed = await listAll(askIn(HOME), ENABLED_REGIONS);
+      if (!listed.ok && listed.error.code !== "USER_ACCESS_REFUSED") return listed;
+      const enabled = new Set(listed.ok ? listed.value : Object.keys(AWS_REGIONS));
       return ok(
-        REGIONS.map(([region, place]) => ({
+        REGIONS.filter(([region]) => enabled.has(region)).map(([region, place]) => ({
           label: `${place} (${region})`,
           source: `aws/${id.value}/${region}`,
           values: { region },

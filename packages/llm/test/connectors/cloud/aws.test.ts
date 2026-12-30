@@ -21,6 +21,8 @@ const REPLIES: Record<string, (asked: Asked) => string | object | Response> = {
       : "<ListUsersResponse><ListUsersResult><Users><member><UserName>ana</UserName></member></Users><IsTruncated>true</IsTruncated><Marker>m/1=</Marker></ListUsersResult></ListUsersResponse>",
   ListMFADevices: ({ body }) =>
     `<ListMFADevicesResponse><ListMFADevicesResult><MFADevices>${body.includes("ana") ? "<member><SerialNumber>arn:mfa</SerialNumber></member>" : ""}</MFADevices></ListMFADevicesResult></ListMFADevicesResponse>`,
+  DescribeRegions: () =>
+    `<DescribeRegionsResponse><regionInfo>${["us-east-1", "ap-southeast-2"].map((name) => `<item><regionName>${name}</regionName></item>`).join("")}</regionInfo></DescribeRegionsResponse>`,
   LookupEvents: () => ({
     Events: [
       {
@@ -45,7 +47,7 @@ const REPLIES: Record<string, (asked: Asked) => string | object | Response> = {
     ],
   }),
   DescribeDBInstances: () =>
-    "<DescribeDBInstancesResponse><DescribeDBInstancesResult><DBInstances><DBInstance><DBInstanceIdentifier>db</DBInstanceIdentifier><StorageEncrypted>true</StorageEncrypted><PendingModifiedValues><MasterUserPassword>PLANTED</MasterUserPassword></PendingModifiedValues></DBInstance></DBInstances></DescribeDBInstancesResult></DescribeDBInstancesResponse>",
+    "<DescribeDBInstancesResponse><DescribeDBInstancesResult><DBInstances><DBInstance><DBInstanceIdentifier>db</DBInstanceIdentifier><StorageEncrypted>true</StorageEncrypted><EnabledCloudwatchLogsExports><member>audit</member><member>error</member></EnabledCloudwatchLogsExports><PendingModifiedValues><MasterUserPassword>PLANTED</MasterUserPassword></PendingModifiedValues></DBInstance></DBInstances></DescribeDBInstancesResult></DescribeDBInstancesResponse>",
 };
 const operationOf = ({ url, method, headers, body }: Asked) =>
   new URLSearchParams(body).get("Action") ??
@@ -75,6 +77,21 @@ describe("the AWS reader", () => {
       expect(JSON.stringify([...headers]) + body + url).not.toContain("SYNTHETIC/secret");
       expect(headers.get("authorization")).toStartWith("AWS4-HMAC-SHA256 Credential=AKIASYNTHETIC");
     }
+  });
+
+  test("offers only the Regions the account has on, or all when it may not ask", async () => {
+    play();
+    const named = async () =>
+      unwrapped(await reader().scopes()).map(({ values }) => values.region ?? "");
+    expect(await named()).toEqual(["ap-southeast-2", "us-east-1"]);
+    play({ DescribeRegions: () => new Response("UnauthorizedOperation", { status: 403 }) });
+    expect(await named()).toContain("ap-southeast-4");
+  });
+
+  test("a database names the logs it sends", async () => {
+    play();
+    const text = await textOf(reader(), "data/databases.txt", SCOPE);
+    expect(linesOf(text)[0]).toContain("logs sent: audit, error");
   });
 
   test("a root user's key is refused", async () => {

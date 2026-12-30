@@ -1,6 +1,6 @@
 import { type AaError, aaError, err, ok, type Result } from "@aa/core";
 import { type CallValues, type ConnectorTable, NOT_SET } from "#src/connectors/calls.ts";
-import { fieldParts, fieldText, found } from "#src/connectors/cloud/fields.ts";
+import { fieldParts, fieldText, found, textAt } from "#src/connectors/cloud/fields.ts";
 import type {
   CloudDocument,
   CloudRead,
@@ -99,18 +99,30 @@ async function pages(
   take: (item: unknown) => Promise<Result<boolean>>,
 ): Promise<Result<boolean>> {
   const asked = { ...values, ...listing.values?.(at) };
+  const seen = new Set<string>();
+  /** True for an item that an earlier page gave too. */
+  const isRepeat = (item: unknown) => {
+    const id = listing.id === undefined ? undefined : textAt(item, listing.id);
+    if (id === undefined) return false;
+    const known = seen.has(id);
+    seen.add(id);
+    return known;
+  };
   let page: NextPage = {};
   for (let count = 0; page !== undefined; count += 1) {
     if (count === MAX_PAGES || page === "unreachable") return ok(false);
     const reply = await ask(listing.call, { ...asked, ...page });
     if (!reply.ok) return reply;
     const items = listing.list === undefined ? [reply.value] : found(reply.value, listing.list);
-    for (const item of items) {
+    const fresh = items.filter((item) => !isRepeat(item));
+    for (const item of fresh) {
       if (listing.keep?.(item, at) === false) continue;
       const more = await take(item);
       if (!more.ok || !more.value) return more;
     }
     page = listing.next?.(reply.value, items);
+    // A page that only repeats what came before would be asked for again for ever.
+    if (page !== undefined && items.length > 0 && fresh.length === 0) return ok(false);
   }
   return ok(true);
 }

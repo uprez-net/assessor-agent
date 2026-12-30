@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { rm } from "node:fs/promises";
 import { type AaErrorCode, aaError, type EngagementId, err, ok, type Result } from "@aa/core";
 import { connectorKeyEntryName } from "@aa/crypto";
-import type { CloudConnector, CloudRead, CloudReader, TimeRange } from "@aa/llm";
+import type { CloudConnector, CloudRead, CloudReader, CloudScope, TimeRange } from "@aa/llm";
 import { type MockModelServer, mockModelServer } from "@aa/llm/testing";
 import { unwrap } from "@aa/store/testing";
 import type { ProgramDeps } from "#src/program.ts";
@@ -37,6 +37,7 @@ let texts: Record<string, string | AaErrorCode>;
 let calls: string[];
 let ranges: TimeRange[];
 let accounts: Result<string>[];
+let scopes: CloudScope[];
 beforeEach(async () => {
   server = mockModelServer();
   world = await newWorld();
@@ -49,6 +50,7 @@ beforeEach(async () => {
   calls = [];
   ranges = [];
   accounts = [];
+  scopes = [{ label: "Sydney (ap-southeast-2)", source: SOURCE, values: {} }];
 });
 afterEach(async () => {
   server.stop();
@@ -61,7 +63,7 @@ const cloud = (connector: CloudConnector): CloudReader => ({
     calls.push(`${connector} account`);
     return accounts.shift() ?? ok("000000000000");
   },
-  scopes: async () => ok([{ label: "Sydney (ap-southeast-2)", source: SOURCE, values: {} }]),
+  scopes: async () => ok(scopes),
   document: async ({ path }, _, range) => {
     calls.push(path);
     ranges.push(range);
@@ -163,6 +165,30 @@ describe("importing from a cloud provider", () => {
     expect(paths).not.toContain(`${SOURCE}/identity/roles.txt`);
     // The provider was asked whether it still answers at all.
     expect(calls.filter((call) => call === "aws account")).toHaveLength(2);
+  });
+
+  test("one service that is limiting requests does not stop the rest", async () => {
+    texts["identity/users.txt"] = "INTERNAL_CONNECTOR_LIMITED";
+    const said = await inApp(async (a) => {
+      await connect(a);
+      await choose(a);
+    });
+    expect(said).toContain("Documents marked rate_limited were left out");
+    expect(calls).toContain("logging/changes.txt");
+  });
+
+  test("past the length of a list, a project is found by its id", async () => {
+    scopes = Array.from({ length: 2_500 }, (_, n) => ({
+      label: `Synthetic ${n}`,
+      source: `google-cloud/p-${n}`,
+      values: {},
+    }));
+    await inApp(async (a) => {
+      await connect(a);
+      const list = await a.choose("Which Region", "p-2400");
+      expect(list.kind === "select" && list.choices).toHaveLength(500);
+      await a.answer("What to read from Synthetic 2400", { ok: false });
+    });
   });
 
   test("a provider that goes away ends the import, which stays marked partial", async () => {

@@ -50,7 +50,10 @@ export function documentForm(
   suggested: readonly RepositoryFile[],
   before?: FieldValues,
 ): DocumentForm {
-  const groups = groupsOf(suggested, MAX_GROUPS, MAX_COLLECTED_DOCUMENTS).slice(0, MAX_SWITCHES);
+  const code = codeFilesIn(files).length;
+  // The security profile is a document too, so a folder's part leaves room for it.
+  const most = MAX_COLLECTED_DOCUMENTS - (code === 0 ? 0 : 1);
+  const groups = groupsOf(suggested, MAX_GROUPS, most).slice(0, MAX_SWITCHES);
   let total = 0;
   const switches = groups.map((group, index): FieldSpec => {
     total += group.files.length;
@@ -60,7 +63,7 @@ export function documentForm(
       name,
       label: labelOf(group),
       items: group.files.map(({ path }) => shown(path)),
-      initial: before === undefined ? total <= MAX_COLLECTED_DOCUMENTS : before[name] === true,
+      initial: before === undefined ? total <= most : before[name] === true,
     };
   });
   const typed = before?.[OTHER_PATHS];
@@ -72,7 +75,6 @@ export function documentForm(
     hint: "paths in the repository, for a document not listed here",
     ...(typeof typed === "string" && { initial: typed }),
   };
-  const code = codeFilesIn(files).length;
   const profile: FieldSpec = {
     kind: "toggle",
     name: PROFILE,

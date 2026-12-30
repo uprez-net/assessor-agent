@@ -34,6 +34,8 @@ export interface Listing<Call extends string = string> {
   readonly values?: (at: ReadAt) => CallValues;
   /** Where the items are in the reply (see `found`); the reply is the one item without it. */
   readonly list?: string;
+  /** Where an item's own id is, for a listing whose pages may overlap. */
+  readonly id?: string;
   /** False for an item that is not of the scope that was picked. */
   readonly keep?: (item: unknown, at: ReadAt) => boolean;
   /** What asks for the page after `reply`; `undefined` when it was the last. */

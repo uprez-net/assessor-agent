@@ -25,16 +25,23 @@ const REPLIES: Record<string, (asked: Asked) => unknown> = {
     ],
   }),
   "/v10/projects/prj_2/env": () => ({ envs: [] }),
-  "/v3/events": ({ url }) =>
-    url.searchParams.get("until") === "1"
-      ? { events: [{ createdAt: 1, type: "last", id: "e" }] }
-      : {
-          events: Array.from({ length: 100 }, (_, index) => ({
-            createdAt: 101 - index,
-            type: "login",
-            user: { username: "ana" },
-          })),
-        },
+  // 150 events, of which those numbered 40 to 59 share one millisecond.
+  "/v3/events": ({ url }) => ({
+    events: Array.from({ length: 150 }, (_, n) => ({
+      id: `e${n}`,
+      createdAt: n >= 40 && n < 60 ? 960 : 1_000 - n,
+      type: "login",
+      user: { username: "ana" },
+    }))
+      .toSorted((a, b) => b.createdAt - a.createdAt)
+      .filter(({ createdAt }) => createdAt < Number(url.searchParams.get("until")))
+      .slice(0, 100),
+  }),
+  "/v1/drains": () => ({
+    drains: [
+      { name: "d", delivery: { endpoint: "https://logs.example.test/receiver/PLANTED?t=1" } },
+    ],
+  }),
 };
 const play = (replaced: typeof REPLIES = {}) =>
   provider((asked) => {
@@ -93,15 +100,28 @@ describe("the Vercel reader", () => {
     expect(requests.at(-1)?.url.searchParams.get("projectIds")).toBe("prj_2");
   });
 
-  test("the activity log goes on from its oldest event", async () => {
-    const requests = play();
-    const lines = linesOf(await textOf(reader(), "logging/activity.txt", TEAM));
-    expect(lines).toHaveLength(101);
-    expect(lines[0]).toBe("time: 1970-01-01T00:00:00.101Z; event: login; by: ana");
-    expect(requests.map(({ url }) => url.searchParams.get("until"))).toEqual([
-      String(Temporal.Instant.from("2026-01-31T00:00:00Z").epochMilliseconds),
-      "1",
-    ]);
+  test("the activity log goes on from its oldest event, and misses and repeats none", async () => {
+    play();
+    const text = await textOf(reader(), "logging/activity.txt", TEAM);
+    const ids = linesOf(text).map((line) => line.split("id: ").at(-1));
+    expect(ids).toHaveLength(150);
+    expect(new Set(ids).size).toBe(150);
+    expect(text).not.toContain("cut off");
+  });
+
+  test("a page that only repeats the last is not asked for for ever", async () => {
+    const same = Array.from({ length: 100 }, (_, n) => ({ id: `e${n}`, createdAt: 5, type: "x" }));
+    const requests = play({ "/v3/events": () => ({ events: same }) });
+    const text = await textOf(reader(), "logging/activity.txt", TEAM);
+    expect(linesOf(text)).toHaveLength(100);
+    expect(text).toContain("cut off here");
+    expect(requests).toHaveLength(2);
+  });
+
+  test("where logs are sent is named by host, since an address can hold a secret", async () => {
+    play();
+    const text = await textOf(reader(), "logging/drains.txt", TEAM);
+    expect(linesOf(text)).toEqual(["name: d; to: https://logs.example.test"]);
   });
 
   test("a project with no firewall settings says so", async () => {

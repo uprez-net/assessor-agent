@@ -29,11 +29,15 @@ export function textAt(value: unknown, path: string): string | undefined {
   return typeof first === "string" || typeof first === "number" ? String(first) : undefined;
 }
 
-/** How a value is drawn, after `@` in a field: an epoch in ms or s, percent-encoded text, names. */
+/**
+ * How a value is drawn, after `@` in a field: an epoch in ms or s, percent-encoded text, the names in
+ * an object, or an address without its path and query, which may hold a secret.
+ */
 const FORMS: Readonly<Record<string, (value: unknown) => unknown>> = {
   ms: (value) => instant(Number(value)),
   s: (value) => instant(Number(value) * 1000),
   uri: (value) => decoded(String(value)),
+  host: (value) => URL.parse(String(value))?.origin ?? "an address that could not be read",
   names: (value) => (typeof value === "object" && value !== null ? Object.keys(value) : value),
 };
 

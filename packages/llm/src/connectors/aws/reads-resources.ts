@@ -142,7 +142,7 @@ export const AWS_RESOURCE_READS: readonly CloudRead[] = [
       "deletion protection=DeletionProtection",
       "minor updates install themselves=AutoMinorVersionUpgrade",
       "IAM sign-in=IAMDatabaseAuthenticationEnabled",
-      "logs sent=EnabledCloudwatchLogsExports.member",
+      "logs sent=EnabledCloudwatchLogsExports",
       "certificate=CACertificateIdentifier",
     ],
   },

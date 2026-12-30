@@ -10,7 +10,7 @@ export interface ProfileRule {
 
 const WORKFLOW = /(?:^|\/)(?:\.github\/|\.gitlab-ci|azure-pipelines|Jenkinsfile)/i;
 const CONTAINER = /(?:Dockerfile|compose[\w.-]*\.ya?ml)$/i;
-const TERRAFORM = /\.(?:tf|bicep)$/i;
+const INFRASTRUCTURE = /\.(?:tf|bicep)$/i;
 
 /**
  * What the profile looks for (#303). Fixed patterns over single lines, with no nested repeats, so
@@ -21,7 +21,7 @@ export const PROFILE_RULES: readonly ProfileRule[] = [
   {
     topic: "Sign-in",
     shows: "a sign-in library or service is named",
-    line: /\b(?:next-auth|@auth\/|passport(?:-\w+)?|auth0|cognito|@clerk\/|msal|openid-client|saml|keycloak|better-auth|django\.contrib\.auth|devise)\b/i,
+    line: /@(?:auth|clerk|workos-inc)\/|\b(?:next-auth|passport(?:-\w+)?|auth0|cognito|msal|openid-client|saml|keycloak|better-auth|django\.contrib\.auth|devise)\b/i,
   },
   {
     topic: "Sign-in",
@@ -86,7 +86,7 @@ export const PROFILE_RULES: readonly ProfileRule[] = [
   {
     topic: "Logging",
     shows: "a logging or monitoring library is named",
-    line: /\b(?:winston|pino|structlog|log4j2?|logback|serilog|zap|opentelemetry|@sentry\/\w+|sentry[-_]sdk|datadog|dd-trace)\b/i,
+    line: /@sentry\/|\b(?:winston|pino|structlog|log4j2?|logback|serilog|zap|opentelemetry|sentry[-_]sdk|datadog|dd-trace)\b/i,
   },
   {
     topic: "Logging",
@@ -141,19 +141,19 @@ export const PROFILE_RULES: readonly ProfileRule[] = [
   {
     topic: "Infrastructure",
     shows: "encryption of stored data is set",
-    line: /\b(?:encrypted|storage_encrypted|encryption_at_rest\w*|server_side_encryption\w*|enable_https_traffic_only)\b/i,
-    files: TERRAFORM,
+    line: /\b(?:encrypted|storage_encrypted|encryption_at_rest\w*|server_side_encryption\w*|enable_https_traffic_only|supportsHttpsTrafficOnly|encryptionAtHost|requireInfrastructureEncryption|transparentDataEncryption)\b/i,
+    files: INFRASTRUCTURE,
   },
   {
     topic: "Infrastructure",
     shows: "public access to storage is set",
-    line: /\b(?:block_public_\w+|public_access_prevention|allow_blob_public_access|acl\s*=\s*"public-\w+")/i,
-    files: TERRAFORM,
+    line: /\b(?:block_public_\w+|public_access_prevention|allow_blob_public_access|allowBlobPublicAccess|publicNetworkAccess|acl\s*=\s*"public-\w+")/i,
+    files: INFRASTRUCTURE,
   },
   {
     topic: "Infrastructure",
     shows: "backups or their retention are set",
-    line: /\b(?:backup_retention_\w+|point_in_time_recovery|aws_backup_\w+|backup_policy|deletion_protection)\b/i,
-    files: TERRAFORM,
+    line: /\b(?:backup_retention_\w+|point_in_time_recovery|aws_backup_\w+|backup_policy|deletion_protection|backupRetentionDays|geoRedundantBackup|enablePurgeProtection|Microsoft\.RecoveryServices)\b/i,
+    files: INFRASTRUCTURE,
   },
 ];

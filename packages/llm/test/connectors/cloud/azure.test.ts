@@ -24,6 +24,16 @@ const REPLIES: Record<string, (asked: Asked) => object> = {
           nextLink: `https://elsewhere.test${url.pathname}?api-version=9&$skiptoken=t%2F1`,
         },
   [`${P}Insights/eventtypes/management/values`]: () => ({ value: [{ caller: "ana" }] }),
+  [`${P}Sql/servers`]: ({ url }) => ({
+    value: [
+      {
+        name: "sql",
+        properties: url.searchParams.has("$expand")
+          ? { administrators: { azureADOnlyAuthentication: true } }
+          : {},
+      },
+    ],
+  }),
   [`${P}PolicyInsights/policyStates/latest/summarize`]: () => ({
     value: [
       { policyAssignments: [{ policyAssignmentId: "a", results: { nonCompliantResources: 3 } }] },
@@ -78,6 +88,14 @@ describe("the Azure reader", () => {
     expect(requests.at(-1)?.url.searchParams.get("$filter")).toBe(
       "eventTimestamp ge '2026-01-01T00:00:00Z' and eventTimestamp le '2026-01-31T00:00:00Z'",
     );
+  });
+
+  test("a SQL server says who may sign in", async () => {
+    const requests = play();
+    expect(linesOf(await textOf(reader(), "data/sql-servers.txt", SCOPE))).toEqual([
+      "server: sql; Entra sign-in only: true",
+    ]);
+    expect(requests.at(-1)?.url.searchParams.get("$expand")).toBe("administrators/activedirectory");
   });
 
   test("policy results come as a summary", async () => {

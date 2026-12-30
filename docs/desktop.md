@@ -333,7 +333,7 @@ What each category brings:
 | **Settings and checks** | Team, projects, names of environment variables | Config, GuardDuty, Security Hub | Services switched on | Resources, policies, Defender for Cloud |
 
 Each becomes one text document with a line for each item. Values of secrets, passwords and
-environment variables are never kept.
+environment variables are never kept, and an address that logs or webhooks go to is cut to its host.
 
 **You should see** "Imported from" with the provider's name, and the documents in the evidence library
 with a collection record that says what was asked for, what was left out and what was not read at all.
@@ -343,6 +343,11 @@ Settings that have not changed are not stored twice.
 
 - **A document is marked `no_access`.** The key may not read it, or the client does not use that
   service. If it is in scope, ask for read access and import again.
+- **A document is marked `rate_limited`.** The provider kept asking `aa` to slow down. Import again
+  later; the other documents are already in.
+- **A Region is missing from the AWS list.** Only Regions the account has switched on are offered.
+- **The key is too long for the Windows keychain.** This can happen with a temporary AWS key. Put it
+  in an environment variable and give the variable's name instead.
 - **A document says "cut off here".** It holds the first 5,000 lines. For a log, choose fewer days.
 - **AWS shows no changes to users or roles.** AWS logs those in N. Virginia (us-east-1): import that
   Region too, with only **Logs** on.

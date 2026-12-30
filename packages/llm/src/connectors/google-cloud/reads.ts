@@ -40,11 +40,12 @@ const EACH_ACCOUNT: Parent = {
   as: (item) => ({ project: textAt(item, "projectId"), account: textAt(item, "email") }),
   label: "service account=email",
 };
-const EACH_LOCATION: Parent = {
-  ...of("locations.list", "locations"),
+/** Each place a service runs in; Google takes no "every place" for these. */
+const eachLocation = (call: string): Parent => ({
+  ...of(call, "locations"),
   as: (item) => ({ project: textAt(item, "name")?.split("/")[1], location: lastPart(item) }),
   label: "location=locationId",
-};
+});
 const EACH_KEY_RING: Parent = {
   call: "keyRings.list",
   list: "keyRings",
@@ -229,7 +230,7 @@ export const GOOGLE_READS: readonly CloudRead[] = [
     path: "data/kms-keys.txt",
     title: "KMS keys and their rotation",
     category: "data",
-    each: [EACH_LOCATION, EACH_KEY_RING],
+    each: [eachLocation("locations.list"), EACH_KEY_RING],
     call: "cryptoKeys.list",
     list: "cryptoKeys",
     next,
@@ -263,7 +264,10 @@ export const GOOGLE_READS: readonly CloudRead[] = [
     path: "compute/run-services.txt",
     title: "Cloud Run services, without their environment variables",
     category: "compute",
-    ...of("runServices.list", "services"),
+    each: [eachLocation("runLocations.list")],
+    call: "runServices.list",
+    list: "services",
+    next,
     fields: [
       "service=name",
       "reachable from=ingress",

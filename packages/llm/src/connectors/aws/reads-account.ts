@@ -53,13 +53,7 @@ export const AWS_ACCOUNT_READS: readonly CloudRead[] = [
     title: "IAM users",
     category: "identity",
     ...USERS,
-    fields: [
-      "user=UserName",
-      "arn=Arn",
-      "made=CreateDate",
-      "password last used=PasswordLastUsed",
-      "permissions boundary=PermissionsBoundary.PermissionsBoundaryArn",
-    ],
+    fields: ["user=UserName", "arn=Arn", "made=CreateDate", "password last used=PasswordLastUsed"],
   },
   {
     path: "identity/user-mfa.txt",

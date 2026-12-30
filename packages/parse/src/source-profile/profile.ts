@@ -16,8 +16,17 @@ export interface SourceFile {
   readonly text: string;
 }
 
-/** Source files as the one text the profile is made from. */
-export const sourceBundle = (files: readonly SourceFile[]): string => JSON.stringify(files);
+/** A bundle starts with this much space, so no file's first bytes are taken for a PDF's or another's. */
+const SNIFFED = 1024;
+
+/** Source files as the one text the profile is made from, with control characters made spaces. */
+export const sourceBundle = (files: readonly SourceFile[]): string => {
+  const plain = files.map(({ path, text }) => ({
+    path: path.replace(/\p{Cc}/gu, " "),
+    text: text.replace(/[^\P{Cc}\t\r\n]/gu, " "),
+  }));
+  return " ".repeat(SNIFFED) + JSON.stringify(plain);
+};
 
 interface Quote {
   readonly path: string;

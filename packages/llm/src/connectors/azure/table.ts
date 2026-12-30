@@ -63,7 +63,10 @@ export const AZURE_CALLS = {
     networkSecurityGroups: provided("Network/networkSecurityGroups", "2026-05-01"),
     publicAddresses: provided("Network/publicIPAddresses", "2026-05-01"),
     storageAccounts: provided("Storage/storageAccounts", "2026-09-01"),
-    sqlServers: provided("Sql/servers", "2025-01-01"),
+    /** Without `$expand`, Azure leaves out who administers each server and how they sign in. */
+    sqlServers: provided("Sql/servers", "2025-01-01", {
+      fixedQuery: { $expand: "administrators/activedirectory" },
+    }),
     keyVaults: provided("KeyVault/vaults", "2023-07-01"),
     virtualMachines: provided("Compute/virtualMachines", "2026-04-01"),
     webApps: provided("Web/sites", "2023-12-01"),

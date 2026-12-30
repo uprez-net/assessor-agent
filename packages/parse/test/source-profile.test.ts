@@ -47,6 +47,25 @@ describe("the security profile of source code", () => {
     expect(await profileOf([{ path: "notes.ts", text: "FROM here" }])).not.toContain("notes.ts");
   });
 
+  test.each([
+    ["Sign-in: a sign-in library", "a.ts", 'import { ClerkProvider } from "@clerk/nextjs";'],
+    ["Sign-in: a sign-in library", "a.ts", '    "@auth/core": "1.0.0",'],
+    ["Sign-in: a sign-in library", "a.ts", 'import NextAuth from "next-auth";'],
+    ["Logging: a logging", "a.ts", 'import * as S from "@sentry/node";'],
+    ["Infrastructure: public access", "a.bicep", "allowBlobPublicAccess: false"],
+    ["Infrastructure: public access", "a.tf", "allow_blob_public_access = false"],
+    ["Infrastructure: encryption", "a.bicep", "supportsHttpsTrafficOnly: true"],
+    ["Infrastructure: backups", "a.bicep", "backupRetentionDays: 14"],
+  ])("%s is seen in %s: %s", async (shown, path, text) => {
+    const [seen = ""] = (await profileOf([{ path, text }])).split("Looked for");
+    expect(seen).toContain(shown);
+  });
+
+  test("odd characters and other files' marks do not stop it", async () => {
+    const text = "\u007f\u0000 %PDF-1.7 bcrypt";
+    expect(await profileOf([{ path: "a\n.ts", text }])).toContain("a .ts, line 1:");
+  });
+
   test("no file name claims to be a bundle", () => {
     for (const name of ["a.ts", "a.json", "a.x-aa-source-bundle", "bundle"]) {
       expect(mediaTypeForName(name)).not.toBe(SOURCE_BUNDLE);

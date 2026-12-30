@@ -91,7 +91,10 @@ export const GOOGLE_SERVICES = {
   },
   run: {
     scope: `${SCOPES}run.readonly`,
-    calls: { "runServices.list": paged("/v2/projects/{project}/locations/-/services") },
+    calls: {
+      "runLocations.list": paged("/v1/projects/{project}/locations"),
+      "runServices.list": paged("/v2/projects/{project}/locations/{location}/services"),
+    },
   },
   container: {
     scope: `${SCOPES}container.read-only`,

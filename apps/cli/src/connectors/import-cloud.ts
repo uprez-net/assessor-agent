@@ -67,6 +67,10 @@ const NO_SCOPES = aaError(
   "The key works, but it can read nothing here. Ask for read access to what is in scope",
 );
 
+/** The most that a list offers; past it, one can be typed. */
+const MAX_LISTED = 500;
+const NOT_LISTED = aaError("USER_NOT_FOUND", "The key can read nothing with that id");
+
 async function chooseScope(
   { store }: ActionContext,
   connector: CloudConnector,
@@ -77,10 +81,17 @@ async function chooseScope(
     kind: "select",
     title: SCOPE_WORDS[connector].which,
     message: "One import is about one of these. You see what will be read before it starts.",
-    choices: scopes.map(({ source, label }) => ({ value: source, label: shown(label) })),
+    choices: scopes
+      .slice(0, MAX_LISTED)
+      .map(({ source, label }) => ({ value: source, label: shown(label) })),
+    ...(scopes.length > MAX_LISTED && { custom: "Another one, by its id" }),
   });
-  const scope = picked.ok ? scopes.find(({ source }) => source === picked.value) : undefined;
-  return scope === undefined ? err(CANCELLED) : ok(scope);
+  if (!picked.ok) return err(CANCELLED);
+  const wanted = String(picked.value).trim();
+  const scope = scopes.find(
+    ({ source }) => source === wanted || source.split("/").at(-1) === wanted,
+  );
+  return scope === undefined ? err(NOT_LISTED) : ok(scope);
 }
 
 /** A switch for each category, with everything it reads, and how far back the logs go. */

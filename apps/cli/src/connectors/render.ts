@@ -9,6 +9,8 @@ const LEFT_OUT_ADVICE: Partial<Record<IngestFailure, string>> = {
     "Documents marked not_checked were left out: not all of their text could be read, so they could not be checked for secrets. Look at them yourself, then add them as files.",
   in_git_lfs:
     "Documents marked in_git_lfs were left out: the repository holds only a pointer to them. Ask the client for the files.",
+  rate_limited:
+    "Documents marked rate_limited were left out: the provider kept saying to slow down. Import again later.",
   no_access:
     "Documents marked no_access were left out: the key may not read them, or the client does not use that service. Ask for read access if it is in scope, then import again.",
 };

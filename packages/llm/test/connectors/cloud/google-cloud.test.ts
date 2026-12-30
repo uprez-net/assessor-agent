@@ -35,6 +35,9 @@ const REPLIES: Record<string, (asked: Asked) => object> = {
   [`${P}/locations`]: () => ({
     locations: [{ name: "projects/synthetic-1/locations/au", locationId: "au" }],
   }),
+  "/v2/projects/synthetic-1/locations/au/services": () => ({
+    services: [{ name: "web", ingress: "INGRESS_TRAFFIC_ALL" }],
+  }),
   [`${P}/locations/au/keyRings`]: () => ({
     keyRings: [{ name: "projects/synthetic-1/locations/au/keyRings/main" }],
   }),
@@ -120,6 +123,16 @@ describe("the Google Cloud reader", () => {
     expect(linesOf(await textOf(reader(), "data/kms-keys.txt", SCOPE))).toEqual([
       "location: au; key ring: projects/synthetic-1/locations/au/keyRings/main; key: data; rotates every: 7776000s",
     ]);
+  });
+
+  test("Cloud Run is asked place by place", async () => {
+    const requests = play();
+    expect(linesOf(await textOf(reader(), "compute/run-services.txt", SCOPE))).toEqual([
+      "location: au; service: web; reachable from: INGRESS_TRAFFIC_ALL",
+    ]);
+    expect(requests.map(({ url }) => url.pathname)).not.toContain(
+      "/v2/projects/synthetic-1/locations/-/services",
+    );
   });
 
   test("a key that Google no longer takes is said to be one", async () => {

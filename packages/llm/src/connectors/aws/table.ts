@@ -102,6 +102,7 @@ export const AWS_SERVICES = {
       DescribeVpcs: PAGED,
       DescribeVolumes: PAGED,
       GetEbsEncryptionByDefault: [],
+      DescribeRegions: [],
     }),
   },
   rds: { calls: form("2014-10-31", { DescribeDBInstances: ["Marker"] }) },

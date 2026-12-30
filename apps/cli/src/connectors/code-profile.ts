@@ -1,5 +1,5 @@
-import { ok, type Result } from "@aa/core";
-import type { EvidenceParser } from "@aa/ingest";
+import { type AaErrorCode, ok, type Result } from "@aa/core";
+import { type EvidenceParser, failureOf, type LeftOut } from "@aa/ingest";
 import {
   codeFilesIn,
   type GithubReader,
@@ -15,6 +15,12 @@ export const PROFILE_PATH = "security profile of the code.txt";
 /** The most source the profile is made from, over all its files. */
 const MAX_BUNDLE_BYTES = 16 * 1024 * 1024;
 
+/** Failures about one file, which is then left out; any other ends the import. */
+const ABOUT_ONE_FILE: ReadonlySet<AaErrorCode> = new Set([
+  "USER_NOT_FOUND",
+  "SECURITY_LIMIT_EXCEEDED",
+]);
+
 export interface ProfileRequest {
   readonly reader: GithubReader;
   readonly repository: RepositoryName;
@@ -24,7 +30,7 @@ export interface ProfileRequest {
   readonly stage: (text: string) => void;
 }
 
-/** The files of code read one by one into memory; one that is gone or not text is left out. */
+/** The files of code read one by one into memory; one that is gone or too large is left out. */
 async function readCode({
   reader,
   repository,
@@ -40,9 +46,11 @@ async function readCode({
     stage(`Reading code for the security profile: ${index + 1} of ${wanted.length} files`);
     const read = await reader.document(repository, file);
     if (read.ok) files.push({ path: file.path, text: new TextDecoder().decode(read.value) });
-    else if (read.error.code !== "USER_NOT_FOUND") return read;
+    else if (!ABOUT_ONE_FILE.has(read.error.code)) return read;
   }
-  return ok(files);
+  // A key that lost the repository gets "not found" for every file.
+  const reached = files.length < wanted.length ? await reader.reach(repository) : ok(undefined);
+  return reached.ok ? ok(files) : reached;
 }
 
 /**
@@ -50,13 +58,14 @@ async function readCode({
  * the lines that show how it signs people in, encrypts, logs and is built. No model takes part, and
  * no other code is kept. It names its commit, so each line can be checked at the client.
  */
-export async function codeProfile(request: ProfileRequest): Promise<Result<Uint8Array>> {
+export async function codeProfile(request: ProfileRequest): Promise<Result<Uint8Array | LeftOut>> {
   const { repository, snapshot, parse } = request;
   const files = await readCode(request);
   if (!files.ok) return files;
   const bytes = new TextEncoder().encode(sourceBundle(files.value));
   const profiled = await parse({ mediaType: SOURCE_BUNDLE, bytes });
-  if (!profiled.ok) return profiled;
+  // The documents of the same import are still good, so only the profile is left out.
+  if (!profiled.ok) return ok({ leftOut: failureOf(profiled.error) });
   const text = [
     `Security profile of the code in github.com/${repository}`,
     `Commit: ${snapshot.commit}`,

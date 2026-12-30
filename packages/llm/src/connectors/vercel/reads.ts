@@ -16,10 +16,13 @@ const between = ({ from, to }: ReadAt): CallValues => ({
 });
 const older = token("pagination.next", "until");
 
-/** The activity log gives no page token: the next page is what came before the oldest event. */
+/**
+ * The activity log gives no page token: the next page is what came up to the oldest event's own
+ * millisecond, since others may share it. The engine drops those seen before, by their id.
+ */
 const olderEvents = (_: unknown, items: readonly unknown[]): CallValues | undefined => {
   const oldest = items.length < Number(LIMIT) ? undefined : textAt(items.at(-1), "createdAt");
-  return oldest === undefined ? undefined : { until: String(Number(oldest) - 1) };
+  return oldest === undefined ? undefined : { until: String(Number(oldest) + 1) };
 };
 
 /** The projects of a team, or the one that was picked. */
@@ -94,6 +97,7 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
     call: "events",
     values: (at) => ({ ...paged(at), ...between(at), ...project(at, "projectIds") }),
     list: "events",
+    id: "id",
     next: olderEvents,
     fields: [
       "time=createdAt@ms",
@@ -117,7 +121,7 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
       "name",
       "status",
       "sends=schemas@names",
-      "to=delivery.endpoint",
+      "to=delivery.endpoint@host",
       "kind=delivery.type",
       "projects=projectIds",
       "made=createdAt@ms",
@@ -162,12 +166,12 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
   },
   {
     path: "network/webhooks.txt",
-    title: "Webhooks",
+    title: "Webhooks, by host",
     category: "network",
     call: "webhooks",
     values: (at) => ({ ...team(at), ...project(at, "projectId") }),
     list: "",
-    fields: ["url", "events", "projects=projectIds", "made=createdAt@ms"],
+    fields: ["to=url@host", "events", "projects=projectIds", "made=createdAt@ms"],
   },
   {
     path: "compute/deployments.txt",

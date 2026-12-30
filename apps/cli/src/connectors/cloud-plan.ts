@@ -1,4 +1,4 @@
-import { ok, type Result } from "@aa/core";
+import { type AaErrorCode, type IngestFailure, ok, type Result } from "@aa/core";
 import type { LeftOut } from "@aa/ingest";
 import type { CloudConnector, CloudRead, CloudReader, CloudScope, TimeRange } from "@aa/llm";
 import type { CollectionPlan } from "#src/connectors/collect.ts";
@@ -23,6 +23,12 @@ export interface CloudChoice {
   readonly range: TimeRange;
 }
 
+/** Failures that may be one service's alone, and why its document is then left out. */
+const ABOUT_ONE_SERVICE: ReadonlyMap<AaErrorCode, IngestFailure> = new Map([
+  ["INTERNAL_CONNECTOR_FAILED", "unreadable"],
+  ["INTERNAL_CONNECTOR_LIMITED", "rate_limited"],
+]);
+
 /**
  * Reads one document, or says why it alone is left out: the key may not read it, or the provider
  * could not answer for it. When the provider answers nothing at all, the run ends.
@@ -43,9 +49,10 @@ async function readCloud(
     return ok({ leftOut: "no_access" });
   }
   if (code === "SECURITY_LIMIT_EXCEEDED") return ok({ leftOut: "input_too_large" });
-  if (code !== "INTERNAL_CONNECTOR_FAILED") return document;
+  const left = ABOUT_ONE_SERVICE.get(code);
+  if (left === undefined) return document;
   const reached = await reader.account();
-  return reached.ok ? ok({ leftOut: "unreadable" }) : reached;
+  return reached.ok ? ok({ leftOut: left }) : reached;
 }
 
 /** What an import of `choice` collects: one text document for each thing listed. */
