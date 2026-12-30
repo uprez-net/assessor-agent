@@ -150,7 +150,6 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     idleMinutes: options.idleMinutes,
     timer: options.deps.timer,
     now: () => options.deps.clock.now().epochMilliseconds,
-    idleLocksDuringWork: true,
     hooks: {
       afterLock(reason, closed) {
         review.close();
@@ -161,7 +160,11 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
         emitActions();
         emitHeader();
       },
-      onIdle: () => lockLater("idle"),
+      idleWaits: () => jobs.answering(review.open()),
+      onIdle: () => {
+        // A lock already asked for keeps its own reason.
+        if (!session.waiting()) lockLater("idle");
+      },
       onLockAt: (lockAt) => {
         if (lockAt === null) return;
         const now = options.deps.clock.now().epochMilliseconds;

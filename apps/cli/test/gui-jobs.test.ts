@@ -119,6 +119,17 @@ describe("while a map runs in the background", () => {
     expect(actions.lastIndexOf("model.called")).toBeLessThan(actions.lastIndexOf("rules.ran"));
   });
 
+  test("a lock asked for keeps its reason when the idle time passes as it waits", async () => {
+    const { driver, map, fire } = await mapping();
+    await driver.request({ request: "lock", switching: true });
+    fire();
+    await driver.request({ request: "cancel", job: map.id });
+    map.release();
+    expect((await driver.next("locked")).reason).toBe("switch");
+    const notices = driver.events.filter((e) => e.event === "notice" && e.text === LOCKING);
+    expect(notices).toHaveLength(1);
+  });
+
   test("the idle lock closes the review at once, and locks when the map has ended", async () => {
     const { driver, run, map, fire } = await mapping();
     const review = await openReview(driver);

@@ -107,6 +107,23 @@ describe("recordDecision (P5-T5, FR-30, FR-31)", () => {
     expect(decision.outcome).toBe("Ineffective");
   });
 
+  test("a failed proposal made since does not stop a decision on the one before it", async () => {
+    const { context, store, proposal: p } = await withProposal();
+    const failed = proposal({
+      status: "failed",
+      outcome: undefined,
+      rationale: undefined,
+      evidenceQuality: undefined,
+      citations: [],
+    });
+    unwrap(await store.insert(PROPOSALS_TABLE, failed));
+    const on = { ismId: p.ismId, assessor: ASSESSOR, action: "accept" } as const;
+    expect(errorCode(await recordDecision(context, { ...on, proposalId: failed.id }))).toBe(
+      "USER_INVALID_ARGUMENT",
+    );
+    unwrap(await recordDecision(context, { ...on, proposalId: p.id }));
+  });
+
   test("an edit or a reject sets the assessor's outcome; the newest decision counts", async () => {
     const { context, store, proposal: p } = await withProposal();
     const base = { proposalId: p.id, ismId: p.ismId, assessor: ASSESSOR };

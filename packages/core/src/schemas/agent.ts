@@ -3,6 +3,7 @@ import { plaintextAtRest } from "#src/at-rest.ts";
 import { MemoryItemId, ProposalId } from "#src/ids.ts";
 import { PromptVersion } from "#src/ports/llm.ts";
 import { AssessmentOutcome, EvidenceQuality } from "#src/schemas/assessment.ts";
+import { newestPerControl } from "#src/schemas/decision.ts";
 import { IsmId } from "#src/schemas/ism.ts";
 import { MAX_MEMORY_LINKS } from "#src/schemas/memory.ts";
 import { ModelName } from "#src/schemas/model-provider.ts";
@@ -78,6 +79,18 @@ export const Proposal = z
     "a proposal that passed its guards has an outcome",
   );
 export type Proposal = z.infer<typeof Proposal>;
+
+/**
+ * Each control's current proposal, sorted by ISM id: its newest, leaving out one that failed when
+ * there is another. A model call that gave nothing replaces nothing the assessor can act on.
+ */
+export function currentProposals<T extends Pick<Proposal, "id" | "ismId" | "status">>(
+  proposals: readonly T[],
+): T[] {
+  const drafted = proposals.filter(({ status }) => status !== "failed");
+  const has = new Set(drafted.map(({ ismId }) => ismId));
+  return newestPerControl([...drafted, ...proposals.filter(({ ismId }) => !has.has(ismId))]);
+}
 
 /** How many controls a run left without a proposal because it was stopped early (#302). */
 export const NotAssessed = z.int().positive();

@@ -133,6 +133,23 @@ describe("the idle lock", () => {
     await driver.next("locked", (event) => event.reason === "idle");
   });
 
+  test("leaves an answer that took longer than the idle time on screen for another wait", async () => {
+    const { driver, fire } = await unlocked();
+    const path = await evidencePack(PACK);
+    await driver.request({ request: "runAction", actionId: "ingest", fields: { path } });
+    const fields = { question: "Who reviews access?" };
+    const asked = await heldRun(driver, server, "ask", { fields, reply: syntheticModel(true) });
+    fire();
+    asked.release();
+    await asked.ended;
+    expect((await driver.request({ request: "evidence.list" })).map((e) => e.event)).toContain(
+      "evidence",
+    );
+    expect(driver.events.some((event) => event.event === "locked")).toBe(false);
+    fire();
+    await driver.next("locked", (event) => event.reason === "idle");
+  });
+
   test("takes no new work from the moment it fires over a review", async () => {
     const { driver, world, id, start, fire } = await unlocked();
     await openReview(driver);

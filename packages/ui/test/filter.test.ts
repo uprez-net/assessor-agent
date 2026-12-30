@@ -54,6 +54,16 @@ describe("review filters", () => {
     expect(needsAssessor(decidedItem)).toBe(false);
   });
 
+  test("a proposal made just before the decision, but stored after it, is a new suggestion", () => {
+    const { ismId } = fifth.control;
+    const proposal = proposalFor(ismId);
+    const decision = { ...decisionFor(fifth, "Effective"), proposalId: fifth.proposal?.id };
+    expect((proposal.id as string) < decision.id).toBe(true);
+    expect(hasNewSuggestion({ ...fifth, proposal, decision })).toBe(true);
+    const onNone = { ...decision, proposalId: undefined };
+    expect(hasNewSuggestion({ ...fifth, proposal, decision: onNone })).toBe(true);
+  });
+
   test("labels read without colour", () => {
     expect(items.map(statusLabel)).toEqual([
       "proposed",

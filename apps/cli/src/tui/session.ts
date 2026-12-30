@@ -17,7 +17,9 @@ export const NEEDS_ENGAGEMENT = "Unlock an engagement first.";
 export interface SessionHooks {
   /** The engagement locked (audited, the keys dropped): clear every view and say why. */
   afterLock(reason: LockReason, closed: Result<unknown>): void;
-  /** The idle lock fired with no work running: lock, then show the locked screen. */
+  /** Whether the idle wait starts again for the work in hand; without it, for any work. */
+  idleWaits?(): boolean;
+  /** The idle lock fired: lock, once any work `idleWaits` let pass has ended (`later`). */
   onIdle(): void;
   /** When the idle lock fires, in milliseconds since the epoch; null with no engagement open. */
   onLockAt(lockAt: number | null): void;
@@ -32,8 +34,6 @@ export interface SessionView extends ReportTarget {
 export interface SessionOptions extends SessionView {
   readonly dataRoot: string;
   readonly idleMinutes: number;
-  /** The idle lock fires while work runs too, and its `onIdle` waits for the work (`later`). */
-  readonly idleLocksDuringWork?: boolean;
   readonly timer: TimerPort;
   readonly now: () => number;
   readonly hooks: SessionHooks;
@@ -44,7 +44,7 @@ export interface SessionOptions extends SessionView {
  * which runs one piece at a time, and the desktop sidecar (P14-T2), which runs jobs side by side
  * (#302), share. Lock, switch, destroy and quit wait for all of it to end (`later`), so work is
  * never cut off by its own request or another's, and work never locks under itself: the idle wait
- * starts again until it ends, or with `idleLocksDuringWork` the lock is asked for and waits.
+ * starts again until it ends, where `idleWaits` says so.
  */
 export interface Session {
   opened(): OpenEngagement | null;
@@ -99,7 +99,7 @@ export function createSession(options: SessionOptions): Session {
   };
   const armIdle = () => {
     stopIdle();
-    const waits = () => running() && options.idleLocksDuringWork !== true;
+    const waits = hooks.idleWaits ?? running;
     idle = startIdleTimer(minutes, () => (waits() ? armIdle() : hooks.onIdle()), options.timer);
     refreshLock();
   };

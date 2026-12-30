@@ -5,9 +5,9 @@ import {
   type ControlDetails,
   currentDecisions,
   currentDetails,
+  currentProposals,
   type Decision,
   type EvidenceFileId,
-  newestPerControl,
   ok,
   type Proposal,
   type Result,
@@ -26,8 +26,8 @@ import { scopedControls } from "#src/controls/engagement.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 
 /**
- * The review queue (P5-T5): every control in scope, in baseline order, with its newest proposal,
- * its current decision and details (#172, #173) and the evidence chunks the proposal cites.
+ * The review queue (P5-T5): every control in scope, in baseline order, with its current
+ * proposal, decision and details (#172, #173) and the evidence chunks the proposal cites.
  * Client text is made safe for a terminal here, before the screen sees it.
  */
 
@@ -96,14 +96,14 @@ export async function reviewItems(
   const details = await opened.store.list(CONTROL_DETAILS_TABLE);
   if (!details.ok) return details;
   const detailed = new Map(currentDetails(details.value).map((d) => [d.ismId, d]));
-  const newest = new Map(newestPerControl(proposals.value).map((p) => [p.ismId, p]));
+  const current = new Map(currentProposals(proposals.value).map((p) => [p.ismId, p]));
   const decided = new Map(currentDecisions(decisions.value).map((d) => [d.ismId, d]));
-  const chunks = await citedChunks(opened, [...newest.values()]);
+  const chunks = await citedChunks(opened, [...current.values()]);
   if (!chunks.ok) return chunks;
   const paths = new Map(files.value.map((file) => [file.id, file.originalPath]));
   return ok(
     controls.value.map(({ ismId, statement }) => {
-      const proposal = newest.get(ismId);
+      const proposal = current.get(ismId);
       return {
         control: { ismId, statement },
         proposal: shown(proposal),
