@@ -73,7 +73,8 @@ const list: TuiAction = {
 
 const add: TuiAction = {
   id: "rfi-add",
-  lane: "beside",
+  // Requests from the gaps run the rules over every file, so not while an ingest adds some.
+  lane: (values) => (flagOf(values, "fromGaps") ? "background" : "beside"),
   turn: "rfi",
   title: "Requests: raise one, or those drafted from the gaps",
   group: GROUP,

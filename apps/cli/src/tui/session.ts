@@ -17,6 +17,8 @@ export const NEEDS_ENGAGEMENT = "Unlock an engagement first.";
 export interface SessionHooks {
   /** The engagement locked (audited, the keys dropped): clear every view and say why. */
   afterLock(reason: LockReason, closed: Result<unknown>): void;
+  /** Whether the idle lock waits for what is in hand; without it, for any work. */
+  idleWaits?(): boolean;
   /** The idle lock fired with no work running: lock, then show the locked screen. */
   onIdle(): void;
   /** When the idle lock fires, in milliseconds since the epoch; null with no engagement open. */
@@ -42,7 +44,7 @@ export interface SessionOptions extends SessionView {
  * which runs one piece at a time, and the desktop sidecar (P14-T2), which runs jobs side by side
  * (#302), share. Lock, switch, destroy and quit wait for all of it to end (`later`), so work is
  * never cut off by its own request or another's, and work never locks under itself: the idle wait
- * starts again until it ends.
+ * starts again until it ends (`idleWaits`).
  */
 export interface Session {
   opened(): OpenEngagement | null;
@@ -52,8 +54,6 @@ export interface Session {
   readonly runner: WorkRunner;
   /** A runner whose work shows in `store`; what waits (`later`) runs once all work has ended. */
   runnerIn(store: ShellStore): WorkRunner;
-  /** Whether other work runs, asked by work in hand. */
-  othersRunning(): boolean;
   /** Holds `engagement` open and arms the idle lock. */
   enter(engagement: OpenEngagement, name: string): void;
   /** Drops the session: dialogs cancelled, the lock audited, the keys dropped. Its id, or null. */
@@ -97,7 +97,8 @@ export function createSession(options: SessionOptions): Session {
   };
   const armIdle = () => {
     stopIdle();
-    idle = startIdleTimer(minutes, () => (running() ? armIdle() : hooks.onIdle()), options.timer);
+    const waits = hooks.idleWaits ?? running;
+    idle = startIdleTimer(minutes, () => (waits() ? armIdle() : hooks.onIdle()), options.timer);
     refreshLock();
   };
 
@@ -125,7 +126,6 @@ export function createSession(options: SessionOptions): Session {
     name: () => name,
     runner: runnerIn(store),
     runnerIn,
-    othersRunning: () => active.size > 1,
     enter(engagement, engagementName) {
       opened = engagement;
       name = engagementName;

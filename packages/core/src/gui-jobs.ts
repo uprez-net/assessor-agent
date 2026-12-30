@@ -35,7 +35,7 @@ export const GUI_REQUEST_JOBS: Readonly<Record<GuiRequestKind, GuiJob | null>> =
   "evidence.detail": { lane: "beside" },
   "evidence.check": { lane: "beside" },
   ask: { lane: "beside", turn: "ask" },
-  unlock: { lane: "alone" },
+  unlock: { lane: "alone", turn: "unlock" },
   createEngagement: { lane: "alone" },
   destroyEngagement: { lane: "alone" },
   runAction: { lane: "alone" },

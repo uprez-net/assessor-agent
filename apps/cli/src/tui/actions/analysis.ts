@@ -139,8 +139,7 @@ const review: TuiAction = {
     context.work.stage("Reviewing: q goes back to the conversation");
     const result = await runReview(engagement, context.deps, {
       assessor,
-      idleMinutes: minutes.value,
-      othersRunning: context.app.othersRunning,
+      idleMinutes: context.app.idleLocksReview ? null : minutes.value,
     });
     report(context, "Review", result, renderReviewText);
     if (result.ok && result.value.idleLockedAfter !== null) context.app.lock("idle");

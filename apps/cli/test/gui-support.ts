@@ -134,18 +134,27 @@ export function startGui(deps: Partial<ProgramDeps>, dataRoot: string): GuiDrive
   };
 }
 
+interface Held {
+  /** What the model answers before the call it holds. */
+  readonly before?: readonly Handler[];
+  readonly fields?: FieldValues;
+  /** What it answers the held call with once released; nothing usable by default. */
+  readonly reply?: Handler;
+}
+
 /** Starts an action and waits until the model holds the call after `before`; `release` lets it go. */
 export async function heldRun(
   driver: GuiDriver,
   server: MockModelServer,
   actionId: string,
-  { before = [], fields = {} }: { before?: readonly Handler[]; fields?: FieldValues } = {},
+  { before = [], fields = {}, reply = () => new Response() }: Held = {},
 ) {
   const held = Promise.withResolvers<void>();
-  const answer = Promise.withResolvers<Response>();
-  server.script(...before, () => {
+  const released = Promise.withResolvers<void>();
+  server.script(...before, async (request) => {
     held.resolve();
-    return answer.promise;
+    await released.promise;
+    return reply(request);
   });
   const from = driver.events.length;
   const id = driver.send({ request: "runAction", actionId, fields });
@@ -154,7 +163,22 @@ export async function heldRun(
     held.promise,
     ended.then(() => Promise.reject(new Error("it ended before the model was asked"))),
   ]);
-  return { id, from, ended, release: () => answer.resolve(new Response()) };
+  return { id, from, ended, release: () => released.resolve() };
+}
+
+/** The refusals and errors among `events`. */
+export const errorsOf = (events: readonly GuiEvent[]) =>
+  events.filter((event): event is GuiEventOf<"error"> => event.event === "error");
+
+/** Opens the review screen, answering its question; returns the review's request id. */
+export async function openReview(driver: GuiDriver) {
+  const from = driver.events.length;
+  const id = driver.send({ request: "runAction", actionId: "review", fields: {} });
+  const { prompt } = await driver.next("prompt", (event) => event.requestId === id, from);
+  const answer = { ok: true, value: "Synthetic Assessor" } as const;
+  await driver.request({ request: "answerPrompt", promptId: prompt.promptId, answer });
+  await driver.next("review", () => true, from);
+  return id;
 }
 
 /** The result of `actionId` among `events`, as `--json` prints it. */

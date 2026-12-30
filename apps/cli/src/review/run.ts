@@ -54,9 +54,8 @@ export async function runReview(
   deps: CommandDeps,
   review: {
     readonly assessor: string;
-    readonly idleMinutes: number;
-    /** Whether work runs beside the review, which the idle lock waits for (#302). */
-    readonly othersRunning?: () => boolean;
+    /** The delay of the review's own idle lock; null when the front end's covers it (#302). */
+    readonly idleMinutes: number | null;
   },
 ): Promise<Result<ReviewSummary>> {
   const items = await reviewItems(opened, deps);
@@ -67,31 +66,30 @@ export async function runReview(
   let decisions = 0;
   const locked = new AbortController();
   let idleLock: Promise<unknown> = Promise.resolve();
-  const armIdle = () => startIdleTimer(review.idleMinutes, onIdle, deps.timer);
   const onIdle = () => {
-    if (review.othersRunning?.() === true) idle = armIdle();
-    else idleLock = closeEngagement(opened, "idle").finally(() => locked.abort());
+    idleLock = closeEngagement(opened, "idle").finally(() => locked.abort());
   };
-  let idle = armIdle();
+  const idle =
+    review.idleMinutes === null ? null : startIdleTimer(review.idleMinutes, onIdle, deps.timer);
   const { reviewTerminal: terminal } = deps;
   await terminal.show({
     title: opened.store.engagementId,
     items: items.value,
     color: shouldUseColor(deps.env, terminal.interactive),
-    onActivity: () => idle.touch(),
+    onActivity: () => idle?.touch(),
     locked: locked.signal,
     onDecide: async (request) => {
-      idle.touch();
+      idle?.touch();
       const recorded = await recordDecision(context, { ...request, assessor: review.assessor });
       if (recorded.ok) decisions += 1;
       return map(recorded, (value) => value.decision);
     },
     onDetails: async (request) => {
-      idle.touch();
+      idle?.touch();
       return recordControlDetails(opened, request, who);
     },
   });
-  idle.stop();
+  idle?.stop();
   await idleLock;
   return ok({
     engagementId: opened.store.engagementId,

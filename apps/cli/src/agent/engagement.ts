@@ -84,25 +84,37 @@ export async function engagementAgent(
   if (!keyword.ok) return keyword;
   const synced = await keyword.value.sync();
   if (!synced.ok) return synced;
-  const files = await store.list(EVIDENCE_FILES_TABLE);
-  if (!files.ok) return files;
+  const listed = await store.list(EVIDENCE_FILES_TABLE);
+  if (!listed.ok) return listed;
+  let files = listed.value;
   const controls = await scopedControls(opened, deps);
   if (!controls.ok) return controls;
   const embedder = "embedder" in embedding.value ? embedding.value : null;
   let keywordOnly = "reason" in embedding.value ? embedding.value.reason : undefined;
-  const search = evidenceSearch(store, session, keyword.value, embedder, (reason) => {
+  const searchLegs = evidenceSearch(store, session, keyword.value, embedder, (reason) => {
     keywordOnly = reason;
   });
+  /** The files are read again when a hit is in one stored since, by an ingest beside a question. */
+  const search: typeof searchLegs = async (...query) => {
+    const hits = await searchLegs(...query);
+    if (!hits.ok) return hits;
+    const known = new Set(files.map((file) => file.id));
+    if (hits.value.every((hit) => known.has(hit.chunk.fileId))) return hits;
+    const again = await store.list(EVIDENCE_FILES_TABLE);
+    if (!again.ok) return again;
+    files = again.value;
+    return hits;
+  };
   const { port, endpoint } = client.value;
   const sources = (rules: readonly RuleOutput[]) =>
     engagementSources({
       store,
       search,
       embedding: embedding.value,
-      files: files.value,
+      files: () => files,
       controls: controls.value,
       findings: rules.flatMap((output) => output.findings),
-      kinds: kindsOf(rules, files.value),
+      kinds: kindsOf(rules, files),
     });
   return ok({
     client: client.value,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { rm } from "node:fs/promises";
-import { GUI_REQUEST_JOBS, type GuiEvent, type GuiEventOf, jobsConflict } from "@aa/core";
+import { GUI_REQUEST_JOBS, jobsConflict } from "@aa/core";
 import { type MockModelServer, mockModelServer, syntheticModel } from "@aa/llm/testing";
 import { tempDataRoot } from "@aa/store/testing";
 import { SECRET_PROMPTS } from "#src/engagement/secrets.ts";
@@ -11,10 +11,12 @@ import { workRunner } from "#src/tui/work.ts";
 import { auditTrail } from "./engagement-support.ts";
 import {
   createAndUnlock,
+  errorsOf,
   type GuiDriver,
   guiWorld,
   heldRun,
   manualTimer,
+  openReview,
   resultOf,
   startGui,
 } from "./gui-support.ts";
@@ -38,9 +40,6 @@ afterEach(async () => {
   await rm(dataRoot, { recursive: true, force: true });
 });
 
-const errorsOf = (events: readonly GuiEvent[]) =>
-  events.filter((event): event is GuiEventOf<"error"> => event.event === "error");
-
 /** The engine with the synthetic pack ingested and a map holding at its second control. */
 async function mapping() {
   const clock = manualTimer();
@@ -53,17 +52,6 @@ async function mapping() {
   await run("ingest", { path: await evidencePack(PACK) });
   const map = await heldRun(driver, server, "map", { before: [syntheticModel(true)] });
   return { driver, world, id, run, map, fire: clock.fire };
-}
-
-/** Opens the review screen, answering its question; returns the review's request id. */
-async function openReview(driver: GuiDriver) {
-  const from = driver.events.length;
-  const id = driver.send({ request: "runAction", actionId: "review", fields: {} });
-  const { prompt } = await driver.next("prompt", (event) => event.requestId === id, from);
-  const answer = { ok: true, value: "Synthetic Assessor" } as const;
-  await driver.request({ request: "answerPrompt", promptId: prompt.promptId, answer });
-  await driver.next("review", () => true, from);
-  return id;
 }
 
 describe("while a map runs in the background", () => {
@@ -93,12 +81,15 @@ describe("while a map runs in the background", () => {
 
   test("a second long job and work that must run alone are refused, saying what runs", async () => {
     const { driver, run, map } = await mapping();
-    for (const actionId of ["index-rebuild", "gaps", "export", "scope-set"]) {
-      const [error] = errorsOf(await run(actionId));
+    const refused = ["index-rebuild", "gaps", "export", "scope-set"].map((id) => [id, {}] as const);
+    // Requests from the gaps run the rules over every file; one in the assessor's words does not.
+    for (const [actionId, fields] of [...refused, ["rfi-add", { fromGaps: true }] as const]) {
+      const [error] = errorsOf(await run(actionId, fields));
       expect(error?.code).toBe("USER_CONFLICT");
       expect(error?.message).toContain('"Map evidence to controls" is still running');
       expect(error?.message).toContain("press Stop");
     }
+    expect(errorsOf(await run("rfi-add", { question: "A synthetic request" }))).toEqual([]);
     // Stop for another request leaves the map running.
     await driver.request({ request: "cancel", job: map.id + 1_000 });
     expect(errorsOf(await run("index-rebuild"))).toHaveLength(1);
@@ -144,43 +135,6 @@ describe("while a map runs in the background", () => {
   });
 });
 
-test("Lock with only the review open closes it and locks", async () => {
-  const { deps } = guiWorld(dataRoot);
-  gui = startGui(deps, dataRoot);
-  await createAndUnlock(gui, server.baseUrl);
-  await openReview(gui);
-  await gui.request({ request: "lock" });
-  await gui.next("locked", (event) => event.reason === "user");
-  expect(gui.events.some((event) => event.event === "notice")).toBe(false);
-});
-
-test("Lock while a job asks a question cancels the question and locks", async () => {
-  const { deps } = guiWorld(dataRoot);
-  const driver = startGui(deps, dataRoot);
-  gui = driver;
-  await createAndUnlock(driver, server.baseUrl);
-  const review = driver.send({ request: "runAction", actionId: "review", fields: {} });
-  await driver.next("prompt", (event) => event.requestId === review);
-  await driver.request({ request: "lock" });
-  await driver.next("locked", (event) => event.reason === "user");
-  expect(driver.events.some((event) => event.event === "review")).toBe(false);
-});
-
-test("Lock while the review loads: its screen never opens, and the engagement locks", async () => {
-  const { deps } = guiWorld(dataRoot);
-  const driver = startGui(deps, dataRoot);
-  gui = driver;
-  await createAndUnlock(driver, server.baseUrl);
-  const review = driver.send({ request: "runAction", actionId: "review", fields: {} });
-  const { prompt } = await driver.next("prompt", (event) => event.requestId === review);
-  // Sent together, so the lock comes while the queue is still loading.
-  const answer = { ok: true, value: "Synthetic Assessor" } as const;
-  driver.send({ request: "answerPrompt", promptId: prompt.promptId, answer });
-  driver.send({ request: "lock" });
-  await driver.next("locked", (event) => event.reason === "user");
-  expect(driver.events.some((event) => event.event === "review")).toBe(false);
-});
-
 test("two jobs ask at once, and each answer goes to its own", async () => {
   const { deps } = guiWorld(dataRoot);
   const driver = startGui(deps, dataRoot);
@@ -208,7 +162,10 @@ test("two jobs ask at once, and each answer goes to its own", async () => {
 
 describe("what may run beside what", () => {
   test("only actions known to be safe beside others are; the rest run alone", () => {
-    const lanes = Map.groupBy(TUI_ACTIONS, (action) => action.lane ?? "alone");
+    const lanes = Map.groupBy(TUI_ACTIONS, ({ lane = "alone" }) =>
+      typeof lane === "function" ? "by its fields" : lane,
+    );
+    expect(lanes.get("by its fields")?.map(({ id }) => id)).toEqual(["rfi-add"]);
     const ids = (lane: "background" | "alone") =>
       lanes
         .get(lane)
@@ -259,7 +216,7 @@ describe("what may run beside what", () => {
     first.prompter.hold("passphrase", "synthetic passphrase");
     const asked = second.prompter.password({ message: SECRET_PROMPTS.passphrase });
     expect(second.store.get().dialog).not.toBeNull();
-    jobs.cancelDialogs();
+    jobs.close();
     expect((await asked).ok).toBe(false);
     jobs.end(first);
     const after = first.prompter.password({ message: SECRET_PROMPTS.passphrase });

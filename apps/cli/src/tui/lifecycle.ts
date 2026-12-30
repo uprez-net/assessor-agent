@@ -18,6 +18,17 @@ export interface Unlocked {
   readonly name: string;
 }
 
+/**
+ * What a front end does within the unlock's own work, so that a lock or a quit asked for
+ * meanwhile, which waits for work to end, finds the engagement held and closes it.
+ */
+export interface UnlockSteps {
+  /** Before the keys are unlocked, such as locking the engagement open now. */
+  before(): Promise<void>;
+  /** Holds what was unlocked. */
+  hold(unlocked: Unlocked): void;
+}
+
 const UNLOCK_STOPPED = aaError("INTERNAL_UNEXPECTED", "The unlock stopped on an unexpected error");
 
 /**
@@ -30,9 +41,11 @@ export async function unlockInto(
   id: string,
   method: UnlockWith,
   deps: CommandDeps,
+  steps?: UnlockSteps,
 ): Promise<Result<Unlocked>> {
   let result: Result<Unlocked> | null = null;
   await runner.run(`Unlocking ${id}`, false, async (work) => {
+    await steps?.before();
     work.stage(method === "recovery" ? "Unlocking with the recovery code" : "Unlocking the keys");
     const opened = await openEngagement(dataRoot, id, method, deps);
     if (!opened.ok) {
@@ -41,7 +54,9 @@ export async function unlockInto(
     }
     work.stage("Checking the audit log and the engagement record");
     const name = await engagementName(opened.value);
-    result = ok({ opened: opened.value, name: name.ok ? name.value : id });
+    const unlocked = { opened: opened.value, name: name.ok ? name.value : id };
+    result = ok(unlocked);
+    steps?.hold(unlocked);
   });
   return result ?? err(UNLOCK_STOPPED);
 }

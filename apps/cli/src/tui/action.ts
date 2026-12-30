@@ -34,8 +34,8 @@ export interface AppControls {
    * and leaves it the terminal; the desktop app waits for it and hears how it `ended`.
    */
   installUpdate(ready: ReadyUpdate, ended: (result: Result<UpdateOutcome>) => void): void;
-  /** Whether other work runs beside this action, which a lock must wait for. */
-  othersRunning(): boolean;
+  /** True when the front end's own idle lock covers the review screen, so the review needs none. */
+  readonly idleLocksReview: boolean;
   /** Locks the engagement (reason exit) and closes the app. */
   quit(): void;
 }
@@ -88,7 +88,7 @@ export interface TuiAction extends ActionSpec {
   /** True when Esc stops it (ingest, map, gaps, an index rebuild). */
   readonly cancellable?: boolean;
   /** What may run beside it in the desktop app (#302); `alone` when not said. */
-  readonly lane?: JobLane;
+  readonly lane?: JobLane | ((values: FieldValues) => JobLane);
   /** Actions that share a turn never run together; its own id by default. */
   readonly turn?: string;
   /** The form's fields with their choices filled in; without it, `fields` as they stand. */

@@ -13,7 +13,7 @@ export interface ShellStore {
   clear(): void;
   /**
    * Shows `dialog` and resolves with the assessor's answer (or a cancel). One dialog at a time:
-   * a second waits until the first is answered.
+   * a second waits until the first is answered. Once `closed`, every question is a cancel.
    */
   ask(dialog: NewDialog): Promise<DialogAnswer>;
   /** Answers the dialog showing, if its id matches. */
@@ -84,6 +84,7 @@ export function createShellStore(
     },
     clear: () => set({ entries: [] }),
     ask(dialog) {
+      if (state.closed) return Promise.resolve({ ok: false });
       return new Promise((resolve) => {
         queue.push({ dialog, resolve });
         if (showing === null) showNext();

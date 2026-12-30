@@ -114,12 +114,14 @@ export const GUI_HANDLERS: Readonly<Record<GuiRequest["request"], Handler>> = {
   ask,
   cancel: on<"cancel">(async (request, context) => context.jobs.cancel(request.job)),
   answerPrompt,
-  "review.decide": on<"review.decide">(async (request, context) =>
-    recorded(context, "review-decide", await context.review.decide(request.decision)),
-  ),
-  "review.details": on<"review.details">(async (request, context) =>
-    recorded(context, "review-details", await context.review.details(request.details)),
-  ),
+  "review.decide": on<"review.decide">(async (request, context) => {
+    context.session.touch();
+    recorded(context, "review-decide", await context.review.decide(request.decision));
+  }),
+  "review.details": on<"review.details">(async (request, context) => {
+    context.session.touch();
+    recorded(context, "review-details", await context.review.details(request.details));
+  }),
   "review.close": on<"review.close">(async (_request, context) => context.review.close()),
   "evidence.list": evidenceList,
   "evidence.detail": evidenceOne,

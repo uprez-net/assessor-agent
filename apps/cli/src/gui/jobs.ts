@@ -34,7 +34,12 @@ export function jobOf(request: GuiRequest, actions: readonly TuiAction[]): GuiJo
       ? actions.find((candidate) => candidate.id === request.actionId)
       : undefined;
   if (action === undefined) return GUI_REQUEST_JOBS[request.request];
-  return { lane: action.lane ?? "alone", turn: action.turn ?? action.id };
+  const { lane = "alone" } = action;
+  const fields = request.request === "runAction" ? request.fields : {};
+  return {
+    lane: typeof lane === "function" ? lane(fields) : lane,
+    turn: action.turn ?? action.id,
+  };
 }
 
 /** Why a job may not start beside `other`: what is running, and whether Stop ends it. */
@@ -76,6 +81,17 @@ export function createJobs(emit: Emit, runnerIn: (store: ShellStore) => WorkRunn
     },
     /** True while long work runs, which a lock waits for. */
     background: () => [...open].some(({ job }) => job.lane === "background"),
+    /** True while an unlock is in hand: a lock must come after it. */
+    unlocking: () => [...open].some(({ job }) => job.turn === "unlock"),
+    /**
+     * True while a job works that ends by itself, which the idle lock waits for. One that waits
+     * for the assessor does not count: a question, or the review once its screen is up.
+     */
+    working: (reviewing: boolean) =>
+      [...open].some(({ job, store }) => {
+        const { busy, dialog } = store.get();
+        return busy !== null && dialog === null && !(reviewing && job.turn === "review");
+      }),
     /** The job that asks prompt `promptId` now. */
     asking: (promptId: number) =>
       [...open].find(({ store }) => store.get().dialog?.id === promptId),
@@ -83,8 +99,12 @@ export function createJobs(emit: Emit, runnerIn: (store: ShellStore) => WorkRunn
     cancel(id?: number): void {
       for (const job of open) if (id === undefined || job.id === id) job.runner.cancel();
     },
-    cancelDialogs(): void {
-      for (const { store } of open) store.cancelDialogs();
+    /** Cancels every question in hand, and any a job goes on to ask: nobody is to answer them. */
+    close(): void {
+      for (const { store } of open) {
+        store.set({ closed: true });
+        store.cancelDialogs();
+      }
     },
   };
 }

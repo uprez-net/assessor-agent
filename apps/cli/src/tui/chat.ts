@@ -37,11 +37,18 @@ export const forgetTurns = (opened: OpenEngagement): void => {
   TURNS.delete(opened);
 };
 
-function remember(opened: OpenEngagement, question: string, report: AskReport): void {
+/** Keeps the turn, unless the conversation `previous` was cleared while the model answered. */
+function remember(
+  opened: OpenEngagement,
+  previous: readonly AskTurn[],
+  question: string,
+  report: AskReport,
+): void {
+  if (TURNS.get(opened) !== previous) return;
   if (report.status !== "answered" && report.status !== "partial") return;
   const answer = shownAnswerText(report);
   if (answer === "") return;
-  const turns = [...(TURNS.get(opened) ?? []), { question, answer }];
+  const turns = [...previous, { question, answer }];
   TURNS.set(opened, turns.slice(-MAX_FOLLOW_UP_TURNS));
 }
 
@@ -113,9 +120,10 @@ export async function chat(
     store.append({ kind: "notice", text: errorText(BAD_QUESTION), tone: "error" });
     return;
   }
-  const previous = TURNS.get(opened);
+  const previous = TURNS.get(opened) ?? [];
+  TURNS.set(opened, previous);
   const result = await askQuestion(opened, deps, typed, { asOf, previous });
-  if (result.ok) remember(opened, typed, result.value);
+  if (result.ok) remember(opened, previous, typed, result.value);
   if (result.ok) results?.("Ask", result.value);
   if (result.ok) showAnswer(store, result.value);
   else

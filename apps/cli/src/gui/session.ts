@@ -83,7 +83,7 @@ const busy = (message: string) => aaError("USER_CONFLICT", message);
 
 /** Said when a lock waits for a background job, and to every request until it has locked. */
 export const LOCKING =
-  "The engagement locks as soon as the work in hand has ended. Press Stop to lock it sooner.";
+  "The engagement locks as soon as the work in hand has ended. To lock it sooner, press Stop if it is shown.";
 
 /**
  * The desktop sidecar (`aa __gui`, P14-T2): a second front end over the terminal app's pieces.
@@ -160,7 +160,8 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
         emitActions();
         emitHeader();
       },
-      onIdle: () => void lockAs("idle"),
+      idleWaits: () => jobs.working(review.open()),
+      onIdle: () => lockLater("idle"),
       onLockAt: (lockAt) => {
         if (lockAt === null) return;
         const now = options.deps.clock.now().epochMilliseconds;
@@ -173,13 +174,12 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
 
   async function lockAs(reason: GuiLockReason): Promise<void> {
     lockReason = reason;
-    jobs.cancelDialogs();
     await session.lockNow(AUDITED[reason]);
   }
   /** What waits for the assessor (a question, the review screen) closes; other work is left to end. */
   function lockLater(reason: GuiLockReason): void {
-    if (exiting) return;
-    jobs.cancelDialogs();
+    if (exiting || (session.opened() === null && !jobs.unlocking())) return;
+    jobs.close();
     review.close();
     if (jobs.background()) emit({ event: "notice", text: LOCKING, tone: "info" });
     session.later(() => lockAs(reason));
@@ -190,7 +190,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     if (exiting) return;
     exiting = true;
     ending.abort();
-    jobs.cancelDialogs();
+    jobs.close();
     review.close();
     jobs.cancel();
     session.later(async () => {
@@ -205,7 +205,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     switchEngagement: () => lockLater("switch"),
     destroyEngagement: () => lockLater("destroy"),
     showView: async () => undefined,
-    othersRunning: session.othersRunning,
+    idleLocksReview: true,
     installUpdate: (ready, ended) =>
       session.later(async () => {
         await lockAs("user");

@@ -49,7 +49,7 @@ describe("the agent loop on the synthetic pack", () => {
       store,
       search: evidenceSearch(store, session, keyword, null),
       embedding: { reason: "not_configured" },
-      files: pack.input.documents.map((document) => document.file),
+      files: () => pack.input.documents.map((document) => document.file),
       controls: controlsOf(pack, scope),
       findings,
       kinds: new Map(),
