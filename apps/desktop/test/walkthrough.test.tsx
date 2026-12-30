@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { EngagementId } from "@aa/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Walkthrough } from "#src/kit/Walkthrough.tsx";
 import { WALKTHROUGH } from "#src/kit/walkthrough.ts";
+import { AppContext } from "#src/shell/context.ts";
+import { NEEDS_ENGAGEMENT } from "#src/shell/labels.ts";
+import { AppController } from "#src/state/controller.ts";
+import { fakeTransport, memoryStorage } from "./support.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const words = (text: string) => text.replace(/\s+/g, " ");
@@ -41,7 +46,7 @@ describe("the walkthrough of an assessment (#304)", () => {
 
   test("every button, field and screen the guide names is in the app", async () => {
     const inApp = await screenWords();
-    const own = /^(Do this\.|You should see|If not[,:]?)$/;
+    const own = /^(Do this\.|You should see|If not[,:]?|not encrypted)$/;
     const named = [...steps.matchAll(/\*\*([^*]+)\*\*/g)]
       .map((match) => words(match[1] ?? ""))
       .filter((label) => !own.test(label));
@@ -50,8 +55,30 @@ describe("the walkthrough of an assessment (#304)", () => {
   });
 
   test("the app draws every step with a way to its screen", () => {
-    const html = renderToStaticMarkup(<Walkthrough onGo={() => {}} />);
-    for (const step of WALKTHROUGH) expect(html).toContain(step.title);
-    expect(html.match(/<button/g)).toHaveLength(WALKTHROUGH.length);
+    const app = new AppController(fakeTransport(), memoryStorage());
+    const draw = () =>
+      renderToStaticMarkup(
+        <AppContext.Provider value={app}>
+          <Walkthrough onGo={() => {}} />
+        </AppContext.Provider>,
+      );
+    const off = (html: string) => html.match(/<button[^>]* disabled=""/g) ?? [];
+    for (const step of WALKTHROUGH) expect(draw()).toContain(step.title);
+    expect(draw().match(/<button/g)).toHaveLength(WALKTHROUGH.length);
+    // With no engagement open, the screens the sidebar holds back are off here too, saying why.
+    expect(off(draw())).toHaveLength(
+      WALKTHROUGH.filter((step) => NEEDS_ENGAGEMENT.has(step.screen)).length,
+    );
+    expect(draw()).toContain("Open an engagement first.");
+    app.state.set((state) => ({
+      ...state,
+      engagement: {
+        id: EngagementId.parse("01a296a5-65be-77f4-8108-b822e0599c1d"),
+        name: "Synthetic",
+        classification: "NC",
+        ismVersion: "2000.06",
+      },
+    }));
+    expect(off(draw())).toEqual([]);
   });
 });

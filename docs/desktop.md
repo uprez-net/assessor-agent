@@ -157,15 +157,21 @@ classification requires.
 
 ### 9. Seal, check and lock
 
-**Do this.** Under **Seal**, name a **New folder for the pack**. Then open **Check a pack** and give
-it that folder. The pack holds the evidence hashes, the audit trail and the exports, signed, so
-anyone with the audit public key can check it offline. When you finish, choose **Lock** at the top
-of the window.
+**Do this.** Under **Seal**, name a **New folder for the pack**. The pack holds the evidence hashes,
+the audit trail and the exports. It is signed, so a change to it shows, but it is **not
+encrypted**: keep it and send it as the classification requires. Then open **Check a pack** and give
+it that folder. When you finish, choose **Lock** at the top of the window.
 
-**You should see** every check of the pack pass and, after the lock, "No engagement open".
+**You should see** the pack reported as "intact" and, after the lock, "No engagement open".
 
-**If not,** do not hand the pack over. Seal again to another new folder. If it fails again, go to
-**System** and choose **Prepare an issue report**, which holds no client data.
+**If not:**
+
+- "Consistent, but NOT verified": everything in the pack matches, but there was no trusted key to
+  say who signed it. This is expected on a computer whose keychain does not hold the engagement's
+  key, such as the client's. Compare the key's fingerprint with the one Seal showed, sent to the
+  other person by another route, or fill in **Audit public key** if you have it.
+- "TAMPERED": do not hand the pack over. Seal again to another new folder. If it fails again, go to
+  **System** and choose **Prepare an issue report**, which holds no client data.
 
 To clear a practice engagement away, open it, choose **Destroy…** on Home and type its name. This
 cannot be undone: nobody can read its data again.

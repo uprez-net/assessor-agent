@@ -81,9 +81,9 @@ export const WALKTHROUGH: readonly WalkthroughStep[] = [
   {
     title: "Seal, check and lock",
     screen: "outputs",
-    act: "Under Seal, name a new folder for the signed pack, then give that folder to Check a pack. Lock the engagement when you leave it.",
-    see: "The pack's checks all pass, and Home says No engagement open.",
+    act: "Under Seal, name a new folder for the pack, then give that folder to Check a pack. The pack is signed but not encrypted: keep it as the classification requires. Lock the engagement when you leave it.",
+    see: "The pack reported as intact, and Home saying No engagement open.",
     ifNot:
-      "If a check fails, do not hand the pack over: seal again to a new folder. If it fails again, prepare an issue report under System.",
+      "Consistent means the pack matches, but this computer has no trusted key to say who signed it: compare the key's fingerprint with the one Seal showed. If it says tampered, do not hand it over: seal again to a new folder.",
   },
 ];

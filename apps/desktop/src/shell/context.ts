@@ -1,8 +1,9 @@
 import { type JobRequest, jobOf } from "@aa/core";
 import { createContext, useContext } from "react";
+import { NEEDS_ENGAGEMENT } from "#src/shell/labels.ts";
 import type { AppState } from "#src/state/app-state.ts";
 import { type Blocked, blockedBy } from "#src/state/blocked.ts";
-import type { AppController, UiState } from "#src/state/controller.ts";
+import type { AppController, Screen, UiState } from "#src/state/controller.ts";
 import type { Settings } from "#src/state/settings.ts";
 import { useStore } from "#src/state/store.ts";
 
@@ -31,6 +32,12 @@ export function useBlocks(): (request: JobRequest) => Blocked | null {
 
 /** What keeps `request` from starting now, or null when nothing does. */
 export const useBlocked = (request: JobRequest): Blocked | null => useBlocks()(request);
+
+/** Whether a screen cannot be opened yet: it needs an engagement, and none is open. */
+export function useNeedsEngagement(): (screen: Screen) => boolean {
+  const open = useAppState((state) => state.engagement !== null);
+  return (screen) => !open && NEEDS_ENGAGEMENT.has(screen);
+}
 
 export const useSettings = <S>(select: (settings: Settings) => S): S =>
   useStore(useApp().settings, select);
