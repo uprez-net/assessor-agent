@@ -1,7 +1,7 @@
 import { aaError, err, type IsmId, type MapReport, ok, type Result } from "@aa/core";
 import { RULES } from "@aa/rules";
 import type { Command } from "@commander-js/extra-typings";
-import { engagementAgent, notAssessed } from "#src/agent/engagement.ts";
+import { engagementAgent, proposedBy } from "#src/agent/engagement.ts";
 import { renderMapText } from "#src/agent/render.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
@@ -41,8 +41,7 @@ export async function mapControls(
   if (!proposals.ok) return proposals;
   return ok({
     engagementId: opened.store.engagementId,
-    proposals: proposals.value,
-    ...notAssessed(ismIds.length, proposals.value),
+    ...proposedBy(step, proposals.value),
     engineRecord: [...run.value.engineRecord.rows],
   });
 }

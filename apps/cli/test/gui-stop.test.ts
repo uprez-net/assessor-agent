@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { GapsReport, IndexRebuildReport, IngestReport, MAX_EMBED_TEXTS, MapReport } from "@aa/core";
 import {
   embeddings,
@@ -48,7 +49,12 @@ async function ingested(pack: Record<string, string> = PACK) {
 }
 
 /** Runs an action, presses Stop once the model holds its last scripted call, and returns the result. */
-async function stopped(driver: GuiDriver, actionId: string, before: readonly Handler[]) {
+async function stopped(
+  driver: GuiDriver,
+  actionId: string,
+  before: readonly Handler[],
+  fields = {},
+) {
   const held = Promise.withResolvers<void>();
   const never = Promise.withResolvers<Response>();
   server.script(...before, () => {
@@ -56,7 +62,7 @@ async function stopped(driver: GuiDriver, actionId: string, before: readonly Han
     return never.promise;
   });
   const from = driver.events.length;
-  const run = driver.send({ request: "runAction", actionId, fields: {} });
+  const run = driver.send({ request: "runAction", actionId, fields });
   const ended = driver.next("done", (event) => event.requestId === run, from);
   await Promise.race([
     held.promise,
@@ -73,6 +79,7 @@ test("Stop ends a map at once: the proposals made stay, and the control cut shor
   const report = MapReport.parse(await stopped(driver, "map", [syntheticModel(true)]));
   expect(report.proposals.map((proposal) => proposal.status)).toEqual(["proposed"]);
   expect(report.notAssessed).toBeGreaterThan(0);
+  expect(report.engineRecord.at(-1)).toMatchObject({ status: "stopped" });
   const progress = driver.events.findLast((event) => event.event === "progress");
   expect(progress).toMatchObject({ done: 1, total: 1 + (report.notAssessed ?? 0) });
   const text = driver.events.findLast((event) => event.event === "output");
@@ -88,10 +95,13 @@ test("Stop ends a map at once: the proposals made stay, and the control cut shor
 
 test("Stop ends the model step of a gaps run and keeps the drafted requests", async () => {
   const { driver } = await ingested();
-  const report = GapsReport.parse(await stopped(driver, "gaps", []));
+  const out = join(dataRoot, "gaps.md");
+  const report = GapsReport.parse(await stopped(driver, "gaps", [], { out }));
   expect(report.proposals).toEqual([]);
   expect(report.notAssessed).toBeGreaterThan(0);
   expect(report.requests.length).toBeGreaterThan(0);
+  // The file says so too: its engine record is what shows which steps ran.
+  expect(await Bun.file(out).text()).toMatch(/Gap proposals.*stopped/);
 });
 
 test("Stop ends an index rebuild, saying how many chunks are left, and a search embeds them", async () => {

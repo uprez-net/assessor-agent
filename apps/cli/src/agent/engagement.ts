@@ -46,7 +46,16 @@ export interface EngagementAgent {
     name: string,
     pick: (rules: readonly RuleOutput[]) => IsmId[],
     onProgress?: AgentLoop["onProgress"],
-  ): ModelStep<Proposal[]>;
+  ): AgentStep;
+}
+
+/** The agent loop as a task's model step: `left` counts the controls a stop left with no proposal. */
+export type AgentStep = Required<ModelStep<Proposal[]>>;
+
+/** The proposals of a finished step, and how many controls a stop left, for a report. */
+export function proposedBy(step: AgentStep, proposals: Proposal[]) {
+  const left = step.left(proposals);
+  return { proposals, ...(left > 0 && { notAssessed: left }) };
 }
 
 /** Each file's kind of evidence, from the evidence register (FR-40), for the quality caps. */
@@ -61,10 +70,6 @@ function kindsOf(rules: readonly RuleOutput[], files: readonly EvidenceFile[]) {
     }),
   );
 }
-
-/** The report's count of controls a stopped run left without a proposal, when there are any. */
-export const notAssessed = (asked: number, proposals: readonly Proposal[]) =>
-  asked > proposals.length ? { notAssessed: asked - proposals.length } : {};
 
 export async function engagementAgent(
   opened: OpenEngagement,
@@ -104,24 +109,31 @@ export async function engagementAgent(
     controls: controls.value,
     keywordOnly: () => keywordOnly,
     sources,
-    step: (name, pick, onProgress) => ({
-      step: name,
-      engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
-      run: (rules) =>
-        assessControls(
-          {
-            llm: port,
-            sources: sources(rules),
-            log,
-            record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
-            clock: deps.clock,
-            model: endpoint.model,
-            ...(deps.parallel !== undefined && { parallel: deps.parallel }),
-            signal: deps.signal,
-            onProgress,
-          },
-          pick(rules),
-        ),
-    }),
+    step(name, pick, onProgress) {
+      let asked = 0;
+      return {
+        step: name,
+        engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
+        left: (proposals) => asked - proposals.length,
+        run: (rules) => {
+          const ismIds = pick(rules);
+          asked = ismIds.length;
+          return assessControls(
+            {
+              llm: port,
+              sources: sources(rules),
+              log,
+              record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
+              clock: deps.clock,
+              model: endpoint.model,
+              ...(deps.parallel !== undefined && { parallel: deps.parallel }),
+              signal: deps.signal,
+              onProgress,
+            },
+            ismIds,
+          );
+        },
+      };
+    },
   });
 }

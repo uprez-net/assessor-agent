@@ -1,14 +1,7 @@
-import {
-  type GapsReport,
-  type IsmId,
-  ok,
-  type PlainDate,
-  type Proposal,
-  type Result,
-} from "@aa/core";
-import type { ModelStep, RuleOutput } from "@aa/rules";
+import { type GapsReport, type IsmId, ok, type PlainDate, type Result } from "@aa/core";
+import type { RuleOutput } from "@aa/rules";
 import type { Command } from "@commander-js/extra-typings";
-import { engagementAgent, notAssessed } from "#src/agent/engagement.ts";
+import { type AgentStep, engagementAgent, proposedBy } from "#src/agent/engagement.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
 import {
@@ -49,17 +42,12 @@ export async function findGaps(
   deps: CommandDeps,
   { asOf, out, limit, onProgress }: GapsOptions,
 ): Promise<Result<GapsReport>> {
-  let step: ModelStep<Proposal[]> | undefined;
-  let asked = 0;
+  let step: AgentStep | undefined;
   if (limit !== undefined) {
     const agent = await engagementAgent(opened, deps);
     if (!agent.ok) return agent;
     const inScope = new Set(agent.value.controls.map((control) => control.ismId));
-    const pick = (rules: readonly RuleOutput[]) => {
-      const controls = gapControls(rules, inScope, limit);
-      asked = controls.length;
-      return controls;
-    };
+    const pick = (rules: readonly RuleOutput[]) => gapControls(rules, inScope, limit);
     step = agent.value.step("Gap proposals", pick, onProgress);
   }
   const run = await runGaps(opened, deps, asOf, step);
@@ -75,10 +63,9 @@ export async function findGaps(
     outputs: run.value.rules.map(outputJson),
     requests: draftedRequests(run.value.rules),
     engineRecord: [...run.value.engineRecord.rows],
-    ...(run.value.model?.ok === true && {
-      proposals: run.value.model.value,
-      ...notAssessed(asked, run.value.model.value),
-    }),
+    ...(step !== undefined &&
+      run.value.model !== undefined &&
+      proposedBy(step, run.value.model.value)),
     ...(exported.value === undefined ? {} : { exported: exported.value }),
   });
 }

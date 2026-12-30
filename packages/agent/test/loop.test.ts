@@ -238,6 +238,16 @@ describe("assessControl: gather, propose, verify, record", () => {
     expect(result.ok ? null : result.error.code).toBe("SECURITY_REFUSED");
   });
 
+  test("a stop does not hide that the model failed for every control it reached", async () => {
+    const down = aaError("INTERNAL_MODEL_UNAVAILABLE", "down");
+    const { loop, recorded } = fixtureLoop([{ error: down }], { tools: false });
+    const stop = new AbortController();
+    const signal = stop.signal;
+    const run = { ...loop, signal, onProgress: () => stop.abort() };
+    expect(await assessControls(run, [ISM, ISM])).toEqual({ ok: false, error: down });
+    expect(recorded.map((proposal) => proposal.status)).toEqual(["failed"]);
+  });
+
   test("a run stopped before it starts asks the model nothing", async () => {
     const { loop, model } = fixtureLoop([{ draft: GOOD }], { tools: false });
     const result = await assessControls({ ...loop, signal: AbortSignal.abort() }, [ISM]);

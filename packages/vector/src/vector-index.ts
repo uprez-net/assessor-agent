@@ -248,11 +248,18 @@ export async function openVectorIndex(
     return ok(wave);
   }
 
-  /** Checks the stored index has the header `expected`, or none, once emptied if asked to be. */
-  async function prepare(expected: VectorIndexHeader, fromEmpty: boolean): Promise<Result<void>> {
+  /**
+   * Checks the stored index has the header `expected`, or none, once emptied if asked to be. False
+   * when a stop came first: it is looked for just before the index is emptied, which is then left.
+   */
+  async function prepare(
+    expected: VectorIndexHeader,
+    options: SyncOptions,
+  ): Promise<Result<boolean>> {
     const fresh = await refresh();
     if (!fresh.ok) return fresh;
-    if (fromEmpty) {
+    if (options.signal?.aborted === true) return ok(false);
+    if (options.fromEmpty === true) {
       const cleared = store.vectorIndex.clear();
       if (!cleared.ok) return cleared;
       shared.emptied += 1;
@@ -260,7 +267,7 @@ export async function openVectorIndex(
       header = null;
       table.clear();
     }
-    return header !== null && !sameHeader(header, expected) ? err(INDEX_MISMATCH) : ok(undefined);
+    return header !== null && !sameHeader(header, expected) ? err(INDEX_MISMATCH) : ok(true);
   }
 
   /** Whether a search whose query `expected` describes may use the index loaded just now. */
@@ -307,8 +314,9 @@ export async function openVectorIndex(
     const held = vectorKey();
     if (!held.ok) return held;
     const key = held.value;
-    const ready = await shared.turns.run(() => prepare(expected, options.fromEmpty === true));
+    const ready = await shared.turns.run(() => prepare(expected, options));
     if (!ready.ok) return ready;
+    if (!ready.value) return ok(0);
     if (header === null) table = signTable(expected.dimensions / 8);
     const total = store.vectorIndex.unembeddedCount();
     if (!total.ok) return total;

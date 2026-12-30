@@ -200,7 +200,7 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
  * Runs the loop for each control in order, at most `loop.parallel` model requests at a time (one
  * by default), the proposals in the controls' order; stops at an error: no control starts after
  * one, and the first in the controls' order is returned (controls already running finish and
- * stay recorded). When the model call failed for every control, the failed proposals stay
+ * stay recorded). When the model call failed for every control assessed, the failed proposals stay
  * recorded and the first model error is returned, so the command says why and exits as that
  * error does. When `loop.signal` stops the run, the proposals made are returned: fewer than the
  * controls asked for.
@@ -232,6 +232,6 @@ export async function assessControls(
     if (one.value.modelError !== undefined) modelErrors.push(one.value.modelError);
   }
   const [first] = modelErrors;
-  if (first !== undefined && modelErrors.length === ismIds.length) return err(first);
+  if (first !== undefined && modelErrors.length === proposals.length) return err(first);
   return ok(proposals);
 }
