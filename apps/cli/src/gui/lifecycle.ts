@@ -27,7 +27,7 @@ const unlock = on<"unlock">(async (request, context) => {
   deps.prompter.hold(request.method === "recovery" ? "recovery" : "passphrase", request.secret);
   const method = UNLOCK_WITH[request.method];
   const unlocked = await unlockInto(
-    session.runner,
+    context.runner,
     context.options.dataRoot,
     request.engagementId,
     method,
@@ -74,7 +74,7 @@ const create = on<"createEngagement">(async (request, context) => {
   const { options } = request;
   await createWith(
     context.target("init"),
-    context.session.runner,
+    context.runner,
     context.options.dataRoot,
     { ...options, recovery: options.recovery },
     context.deps,
@@ -101,7 +101,7 @@ const destroy = on<"destroyEngagement">(async (request, context) => {
   const how = { recovery: request.recovery, publicKey: publicKey.value };
   const done = await destroyWith(
     context.target("destroy"),
-    context.session.runner,
+    context.runner,
     context.options.dataRoot,
     id,
     how,

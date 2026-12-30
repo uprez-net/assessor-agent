@@ -182,6 +182,7 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     lock: (reason = "manual") => session.later(() => lockThen(reason)),
     switchEngagement: () => session.later(switchNow),
     destroyEngagement: () => session.later(destroyNow),
+    othersRunning: session.othersRunning,
     showView,
     installUpdate(ready) {
       pending = ready;

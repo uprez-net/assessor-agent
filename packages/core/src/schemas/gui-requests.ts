@@ -102,7 +102,8 @@ export const GuiRequest = z.discriminatedUnion("request", [
   }),
   request("listActions", {}),
   request("runAction", { actionId: ActionId, fields: FieldValues }),
-  request("cancel", {}),
+  /** Stop: the job of request `job`, or every job that can stop. */
+  request("cancel", { job: GuiRequestId.optional() }),
   request("answerPrompt", { promptId: z.int().positive(), answer: GuiPromptAnswer }),
   request("ask", { question: z.string().max(100_000), asOf: PlainDate.optional() }),
   /** Clear conversation: the follow-up turns kept for the open engagement are dropped too. */
@@ -126,22 +127,3 @@ export const GuiRequest = z.discriminatedUnion("request", [
 ]);
 export type GuiRequest = z.infer<typeof GuiRequest>;
 export type GuiRequestKind = GuiRequest["request"];
-
-/**
- * Requests the sidecar takes while work runs: they answer, stop or steer the work in hand rather
- * than start their own, or, as `update.check`, touch no engagement. Every other request waits for no one: it is refused while work runs.
- */
-export const GUI_CONTROL_REQUESTS: ReadonlySet<GuiRequestKind> = new Set([
-  "cancel",
-  "answerPrompt",
-  "review.decide",
-  "review.details",
-  "review.close",
-  "activity",
-  "clearConversation",
-  "update.check",
-  "setIdleMinutes",
-  "setAssessor",
-  "lock",
-  "shutdown",
-]);

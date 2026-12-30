@@ -1,5 +1,5 @@
 import {
-  GUI_CONTROL_REQUESTS,
+  GUI_REQUEST_JOBS,
   type GuiEvent,
   type GuiEventOf,
   GuiEvent as GuiEventSchema,
@@ -91,7 +91,7 @@ export class EngineClient {
   /** Sends `request`; resolves with what it caused once the sidecar says it is done. */
   request(request: Request): Promise<Reply> {
     const send = () => this.#send(request);
-    if (GUI_CONTROL_REQUESTS.has(request.request)) return send();
+    if (GUI_REQUEST_JOBS[request.request] === null) return send();
     const next = this.#queue.then(send, send);
     this.#queue = next;
     return next;

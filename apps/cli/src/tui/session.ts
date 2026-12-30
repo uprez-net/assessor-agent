@@ -3,7 +3,7 @@ import type { ShellStore } from "@aa/ui";
 import { type IdleTimer, startIdleTimer } from "#src/engagement/idle.ts";
 import { closeEngagement, type OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
-import type { ActionContext, AppControls, ResultSink, Work } from "#src/tui/action.ts";
+import type { ActionContext, AppControls, ReportTarget, Work } from "#src/tui/action.ts";
 import { stagedDeps } from "#src/tui/deps.ts";
 import { type WorkRunner, workRunner } from "#src/tui/work.ts";
 
@@ -23,10 +23,13 @@ export interface SessionHooks {
   onLockAt(lockAt: number | null): void;
 }
 
-export interface SessionOptions {
-  readonly store: ShellStore;
-  /** The command dependencies of the front end: its prompter and where warnings go. */
+/** Where one piece of work shows, and the command dependencies that go with it. */
+export interface SessionView extends ReportTarget {
+  /** The front end's: its prompter and where warnings go. */
   readonly deps: CommandDeps;
+}
+
+export interface SessionOptions extends SessionView {
   readonly dataRoot: string;
   readonly idleMinutes: number;
   readonly timer: TimerPort;
@@ -35,23 +38,30 @@ export interface SessionOptions {
 }
 
 /**
- * One engagement held open behind the idle lock, and one piece of work at a time: what the
- * terminal app (P12) and the desktop sidecar (P14-T2) share. Lock, switch, destroy and quit wait
- * for the work in hand to end (`later`), so work is never cut off by its own request, and work
- * never locks under itself: the idle wait starts again until it ends.
+ * One engagement held open behind the idle lock, and the work on it: what the terminal app (P12),
+ * which runs one piece at a time, and the desktop sidecar (P14-T2), which runs jobs side by side
+ * (#302), share. Lock, switch, destroy and quit wait for all of it to end (`later`), so work is
+ * never cut off by its own request or another's, and work never locks under itself: the idle wait
+ * starts again until it ends.
  */
 export interface Session {
   opened(): OpenEngagement | null;
   /** The engagement's name, from its encrypted row, while it is open. */
   name(): string | null;
-  /** Runs one piece of work; what waited for it (`later`) runs once it has ended. */
+  /** Runs one piece of work in the session's own view (`runnerIn`). */
   readonly runner: WorkRunner;
+  /** A runner whose work shows in `store`; what waits (`later`) runs once all work has ended. */
+  runnerIn(store: ShellStore): WorkRunner;
+  /** Whether other work runs, asked by work in hand. */
+  othersRunning(): boolean;
   /** Holds `engagement` open and arms the idle lock. */
   enter(engagement: OpenEngagement, name: string): void;
   /** Drops the session: dialogs cancelled, the lock audited, the keys dropped. Its id, or null. */
   lockNow(reason: LockReason): Promise<string | null>;
   /** Runs `step` now, or once the work in hand has ended. */
   later(step: () => Promise<void>): void;
+  /** True while a `later` step waits: no new work should start. */
+  waiting(): boolean;
   /** Input from the assessor: the idle lock's wait starts again. */
   touch(): void;
   idleMinutes(): number;
@@ -61,13 +71,14 @@ export interface Session {
   readonly remembered: Map<string, string>;
   /** Why new work may not start now (`BUSY`, `NEEDS_ENGAGEMENT`), or null when it may. */
   refusal(needsEngagement: boolean): string | null;
-  /** What an action is given for one piece of work. */
-  contextFor(work: Work, app: AppControls, results?: ResultSink): ActionContext;
+  /** What an action is given for one piece of work, shown in `view` (the session's by default). */
+  contextFor(work: Work, app: AppControls, view?: SessionView): ActionContext;
 }
 
 export function createSession(options: SessionOptions): Session {
-  const { store, deps, hooks, now } = options;
-  const base = workRunner(store, now);
+  const { store, hooks, now } = options;
+  const active = new Set<WorkRunner>();
+  const running = () => active.size > 0;
   const remembered = new Map<string, string>();
   let minutes = options.idleMinutes;
   let opened: OpenEngagement | null = null;
@@ -86,28 +97,35 @@ export function createSession(options: SessionOptions): Session {
   };
   const armIdle = () => {
     stopIdle();
-    idle = startIdleTimer(
-      minutes,
-      () => (base.running() ? armIdle() : hooks.onIdle()),
-      options.timer,
-    );
+    idle = startIdleTimer(minutes, () => (running() ? armIdle() : hooks.onIdle()), options.timer);
     refreshLock();
   };
 
-  async function run(title: string, cancellable: boolean, body: Parameters<WorkRunner["run"]>[2]) {
-    await base.run(title, cancellable, body);
-    idle?.touch();
-    if (idle !== null) refreshLock();
-    const next = afterWork;
-    afterWork = null;
-    if (next !== null) await next();
+  function runnerIn(view: ShellStore): WorkRunner {
+    const base = workRunner(view, now);
+    return {
+      running: base.running,
+      cancel: base.cancel,
+      async run(title, cancellable, body) {
+        active.add(base);
+        await base.run(title, cancellable, body);
+        active.delete(base);
+        idle?.touch();
+        if (idle !== null) refreshLock();
+        if (running()) return;
+        const next = afterWork;
+        afterWork = null;
+        if (next !== null) await next();
+      },
+    };
   }
-  const runner: WorkRunner = { running: base.running, cancel: base.cancel, run };
 
   return {
     opened: () => opened,
     name: () => name,
-    runner,
+    runner: runnerIn(store),
+    runnerIn,
+    othersRunning: () => active.size > 1,
     enter(engagement, engagementName) {
       opened = engagement;
       name = engagementName;
@@ -126,9 +144,10 @@ export function createSession(options: SessionOptions): Session {
       return current.manifest.id;
     },
     later(step) {
-      if (base.running()) afterWork = step;
+      if (running()) afterWork = step;
       else void step();
     },
+    waiting: () => afterWork !== null,
     touch() {
       idle?.touch();
       if (idle !== null && now() - lastLockRefresh >= LOCK_REFRESH_MS) refreshLock();
@@ -140,14 +159,15 @@ export function createSession(options: SessionOptions): Session {
     },
     remembered,
     refusal(needsEngagement) {
-      if (base.running()) return BUSY;
+      if (running()) return BUSY;
       if (needsEngagement && opened === null) return NEEDS_ENGAGEMENT;
       return null;
     },
-    contextFor: (work, app, results) => ({
-      store,
-      results,
-      deps: stagedDeps(deps, work),
+    contextFor: (work, app, view = options) => ({
+      store: view.store,
+      results: view.results,
+      failures: view.failures,
+      deps: stagedDeps(view.deps, work),
       dataRoot: options.dataRoot,
       opened,
       work,

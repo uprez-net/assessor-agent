@@ -15,6 +15,8 @@ import { UpdateReport } from "#src/schemas/update.ts";
  * its stdout. Text in them was made safe for display by the sidecar, as the CLI does for a
  * terminal. No event ever carries a passphrase, an API key or a data key; the one secret that
  * goes the other way is the recovery code of a new engagement, inside `init`'s result, shown once.
+ * Jobs run side by side (#302): `requestId` on work, its stages and progress, its prompts, output
+ * and notices names the request whose job they belong to.
  */
 
 /** How a line reads: plain, or marked for its meaning (never by colour alone). */

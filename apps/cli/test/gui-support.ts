@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { fixtureAssets } from "@aa/controls/testing";
 import {
   type EngagementId,
+  type FieldValues,
   GuiEvent,
   type GuiEventKind,
   type GuiEventOf,
@@ -11,6 +12,7 @@ import {
   memoryKeyStore,
   type TimerPort,
 } from "@aa/core";
+import type { Handler, MockModelServer } from "@aa/llm/testing";
 import { buildProgram, type ProgramDeps } from "#src/program.ts";
 import { nonInteractivePrompter } from "#src/prompt/prompter.ts";
 import { NAME, PASSPHRASE, type World } from "./engagement-support.ts";
@@ -130,6 +132,29 @@ export function startGui(deps: Partial<ProgramDeps>, dataRoot: string): GuiDrive
     },
     ended,
   };
+}
+
+/** Starts an action and waits until the model holds the call after `before`; `release` lets it go. */
+export async function heldRun(
+  driver: GuiDriver,
+  server: MockModelServer,
+  actionId: string,
+  { before = [], fields = {} }: { before?: readonly Handler[]; fields?: FieldValues } = {},
+) {
+  const held = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<Response>();
+  server.script(...before, () => {
+    held.resolve();
+    return answer.promise;
+  });
+  const from = driver.events.length;
+  const id = driver.send({ request: "runAction", actionId, fields });
+  const ended = driver.next("done", (event) => event.requestId === id, from);
+  await Promise.race([
+    held.promise,
+    ended.then(() => Promise.reject(new Error("it ended before the model was asked"))),
+  ]);
+  return { id, from, ended, release: () => answer.resolve(new Response()) };
 }
 
 /** The result of `actionId` among `events`, as `--json` prints it. */

@@ -9,6 +9,7 @@ export * from "#src/embedding-profiles.ts";
 export * from "#src/entry-path.ts";
 export * from "#src/errors.ts";
 export * from "#src/fields.ts";
+export * from "#src/gui-jobs.ts";
 export * from "#src/ids.ts";
 export * from "#src/json.ts";
 export * from "#src/kdf-params.ts";

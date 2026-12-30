@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { GapsReport, IndexRebuildReport, IngestReport, MAX_EMBED_TEXTS, MapReport } from "@aa/core";
+import {
+  type FieldValues,
+  GapsReport,
+  IndexRebuildReport,
+  IngestReport,
+  MAX_EMBED_TEXTS,
+  MapReport,
+} from "@aa/core";
 import {
   embeddings,
   type Handler,
@@ -11,7 +18,14 @@ import {
 } from "@aa/llm/testing";
 import { tempDataRoot } from "@aa/store/testing";
 import { auditTrail } from "./engagement-support.ts";
-import { createAndUnlock, type GuiDriver, guiWorld, resultOf, startGui } from "./gui-support.ts";
+import {
+  createAndUnlock,
+  type GuiDriver,
+  guiWorld,
+  heldRun,
+  resultOf,
+  startGui,
+} from "./gui-support.ts";
 import { evidencePack } from "./ingest-support.ts";
 import { PACK } from "./rules-support.ts";
 
@@ -48,29 +62,17 @@ async function ingested(pack: Record<string, string> = PACK) {
   return { driver, world, id, chunks };
 }
 
-/** Runs an action, presses Stop once the model holds its last scripted call, and returns the result. */
+/** Runs an action, presses Stop once the model holds the call after `before`, and returns the result. */
 async function stopped(
   driver: GuiDriver,
   actionId: string,
   before: readonly Handler[],
-  fields = {},
+  fields: FieldValues = {},
 ) {
-  const held = Promise.withResolvers<void>();
-  const never = Promise.withResolvers<Response>();
-  server.script(...before, () => {
-    held.resolve();
-    return never.promise;
-  });
-  const from = driver.events.length;
-  const run = driver.send({ request: "runAction", actionId, fields });
-  const ended = driver.next("done", (event) => event.requestId === run, from);
-  await Promise.race([
-    held.promise,
-    ended.then(() => Promise.reject(new Error("it ended before Stop was pressed"))),
-  ]);
+  const { from, ended, release } = await heldRun(driver, server, actionId, { before, fields });
   await driver.request({ request: "cancel" });
   await ended;
-  never.resolve(new Response());
+  release();
   return resultOf(driver.events.slice(from), actionId);
 }
 

@@ -40,9 +40,17 @@ interface Pending {
   readonly resolve: (answer: DialogAnswer) => void;
 }
 
-export function createShellStore(initial: Partial<ShellState> = {}): ShellStore {
+const counter = () => {
+  let last = 0;
+  return () => ++last;
+};
+
+/** `nextId` numbers its entries and dialogs: stores drawn as one share it. */
+export function createShellStore(
+  initial: Partial<ShellState> = {},
+  nextId: () => number = counter(),
+): ShellStore {
   let state: ShellState = { ...emptyState(), ...initial };
-  let nextId = 1;
   const listeners = new Set<() => void>();
   const queue: Pending[] = [];
   let showing: { readonly id: number; readonly resolve: (answer: DialogAnswer) => void } | null =
@@ -61,7 +69,7 @@ export function createShellStore(initial: Partial<ShellState> = {}): ShellStore 
       set({ dialog: null });
       return;
     }
-    const id = nextId++;
+    const id = nextId();
     showing = { id, resolve: next.resolve };
     set({ dialog: { ...next.dialog, id } as ShellState["dialog"] });
   };
@@ -70,7 +78,7 @@ export function createShellStore(initial: Partial<ShellState> = {}): ShellStore 
     get: () => state,
     set,
     append(entry) {
-      const id = nextId++;
+      const id = nextId();
       set((s) => ({ entries: [...s.entries, { ...entry, id } as Entry].slice(-MAX_ENTRIES) }));
       return id;
     },

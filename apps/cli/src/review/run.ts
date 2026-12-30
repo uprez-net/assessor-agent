@@ -52,7 +52,12 @@ export const assessorName = (name: string): Result<string> => {
 export async function runReview(
   opened: OpenEngagement,
   deps: CommandDeps,
-  review: { readonly assessor: string; readonly idleMinutes: number },
+  review: {
+    readonly assessor: string;
+    readonly idleMinutes: number;
+    /** Whether work runs beside the review, which the idle lock waits for (#302). */
+    readonly othersRunning?: () => boolean;
+  },
 ): Promise<Result<ReviewSummary>> {
   const items = await reviewItems(opened, deps);
   if (!items.ok) return items;
@@ -62,13 +67,12 @@ export async function runReview(
   let decisions = 0;
   const locked = new AbortController();
   let idleLock: Promise<unknown> = Promise.resolve();
-  const idle = startIdleTimer(
-    review.idleMinutes,
-    () => {
-      idleLock = closeEngagement(opened, "idle").finally(() => locked.abort());
-    },
-    deps.timer,
-  );
+  const armIdle = () => startIdleTimer(review.idleMinutes, onIdle, deps.timer);
+  const onIdle = () => {
+    if (review.othersRunning?.() === true) idle = armIdle();
+    else idleLock = closeEngagement(opened, "idle").finally(() => locked.abort());
+  };
+  let idle = armIdle();
   const { reviewTerminal: terminal } = deps;
   await terminal.show({
     title: opened.store.engagementId,

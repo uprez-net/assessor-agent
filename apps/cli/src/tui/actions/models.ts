@@ -29,6 +29,7 @@ export const chooseModel: TuiAction = {
 
 const listModels: TuiAction = {
   id: "model-list",
+  lane: "beside",
   title: "Show the models in force",
   group: GROUP,
   slash: "models",
@@ -41,6 +42,7 @@ const listModels: TuiAction = {
 
 const testModel: TuiAction = {
   id: "model-test",
+  lane: "beside",
   title: "Try the chat model with one tiny synthetic prompt",
   group: GROUP,
   slash: "model-test",
@@ -56,6 +58,7 @@ const testModel: TuiAction = {
 
 const tierDefaults: TuiAction = {
   id: "model-defaults",
+  lane: "beside",
   title: "Show the recommended model per hardware tier",
   group: GROUP,
   slash: "model-defaults",
