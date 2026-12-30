@@ -3,7 +3,9 @@ import {
   type CallValues,
   type ConnectorCall,
   type ConnectorTable,
-  callUrl,
+  callRequest,
+  NOT_SET,
+  type OutgoingRequest,
 } from "#src/connectors/calls.ts";
 import { type GetProblems, guardedGet, USER_AGENT } from "#src/guarded-get.ts";
 import { authHeaders } from "#src/provider-registry.ts";
@@ -19,8 +21,17 @@ const isRateLimit = (status: number, headers: Headers, body: string) =>
       headers.get("x-ratelimit-remaining") === "0" ||
       /\brate limit/i.test(body)));
 
+const rateLimited = (provider: string) =>
+  aaError(
+    "INTERNAL_CONNECTOR_LIMITED",
+    `${provider} is limiting requests for this key; try again later`,
+  );
+
 /** Each way a call can fail, in fixed words that hold the provider's name and nothing it sent. */
-function problemsOf(provider: string, statuses: ConnectorCall["statuses"] = {}): GetProblems {
+function problemsOf(
+  { provider, refusal }: ConnectorTable,
+  statuses: ConnectorCall["statuses"] = {},
+): GetProblems {
   const failed = (message: string) => aaError("INTERNAL_CONNECTOR_FAILED", message);
   return {
     unreachable: failed(`${provider} could not be reached; check the connection and try again`),
@@ -36,16 +47,16 @@ function problemsOf(provider: string, statuses: ConnectorCall["statuses"] = {}):
     status: (status, headers, body) => {
       const known = statuses[status];
       if (known !== undefined) return known;
-      if (isRateLimit(status, headers, body)) {
-        return failed(`${provider} is limiting requests for this key; try again later`);
-      }
-      if (status === 401) {
+      const about = refusal?.(status, body);
+      if (about === "not-set") return NOT_SET;
+      if (about === "limit" || isRateLimit(status, headers, body)) return rateLimited(provider);
+      if (about === "key" || (about === undefined && status === 401)) {
         return aaError(
           "USER_KEY_REFUSED",
           `${provider} did not accept the key; it may be wrong, expired or revoked`,
         );
       }
-      if (status === 403) {
+      if (about === "access" || status === 403) {
         return aaError("USER_ACCESS_REFUSED", `The key has no access to this in ${provider}`);
       }
       if (status === 404) {
@@ -65,10 +76,22 @@ export interface ConnectorReply {
   readonly headers: Headers;
 }
 
+/** The headers that prove who asks, made for one request and sent with it alone. */
+export type Authorise = (
+  request: OutgoingRequest,
+) => Promise<Result<Readonly<Record<string, string>>>>;
+
+/** Signs in with the key itself, as most providers do. */
+export const bearer =
+  (key: ApiKey): Authorise =>
+  async () =>
+    ok(authHeaders("bearer", key.reveal()));
+
 export interface ConnectorRequest<Name extends string> {
   readonly call: Name;
   readonly values: CallValues;
-  readonly key: ApiKey;
+  /** Absent for the one call that needs no sign-in: asking for a token. */
+  readonly authorise?: Authorise | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly silenceMs?: number | undefined;
 }
@@ -82,21 +105,24 @@ export async function connectorGet<Name extends string>(
   table: ConnectorTable<Name>,
   request: ConnectorRequest<Name>,
 ): Promise<Result<ConnectorReply>> {
-  const url = callUrl(table, request.call, request.values);
-  if (!url.ok) return url;
+  const made = callRequest(table, request.call, request.values);
+  if (!made.ok) return made;
+  const signed = (await request.authorise?.(made.value)) ?? ok({});
+  if (!signed.ok) return signed;
   const { maxBytes, statuses }: ConnectorCall = table.calls[request.call];
   const pieces: Uint8Array[] = [];
   const answered = await guardedGet(
     {
-      url: url.value,
-      headers: { ...table.headers, ...USER_AGENT },
-      secretHeaders: authHeaders("bearer", request.key.reveal()),
+      url: made.value.url,
+      body: made.value.body,
+      headers: { ...made.value.headers, ...USER_AGENT },
+      secretHeaders: signed.value,
       maxBytes,
       signal: request.signal,
       silenceMs: request.silenceMs,
       write: (piece) => void pieces.push(piece),
     },
-    problemsOf(table.provider, statuses),
+    problemsOf(table, statuses),
   );
   return answered.ok ? ok({ bytes: Buffer.concat(pieces), headers: answered.value }) : answered;
 }

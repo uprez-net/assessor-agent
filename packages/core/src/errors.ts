@@ -35,6 +35,7 @@ export const AaErrorCode = z.enum([
   "INTERNAL_MODEL_REPLY_INVALID",
   "INTERNAL_UPDATE_FAILED",
   "INTERNAL_CONNECTOR_FAILED",
+  "INTERNAL_CONNECTOR_LIMITED",
 ] as const satisfies readonly `${ErrorGroup}_${string}`[]);
 export type AaErrorCode = z.infer<typeof AaErrorCode>;
 

@@ -6,7 +6,7 @@ import {
   GITHUB_CALLS,
   MAX_DOCUMENT_BYTES,
 } from "#src/connectors/github/table.ts";
-import { type ConnectorReply, connectorGet } from "#src/connectors/request.ts";
+import { bearer, type ConnectorReply, connectorGet } from "#src/connectors/request.ts";
 
 const PER_PAGE = 100;
 /** The most pages of repositories listed; a name can be typed for one past them. */
@@ -107,7 +107,12 @@ export const isLfsPointer = (bytes: Uint8Array): boolean =>
 /** Reads GitHub with `key`, through the calls of `GITHUB_CALLS` and no others. */
 export function githubReader({ key, signal }: GithubReaderOptions): GithubReader {
   const send = (call: keyof typeof GITHUB_CALLS.calls, values: CallValues) =>
-    connectorGet<keyof typeof GITHUB_CALLS.calls>(GITHUB_CALLS, { call, values, key, signal });
+    connectorGet<keyof typeof GITHUB_CALLS.calls>(GITHUB_CALLS, {
+      call,
+      values,
+      authorise: bearer(key),
+      signal,
+    });
   const get = async <S extends z.ZodType>(
     schema: S,
     call: keyof typeof GITHUB_CALLS.calls,

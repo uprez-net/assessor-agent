@@ -1,7 +1,7 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
 import fc from "fast-check";
-import { type CallValues, type ConnectorTable, callUrl } from "#src/connectors/calls.ts";
-import { connectorGet } from "#src/connectors/request.ts";
+import { type CallValues, type ConnectorTable, callRequest } from "#src/connectors/calls.ts";
+import { bearer, connectorGet } from "#src/connectors/request.ts";
 import { PLANTED_KEY, plantedKey } from "../client-fixture.ts";
 import { routeHostedTo } from "../hosted-route.ts";
 
@@ -13,6 +13,18 @@ const TABLE = {
   calls: {
     file: { path: "/repos/{owner}/{repo}/files/{path}", query: ["ref"], maxBytes: 100 },
     me: { path: "/me", maxBytes: 100 },
+    list: {
+      path: "/list",
+      fixedQuery: { version: "1" },
+      headers: { "x-operation": "List" },
+      post: { values: ["after"] },
+      maxBytes: 100,
+    },
+    form: {
+      path: "/",
+      post: { form: true, fixed: { Action: "List" }, values: ["Marker"] },
+      maxBytes: 100,
+    },
   },
 } as const satisfies ConnectorTable;
 
@@ -25,7 +37,7 @@ function provider(fetch: (request: Request) => Response | Promise<Response>): st
 
 const FILE = { owner: "o", repo: "r", path: "docs/a b.md", ref: "main" };
 const get = (extra: { signal?: AbortSignal; silenceMs?: number } = {}) =>
-  connectorGet(TABLE, { call: "file", values: FILE, key: plantedKey(), ...extra });
+  connectorGet(TABLE, { call: "file", values: FILE, authorise: bearer(plantedKey()), ...extra });
 const errorOf = async (run: ReturnType<typeof get>) => {
   const result = await run;
   if (result.ok) throw new Error("expected a refusal");
@@ -34,11 +46,27 @@ const errorOf = async (run: ReturnType<typeof get>) => {
 
 describe("the address of a connector's call", () => {
   test("is built from the table, with every value encoded", () => {
-    expect(callUrl(TABLE, "file", FILE)).toEqual({
+    expect(callRequest(TABLE, "file", FILE)).toEqual({
       ok: true,
-      value: "https://api.example.test/repos/o/r/files/docs%2Fa%20b.md?ref=main",
+      value: {
+        method: "GET",
+        url: "https://api.example.test/repos/o/r/files/docs%2Fa%20b.md?ref=main",
+        headers: TABLE.headers,
+      },
     });
-    expect(callUrl(TABLE, "me", {})).toEqual({ ok: true, value: "https://api.example.test/me" });
+    expect(callRequest(TABLE, "list", { after: 2 })).toEqual({
+      ok: true,
+      value: {
+        method: "POST",
+        url: "https://api.example.test/list?version=1",
+        headers: { ...TABLE.headers, "content-type": "application/json", "x-operation": "List" },
+        body: JSON.stringify({ after: 2 }),
+      },
+    });
+    const form = callRequest(TABLE, "form", { Marker: "a&b=c", Action: "Delete" });
+    expect(form.ok ? "ok" : form.error.code).toBe("SECURITY_CONNECTOR_REFUSED");
+    const allowed = callRequest(TABLE, "form", { Marker: "a&b=c" });
+    expect(allowed.ok && allowed.value.body).toBe("Marker=a%26b%3Dc&Action=List");
   });
 
   test("never leaves its own path or host, whatever the values are", () => {
@@ -48,9 +76,9 @@ describe("the address of a connector's call", () => {
     );
     fc.assert(
       fc.property(value, value, value, value, (owner, repo, path, ref) => {
-        const url = callUrl(TABLE, "file", { owner, repo, path, ref });
+        const url = callRequest(TABLE, "file", { owner, repo, path, ref });
         if (!url.ok) return;
-        const parsed = new URL(url.value);
+        const parsed = new URL(url.value.url);
         expect(parsed.origin).toBe(TABLE.origin);
         expect(parsed.hash).toBe("");
         const parts = parsed.pathname.split("/").map(decodeURIComponent);
@@ -71,13 +99,13 @@ describe("the address of a connector's call", () => {
     ["half a character", "file", { ...FILE, path: "\ud800" }],
     ["a query the call does not list", "file", { ...FILE, method: "DELETE" }],
   ])("refuses %s", (_, name, values) => {
-    const url = callUrl<string>(TABLE, name, values);
+    const url = callRequest<string>(TABLE, name, values);
     expect(url.ok ? "ok" : url.error.code).toBe("SECURITY_CONNECTOR_REFUSED");
   });
 
   test("refuses a table that is not https", () => {
     const plain = { ...TABLE, origin: "http://api.example.test" as "https://x" };
-    expect(callUrl(plain, "me", {}).ok).toBe(false);
+    expect(callRequest(plain, "me", {}).ok).toBe(false);
   });
 });
 
@@ -108,7 +136,7 @@ describe("a connector's request", () => {
     const refused = await connectorGet<string>(TABLE, {
       call: "delete",
       values: {},
-      key: plantedKey(),
+      authorise: bearer(plantedKey()),
     });
     expect(refused.ok).toBe(false);
     expect(asked).toEqual([]);
@@ -129,9 +157,9 @@ describe("a connector's request", () => {
     [401, {}, "USER_KEY_REFUSED", "wrong, expired or revoked"],
     [403, {}, "USER_ACCESS_REFUSED", "no access"],
     [404, {}, "USER_NOT_FOUND", "no such item"],
-    [429, {}, "INTERNAL_CONNECTOR_FAILED", "limiting"],
-    [403, { "retry-after": "60" }, "INTERNAL_CONNECTOR_FAILED", "limiting"],
-    [403, { "x-ratelimit-remaining": "0" }, "INTERNAL_CONNECTOR_FAILED", "limiting"],
+    [429, {}, "INTERNAL_CONNECTOR_LIMITED", "limiting"],
+    [403, { "retry-after": "60" }, "INTERNAL_CONNECTOR_LIMITED", "limiting"],
+    [403, { "x-ratelimit-remaining": "0" }, "INTERNAL_CONNECTOR_LIMITED", "limiting"],
     [500, {}, "INTERNAL_CONNECTOR_FAILED", "status 500"],
   ])("status %p %p is %p, and never quotes the answer", async (status, headers, code, words) => {
     provider(() => new Response("SERVER WORDS", { status, headers }));
@@ -146,7 +174,7 @@ describe("a connector's request", () => {
     const words = "You have exceeded a secondary rate limit. Please wait a few minutes.";
     provider(() => Response.json({ message: words }, { status: 403 }));
     const error = await errorOf(get());
-    expect(error.code).toBe("INTERNAL_CONNECTOR_FAILED");
+    expect(error.code).toBe("INTERNAL_CONNECTOR_LIMITED");
     expect(error.message).not.toContain("secondary");
   });
 
