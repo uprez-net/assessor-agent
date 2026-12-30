@@ -1,6 +1,9 @@
 import { REDACTED } from "#src/log-fields.ts";
 
-/** Stands where a password would be and is none: `[redacted]`, `${NAME}`, `{{name}}`, `$NAME`, `***`. */
+/**
+ * Stands where a password would be and is none: `[redacted]`, `${NAME}`, `{{name}}`, `$NAME`, `***`.
+ * Its users heed letter case, so a password such as `$ecret` is not taken for a `$NAME`.
+ */
 const PLACEHOLDER = String.raw`\[redacted\]|\$?\{{1,2}[^{}\s]{0,64}\}{1,2}|\$[A-Z_]{1,64}\b|\*+`;
 
 /**
@@ -8,16 +11,16 @@ const PLACEHOLDER = String.raw`\[redacted\]|\$?\{{1,2}[^{}\s]{0,64}\}{1,2}|\$[A-
  * where it holds a raw `/`, `?` or `#`, up to the first `@`. Not a port (`host:8443/a@b`).
  */
 const URL_PASSWORD = new RegExp(
-  String.raw`(?<=\b[a-z][a-z0-9+.-]{1,30}://[^\s:/?#@"'<>[]{0,128}:)` +
+  String.raw`(?<=\b[A-Za-z][A-Za-z0-9+.-]{1,30}://[^\s:/?#@"'<>[]{0,128}:)` +
     String.raw`(?!\d{1,5}[/?#,;|)\]}]|(?:${PLACEHOLDER})@)` +
     String.raw`(?:[^\s/?#"'<>]{1,4096}|[^\s"'<>]{1,256}?)(?=@)`,
-  "gi",
+  "g",
 );
 
 /** The password among a connection string's other settings (`Server=db;Password=…;`, `?password=…`). */
 const CONNECTION_PASSWORD = new RegExp(
-  String.raw`(?<=[;?&]\s{0,4}(?:password|pwd)=)(?!(?:${PLACEHOLDER})(?:[;&\s"']|$))[^;&\s"']{1,256}`,
-  "gi",
+  String.raw`(?<=[;?&]\s{0,4}(?:[Pp]assword|PASSWORD|[Pp]wd|PWD)=)(?!(?:${PLACEHOLDER})(?:[;&\s"']|$))[^;&\s"']{1,256}`,
+  "g",
 );
 
 /**

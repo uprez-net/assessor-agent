@@ -128,6 +128,7 @@ describe("secrets known by what is around them", () => {
     ["postgres://app:PLANTED:pw@db:5432/x", `postgres://app:${REDACTED}@db:5432/x`],
     ["redis://:PLANTED@cache", `redis://:${REDACTED}@cache`],
     ["postgres://app:PL@NT3D@db:5432/x", `postgres://app:${REDACTED}@db:5432/x`],
+    ["postgres://app:$ecret@db", `postgres://app:${REDACTED}@db`],
     ["postgres://app:PLAN/TED@db", `postgres://app:${REDACTED}@db`],
     ["postgres://app:PLANTED@db/x?to=a@b", `postgres://app:${REDACTED}@db/x?to=a@b`],
     [`https://x:${"PLANTED0".repeat(100)}@github.com/o`, `https://x:${REDACTED}@github.com/o`],
