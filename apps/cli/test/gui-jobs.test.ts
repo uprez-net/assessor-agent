@@ -68,6 +68,8 @@ describe("while a map runs in the background", () => {
     expect(resultOf(added, "memory-add")).toBeDefined();
     const works = driver.events.slice(from).filter((event) => event.event === "work");
     expect(new Set(works.map((event) => event.requestId)).size).toBe(3);
+    // Each says what it may run beside, so the app can tell which buttons to turn off.
+    expect(works.map((event) => event.job?.lane)).toEqual(["beside", "beside", "beside"]);
     // Nothing they did ended the map, or was said in its name.
     expect(driver.events.slice(from).some((event) => event.requestId === map.id)).toBe(false);
 
@@ -174,10 +176,7 @@ test("two jobs ask at once, and each answer goes to its own", async () => {
 
 describe("what may run beside what", () => {
   test("only actions known to be safe beside others are; the rest run alone", () => {
-    const lanes = Map.groupBy(TUI_ACTIONS, ({ lane = "alone" }) =>
-      typeof lane === "function" ? "by its fields" : lane,
-    );
-    expect(lanes.get("by its fields")?.map(({ id }) => id)).toEqual(["rfi-add"]);
+    const lanes = Map.groupBy(TUI_ACTIONS, ({ lane = "alone" }) => lane);
     const ids = (lane: "background" | "alone") =>
       lanes
         .get(lane)

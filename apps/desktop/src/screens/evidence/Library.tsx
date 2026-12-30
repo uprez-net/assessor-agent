@@ -6,7 +6,7 @@ import { lookReason, typeWords } from "#src/screens/evidence/library.ts";
 
 /**
  * The Evidence library (P14-T8): every stored file, with search, sort and the column chooser;
- * the items the last ingest added are marked "New". Opening a row shows its chunks.
+ * the items added since the screen was opened are marked "New". Opening a row shows its chunks.
  */
 export function Library({
   items,

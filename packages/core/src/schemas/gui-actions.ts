@@ -103,10 +103,31 @@ export const ActionSpec = z
   .readonly();
 export type ActionSpec = z.infer<typeof ActionSpec>;
 
-/** An action as the desktop sidecar lists it: with whether it needs an engagement and can stop. */
+/**
+ * What a job may run beside in the desktop app (#302):
+ *
+ * - `background`: long work (ingest, map, gaps, an index rebuild), one at a time.
+ * - `beside`: reading, asking, deciding and noting, beside background work and each other.
+ * - `alone`: work that changes what the rest relies on, or needs the engagement still (settings,
+ *   an export, a seal, an unlock).
+ */
+export const JobLane = z.enum(["background", "beside", "alone"]);
+export type JobLane = z.infer<typeof JobLane>;
+
+/** Jobs that share a `turn` never run together, such as two questions of one conversation. */
+export const GuiJob = z.strictObject({ lane: JobLane, turn: ActionId.optional() }).readonly();
+export type GuiJob = z.infer<typeof GuiJob>;
+
+/** An action as the desktop sidecar lists it: what it needs, what it runs beside, if it can stop. */
 export const GuiActionSpec = z
   .strictObject({
     ...ActionSpec.unwrap().shape,
+    /** `alone` when not said. */
+    lane: JobLane.optional(),
+    /** Its own id when not said. */
+    turn: ActionId.optional(),
+    /** The switch that makes it background work when on. */
+    backgroundIf: FieldName.optional(),
     /** False when the action needs no engagement open (doctor, controls list). */
     engagement: z.boolean(),
     /** True when Stop ends it after the step in hand (ingest). */

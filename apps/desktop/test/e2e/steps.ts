@@ -121,16 +121,12 @@ function succeeded(text: string): string {
   return text;
 }
 
-/**
- * Runs an action from the command palette (Ctrl-K), as a person does: finds it by its title,
- * fills its form by label, runs it and answers the engine's questions; returns what the result
- * dialog says, and closes it.
- */
-export async function fromPalette(
+/** Finds an action in the command palette (Ctrl-K) by its title, fills its form and runs it. */
+async function choose(
   app: Session,
   title: string,
-  fields: Readonly<Record<string, string | boolean>> = {},
-): Promise<string> {
+  fields: Readonly<Record<string, string | boolean>>,
+): Promise<void> {
   await app.run("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));");
   await app.type("dialog[open] .palette-input", title);
   await app.until<boolean>(
@@ -142,9 +138,44 @@ export async function fromPalette(
     await fill(app, label, value, "dialog[open]");
   await Bun.sleep(300);
   await app.run("document.querySelector('dialog[open] form button[type=submit]')?.click();");
+}
+
+/**
+ * Runs an action from the command palette, as a person does, and answers the engine's questions;
+ * returns what the result dialog says, and closes it.
+ */
+export async function fromPalette(
+  app: Session,
+  title: string,
+  fields: Readonly<Record<string, string | boolean>> = {},
+): Promise<string> {
+  await choose(app, title, fields);
   await answerPrompts(app, RESULT_UP, 180_000);
   const text = await app.run<string>("return document.querySelector('dialog[open]').innerText");
   await click(app, "Close", "dialog[open]");
+  return succeeded(text);
+}
+
+/**
+ * Runs background work from the command palette (#302): its end is a notice, by its whole title,
+ * and its result waits on `at`, a screen and, where the screen has them, a tab. Returns the result.
+ */
+export async function inBackground(
+  app: Session,
+  title: string,
+  at: { readonly screen: string; readonly tab?: string },
+  fields: Readonly<Record<string, string | boolean>> = {},
+): Promise<string> {
+  await choose(app, title, fields);
+  await answerPrompts(app, shows(`"${title}" has `), 180_000);
+  await go(app, at.screen);
+  if (at.tab !== undefined) await click(app, at.tab, ".switcher");
+  // The CLI's text is folded, so its words are read whether shown or not.
+  const text = await app.until<string>(
+    "const r = document.querySelector('.panel-result'); return r ? r.textContent : '';",
+    30_000,
+  );
+  await app.until(`return ${shows(`"${title}" has finished.`)}`, 5_000);
   return succeeded(text);
 }
 

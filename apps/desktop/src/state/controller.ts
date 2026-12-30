@@ -1,12 +1,15 @@
-import type {
-  FieldValues,
-  GuiEngagementEntry,
-  GuiEventOf,
-  GuiPromptAnswer,
-  PlainDate,
-  UpdateReport,
+import {
+  type FieldValues,
+  type GuiActionSpec,
+  type GuiEngagementEntry,
+  type GuiEventOf,
+  type GuiPromptAnswer,
+  type GuiTone,
+  jobOf,
+  type PlainDate,
+  type UpdateReport,
+  UpdateReport as UpdateReportSchema,
 } from "@aa/core";
-import { UpdateReport as UpdateReportSchema } from "@aa/core";
 import { EngineClient, eventOf, type Reply, type Request, resultData } from "#src/engine/client.ts";
 import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
 import type { SetupChoice } from "#src/screens/setup/setup-view.ts";
@@ -41,6 +44,16 @@ export const SCREENS = [
 ] as const;
 export type Screen = (typeof SCREENS)[number] | "setup";
 
+/** What the last runs of a background action came to: `runs` of the `asked` that were wanted. */
+export interface Finished {
+  readonly asked: number;
+  readonly runs: readonly Ran[];
+}
+
+/** Whether an action with these values runs in the background, so may end on another screen. */
+const inBackground = (action: GuiActionSpec, fields: FieldValues): boolean =>
+  jobOf({ request: "runAction", actionId: action.id, fields }, [action])?.lane === "background";
+
 /** What the window shows besides the engine's state: the screen, and a dialog the app opened. */
 export interface UiState {
   readonly screen: Screen;
@@ -61,6 +74,11 @@ export interface UiState {
   readonly palette: boolean;
   /** The last action run from the palette, shown until dismissed. */
   readonly ran: Ran | null;
+  /**
+   * What each background action last came to, by its id, so that it is there when the assessor
+   * comes back to its screen (#302). In memory only, and gone on lock.
+   */
+  readonly finished: Readonly<Record<string, Finished | undefined>>;
   /** Setup runs on its own screen: its questions are drawn there, not as dialogs (#260). */
   readonly inlineSetup: boolean;
   /** The provider setup found, for the new engagement wizard to start from (#260). */
@@ -74,8 +92,13 @@ export interface UiState {
 /** What one action run caused: the reply, and the blocks of output it added. */
 export interface Ran {
   readonly title: string;
+  readonly fields: FieldValues;
   readonly reply: Reply;
   readonly output: readonly LogEntry[];
+  /** It ended on an error; one it did not expect is a line of the output, not of the reply. */
+  readonly failed: boolean;
+  /** The assessor pressed Stop on it. */
+  readonly stopped: boolean;
 }
 
 /** How often input in the window resets the idle lock's wait, at most. */
@@ -86,6 +109,8 @@ const ACTIVITY_MS = 5_000;
  * instance for the window, made in main.tsx; tests make their own with a fake transport.
  */
 export class AppController {
+  /** The requests Stop was pressed on, until each ends. */
+  readonly #stopped = new Set<number>();
   readonly client: EngineClient;
   readonly state: Store<AppState>;
   readonly ui: Store<UiState>;
@@ -109,6 +134,7 @@ export class AppController {
       launchEngagement: null,
       palette: false,
       ran: null,
+      finished: {},
       inlineSetup: false,
       wizardStart: null,
       update: null,
@@ -160,7 +186,7 @@ export class AppController {
   }
 
   request(request: Request): Promise<Reply> {
-    return this.client.request(request);
+    return this.client.request(request, jobOf(request, this.state.get().actions));
   }
 
   async refreshEngagements(): Promise<void> {
@@ -182,10 +208,71 @@ export class AppController {
    * reply and the blocks of output it added, for the screen to show.
    */
   async run(actionId: string, fields: FieldValues, title = actionId): Promise<Ran> {
-    const before = this.state.get().log.at(-1)?.id ?? 0;
     const reply = await this.request({ request: "runAction", actionId, fields });
-    const output = this.state.get().log.filter((entry) => entry.id > before);
-    return { title, reply, output };
+    const output = this.state
+      .get()
+      .log.filter((entry) => entry.from !== undefined && entry.from === reply.id);
+    return {
+      title,
+      fields,
+      reply,
+      output,
+      failed: reply.errors.length > 0 || eventOf(reply, "workEnded")?.failed === true,
+      stopped: reply.id !== undefined && this.#stopped.delete(reply.id),
+    };
+  }
+
+  /**
+   * Runs an action for its panel or the palette. Returns the run for the caller to show, or null
+   * when it is not the caller's to show: `runEach` kept it for its screen, or dropped it.
+   */
+  async runShown(action: GuiActionSpec, fields: FieldValues): Promise<Ran | null> {
+    const runs = await this.runEach(action, [fields]);
+    return inBackground(action, fields) ? null : (runs?.at(-1) ?? null);
+  }
+
+  /**
+   * Runs an action once for each of `each`, in turn, until one fails or is stopped. Background
+   * work is kept for its screen as it goes, and a notice says how it ended, since the assessor may
+   * be elsewhere by then. Null when its engagement is no longer the one open: nothing of it may
+   * show. Work that runs alone is never cut short by a lock, so one after it is its own doing, as
+   * an update's or a destroy's.
+   */
+  async runEach(
+    action: GuiActionSpec,
+    each: readonly FieldValues[],
+    titleOf: (fields: FieldValues) => string = () => action.title,
+  ): Promise<readonly Ran[] | null> {
+    const engagement = this.state.get().engagement?.id;
+    const keep = (kept: Finished | undefined) =>
+      this.ui.set((ui) => ({ ...ui, finished: { ...ui.finished, [action.id]: kept } }));
+    keep(undefined);
+    const runs: Ran[] = [];
+    for (const fields of each) {
+      const ran = await this.run(action.id, fields, titleOf(fields));
+      const alone = (action.lane ?? "alone") === "alone";
+      if (!alone && this.state.get().engagement?.id !== engagement) return null;
+      runs.push(ran);
+      const ended = ran.failed || ran.stopped || runs.length === each.length;
+      if (inBackground(action, fields)) {
+        keep({ asked: each.length, runs: [...runs] });
+        if (ended) this.#tellEnded(action, ran);
+      }
+      if (ended) break;
+    }
+    return runs;
+  }
+
+  #tellEnded({ title, group }: GuiActionSpec, ran: Ran): void {
+    if (ran.failed) this.notify(`"${title}" has failed. The reason is under ${group}.`, "error");
+    else if (ran.stopped)
+      this.notify(`"${title}" has stopped. What it did is under ${group}.`, "info");
+    else this.notify(`"${title}" has finished. The result is under ${group}.`, "success");
+  }
+
+  /** A notice of the app's own. */
+  notify(text: string, tone: GuiTone): void {
+    this.state.set((state) => applyEvent(state, { event: "notice", text, tone }, this.#now()));
   }
 
   /**
@@ -233,10 +320,11 @@ export class AppController {
     return this.request({ request: "answerPrompt", promptId, answer });
   }
 
-  /** Stop: cancellable work ends after the step in hand. */
-  stop(): void {
-    this.state.set(stopping);
-    void this.request({ request: "cancel" });
+  /** Stop: the job of request `id` ends after the step in hand; the others go on. */
+  stop(id: number): void {
+    this.#stopped.add(id);
+    this.state.set((state) => stopping(state, id));
+    void this.request({ request: "cancel", job: id });
   }
 
   /** Input in the window: the idle lock's wait starts again (at most every few seconds). */
@@ -262,6 +350,7 @@ export class AppController {
     await this.#transport.stop(false);
     this.client.abandon();
     this.state.set((state) => ({ ...initialState, actions: state.actions }));
+    this.#forgetRuns();
     await this.boot();
   }
 
@@ -276,7 +365,7 @@ export class AppController {
 
   /** The close button: with work running, ask; otherwise lock and quit. */
   closeRequested(): void {
-    if (this.state.get().work !== null) this.openDialog({ kind: "closeWhileWorking" });
+    if (this.state.get().jobs.length > 0) this.openDialog({ kind: "closeWhileWorking" });
     else this.quit();
   }
 
@@ -304,16 +393,23 @@ export class AppController {
   }
 
   #afterLock(event: GuiEventOf<"locked">): void {
+    this.#forgetRuns();
     if (event.reason === "destroy") return;
     this.ui.set((ui) => ({ ...ui, screen: ui.screen === "setup" ? "setup" : "home" }));
     void this.refreshEngagements();
   }
 
+  /** What a run found belongs to the engagement it ran on: gone however that locks. */
+  #forgetRuns(): void {
+    this.ui.set((ui) => ({ ...ui, ran: null, finished: {} }));
+  }
+
   #onStatus(status: EngineStatus): void {
     this.client.abandon();
+    this.#forgetRuns();
     const locked = (state: AppState): AppState => ({
       ...applyEvent(state, { event: "locked", reason: "exit" }, this.#now()),
-      work: null,
+      jobs: [],
     });
     if (status.state === "running") {
       // It died once and was started again: the engagement it held is locked.

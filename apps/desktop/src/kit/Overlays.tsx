@@ -5,7 +5,7 @@ import { isPaletteKey } from "#src/kit/keys.ts";
 import { Palette } from "#src/kit/Palette.tsx";
 import { PromptDialog } from "#src/kit/PromptDialog.tsx";
 import { RunResult } from "#src/kit/RunResult.tsx";
-import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { useApp, useAppState, useBlocks, useUi } from "#src/shell/context.ts";
 import { Button } from "#src/ui/button.tsx";
 
 /**
@@ -18,6 +18,7 @@ export function Overlays() {
   const prompt = useAppState((state) => state.prompts[0]);
   const actions = useAppState((state) => state.actions);
   const open = useAppState((state) => state.engagement !== null);
+  const blocks = useBlocks();
   const palette = useUi((ui) => ui.palette);
   const ran = useUi((ui) => ui.ran);
   // Setup draws its own questions in its pane (#260); everywhere else they come as dialogs.
@@ -51,10 +52,13 @@ export function Overlays() {
             <Palette
               actions={actions}
               engagementOpen={open}
+              blocked={(action, fields) =>
+                blocks({ request: "runAction", actionId: action.id, fields })
+              }
               onClose={closePalette}
               onRun={async (action, values) => {
-                const result = await app.run(action.id, values, action.title);
-                app.ui.set((ui) => ({ ...ui, ran: result }));
+                const result = await app.runShown(action, values);
+                if (result !== null) app.ui.set((ui) => ({ ...ui, ran: result }));
               }}
             />
           )}

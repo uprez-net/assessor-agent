@@ -34,6 +34,9 @@ export const guiActionSpec = (action: TuiAction): GuiActionSpec => ({
   fields: action.fields,
   ...(action.restField !== undefined && { restField: action.restField }),
   ...(action.shortcut !== undefined && { shortcut: action.shortcut }),
+  lane: action.lane ?? "alone",
+  turn: action.turn ?? action.id,
+  ...(action.backgroundIf !== undefined && { backgroundIf: action.backgroundIf }),
   engagement: action.engagement !== false,
   cancellable: action.cancellable === true,
 });

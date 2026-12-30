@@ -19,20 +19,27 @@ const ENGAGEMENT = {
 };
 
 describe("the webview's state", () => {
-  test("work shows its stages, each closed when the next starts, and its progress", () => {
+  test("each job shows its own stages, each closed when the next starts, and its progress", () => {
     const state = apply([
-      { event: "work", title: "Ingest evidence", cancellable: true },
-      { event: "stage", label: "Hashing" },
-      { event: "progress", done: 1, total: 4 },
-      { event: "stage", label: "Parsing" },
+      { event: "work", title: "Ingest evidence", cancellable: true, requestId: 1 },
+      { event: "work", title: "Ask", cancellable: false, requestId: 2 },
+      { event: "stage", label: "Hashing", requestId: 1 },
+      { event: "stage", label: "Searching", requestId: 2 },
+      { event: "progress", done: 1, total: 4, requestId: 1 },
+      { event: "stage", label: "Parsing", requestId: 1 },
     ]);
-    expect(state.work?.stages.map((s) => [s.label, s.endedAt !== undefined])).toEqual([
+    const [ingest, ask] = state.jobs;
+    expect(ask?.stages.map((s) => [s.label, s.endedAt])).toEqual([["Searching", undefined]]);
+    expect(ask?.progress).toBeUndefined();
+    expect(ingest?.stages.map((s) => [s.label, s.endedAt !== undefined])).toEqual([
       ["Hashing", true],
       ["Parsing", false],
     ]);
-    expect(state.work?.progress).toEqual({ done: 1, total: 4 });
-    expect(stopping(state).work?.stopping).toBe(true);
-    expect(apply([{ event: "workEnded", failed: true }], state).work).toBeNull();
+    expect(ingest?.progress).toEqual({ done: 1, total: 4 });
+    // Stop marks the job it names, and only one that can stop.
+    expect(stopping(stopping(state, 1), 2).jobs.map((job) => job.stopping)).toEqual([true, false]);
+    const ended = apply([{ event: "workEnded", failed: true, requestId: 1 }], state);
+    expect(ended.jobs.map((job) => job.id)).toEqual([2]);
   });
 
   test("a lock clears every view that came from the engagement", () => {

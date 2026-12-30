@@ -8,7 +8,7 @@ import {
 import fc from "fast-check";
 import { renderToStaticMarkup } from "react-dom/server";
 import { dayOf, sizeText } from "#src/kit/format.ts";
-import { type IngestRun, summaryOf, wasAdded } from "#src/screens/evidence/IngestPanel.tsx";
+import { summaryOf, wasAdded } from "#src/screens/evidence/IngestPanel.tsx";
 import { Library } from "#src/screens/evidence/Library.tsx";
 import { addedIds, flaggedPieces, lookReason, typeWords } from "#src/screens/evidence/library.ts";
 import {
@@ -23,6 +23,7 @@ import {
   withKind,
   withTooLong,
 } from "#src/screens/evidence/paths.ts";
+import type { Ran } from "#src/state/controller.ts";
 
 const item = (n: number, extra: Partial<EvidenceLibraryItem> = {}): EvidenceLibraryItem => ({
   id: EvidenceFileId.parse(`01a296a5-65be-77f4-8108-b822e0599c${String(n).padStart(2, "0")}`),
@@ -159,20 +160,21 @@ describe("evidence by typed or pasted path (#257)", () => {
     expect(sendable(queue)).toEqual(["/f"]);
     expect(KIND_LOOK.unchecked.words).toContain("Could not be checked");
   });
-  const error = { code: "X", message: "m" };
-  const run = (path: string, errors: number, failed = false): IngestRun => {
-    const reply = { events: [], errors: Array.from({ length: errors }, () => error) };
-    return { path, failed, reply } as never;
+  const run = (more: { failed?: boolean; complete?: boolean } = {}): Ran => {
+    const data = { complete: more.complete ?? true };
+    const events = [{ event: "result", actionId: "ingest", title: "Ingest", data }];
+    return { failed: more.failed ?? false, reply: { events, errors: [] } } as never;
   };
   test("the summary says how many paths were added", () => {
-    expect(summaryOf([run("/a", 0), run("/b", 0)], 2)).toBe("Added 2 of 2 paths.");
-    expect(summaryOf([run("/a", 0), run("/b", 1)], 3)).toContain("Added 1 of 3 paths.");
-    expect(summaryOf([run("/a", 0), run("/b", 1)], 3)).toContain("1 not started");
+    expect(summaryOf({ asked: 2, runs: [run(), run()] })).toBe("Added 2 of 2 paths.");
+    expect(summaryOf({ asked: 3, runs: [run(), run({ failed: true })] })).toBe(
+      "Added 1 of 3 paths. One could not be added: its error is below. 1 not started after it.",
+    );
   });
-  test("an ingest whose work failed is not counted as added, though its reply has no error", () => {
-    expect(wasAdded(run("/a", 0, true))).toBe(false);
-    expect(summaryOf([run("/a", 0), run("/b", 0, true)], 2)).toBe(
-      "Added 1 of 2 paths. One could not be added: its error is below.",
+  test("an ingest that was stopped before its last file is not counted as added", () => {
+    expect(wasAdded(run({ complete: false }))).toBe(false);
+    expect(summaryOf({ asked: 2, runs: [run(), run({ complete: false })] })).toBe(
+      "Added 1 of 2 paths. One was stopped before its last file: add it again for the rest.",
     );
   });
 });

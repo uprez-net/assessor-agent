@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { EngagementId } from "@aa/core";
 import { ENGINE_DOWN, EngineClient, eventOf, resultData } from "#src/engine/client.ts";
-import { fakeTransport, settle } from "./support.ts";
+import { fakeTransport } from "./support.ts";
 
 describe("the engine client", () => {
   test("numbers requests and resolves each on its done, with the events that named it", async () => {
@@ -33,18 +34,36 @@ describe("the engine client", () => {
     expect(reply.errors).toEqual([]);
   });
 
-  test("work requests go one at a time; control requests go at once", async () => {
+  test("work goes side by side, waits for a short job it conflicts with, and control goes at once", async () => {
     const transport = fakeTransport();
     const client = new EngineClient(transport);
+    const id = "01a296a5-65be-77f4-8108-b822e0599c1d" as EngagementId;
+    const sent = () => transport.sent.map((r) => r.request);
     void client.request({ request: "listEngagements" });
-    void client.request({ request: "listActions" });
+    void client.request({ request: "evidence.list" });
+    void client.request({ request: "unlock", engagementId: id, method: "keychain" });
     void client.request({ request: "cancel" });
-    await settle();
-    expect(transport.sent.map((r) => r.request).sort()).toEqual(["cancel", "listEngagements"]);
-    const first = transport.sent.find((r) => r.request === "listEngagements");
-    transport.line({ event: "done", requestId: first?.id });
-    await settle();
-    expect(transport.sent.map((r) => r.request).at(-1)).toBe("listActions");
+    expect(sent()).toEqual(["listEngagements", "evidence.list", "cancel"]);
+    transport.line({ event: "done", requestId: 1 });
+    expect(sent()).toHaveLength(3);
+    transport.line({ event: "done", requestId: 2 });
+    expect(sent().at(-1)).toBe("unlock");
+    // Nothing runs beside an unlock, and what waited is sent once it is done.
+    void client.request({ request: "evidence.list" });
+    expect(sent()).toHaveLength(4);
+    transport.line({ event: "done", requestId: 4 });
+    expect(sent().at(-1)).toBe("evidence.list");
+  });
+
+  test("what conflicts with a long job or the review is sent, for the engine to refuse", () => {
+    for (const lasting of [{ lane: "background" }, { lane: "beside", turn: "review" }] as const) {
+      const transport = fakeTransport();
+      const client = new EngineClient(transport);
+      void client.request({ request: "runAction", actionId: "long", fields: {} }, lasting);
+      const alone = { request: "runAction", actionId: "export", fields: {} } as const;
+      void client.request(alone, { lane: "alone" });
+      expect(transport.sent.map((r) => r.actionId)).toEqual(["long", "export"]);
+    }
   });
 
   test("drops lines that are not events, and tells listeners of every event", async () => {
@@ -60,9 +79,10 @@ describe("the engine client", () => {
 
   test("when the engine goes, every waiting request ends with that error", async () => {
     const client = new EngineClient(fakeTransport());
-    const waiting = client.request({ request: "listEngagements" });
-    await settle();
+    const sent = client.request({ request: "listEngagements" });
+    const waiting = client.request({ request: "runAction", actionId: "x", fields: {} });
     client.abandon();
+    expect((await sent).errors).toEqual([ENGINE_DOWN]);
     expect((await waiting).errors).toEqual([ENGINE_DOWN]);
   });
 });

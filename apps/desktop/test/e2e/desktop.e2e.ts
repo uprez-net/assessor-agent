@@ -11,6 +11,7 @@ import {
   fill,
   fromPalette,
   go,
+  inBackground,
   NAME,
   PACK,
   PACK_ZIP,
@@ -160,8 +161,10 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
   });
 
   test("evidence is ingested, listed, searched and asked about", async () => {
-    expect(await fromPalette(app, "Ingest", { "Folder or file": PACK })).not.toBe("");
-    await go(app, "Evidence");
+    const evidence = { screen: "Evidence" };
+    expect(
+      await inBackground(app, "Ingest evidence", evidence, { "Folder or file": PACK }),
+    ).toContain("Added 1 of 1 path.");
     await app.until("return document.querySelectorAll('.data-grid tbody tr').length > 0", 60_000);
     expect(await axe(app)).toEqual([]);
 
@@ -203,12 +206,14 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     });
     control = /ISM-\d{4}/.exec(listed)?.[0] ?? "";
     expect(control).not.toBe("");
-    expect(await fromPalette(app, "Map evidence to controls", { Controls: control })).toContain(
-      control,
-    );
-    expect(await fromPalette(app, "Find gaps and draft requests", { "Rules only": true })).not.toBe(
-      "",
-    );
+    const map = { screen: "Analysis", tab: "Map" };
+    expect(
+      await inBackground(app, "Map evidence to controls", map, { Controls: control }),
+    ).toContain(control);
+    const gaps = { screen: "Analysis", tab: "Gaps" };
+    expect(
+      await inBackground(app, "Find gaps and draft requests", gaps, { "Rules only": true }),
+    ).not.toBe("");
   });
 
   test("the proposal is accepted on the review screen, with its details recorded", async () => {

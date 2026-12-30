@@ -5,7 +5,7 @@ import type { EvidenceLibraryItem, InjectionFlag } from "@aa/core";
  * a chunk cut at its flags so each possible prompt injection is marked in place (FR-15).
  */
 
-/** The ids in `after` that `before` did not have: the items the last ingest stored. */
+/** The ids in `after` that `before` did not have: what was stored in between. */
 export function addedIds(
   before: readonly EvidenceLibraryItem[],
   after: readonly EvidenceLibraryItem[],
