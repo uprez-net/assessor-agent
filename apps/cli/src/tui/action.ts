@@ -11,7 +11,7 @@ export interface Work {
   readonly signal: AbortSignal;
   /** Ends the stage in hand (done) and starts `label`. */
   stage(label: string): void;
-  progress(done: number, total: number): void;
+  readonly progress: (done: number, total: number) => void;
 }
 
 /**
@@ -83,7 +83,7 @@ export interface FieldFacts {
 export interface TuiAction extends ActionSpec {
   /** False when the action needs no engagement open (doctor, controls list); true by default. */
   readonly engagement?: boolean;
-  /** True when Esc stops it (ingest). */
+  /** True when Esc stops it (ingest, map, gaps, an index rebuild). */
   readonly cancellable?: boolean;
   /** The form's fields with their choices filled in; without it, `fields` as they stand. */
   fieldsFor?(facts: FieldFacts): ActionSpec["fields"];

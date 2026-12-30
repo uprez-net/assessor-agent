@@ -21,6 +21,8 @@ export interface ModelClientDeps {
   readonly env: Environment;
   /** Model requests at once for this run (`--parallel N`, BUILD-SPEC Concurrency); 1 by default. */
   readonly parallel?: number | undefined;
+  /** Set for work that can be stopped: once aborted, its model calls are cancelled (#302). */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface ModelClientOptions {
@@ -73,6 +75,7 @@ export async function modelClient(
     // The client keeps to the local server's own slots too, when its list said (#265).
     parallel: parallelOf(deps.parallel),
     limiter: engagementQueue(engagement.store),
+    signal: deps.signal,
     ...(options.retry !== undefined && { retry: options.retry }),
   });
   return map(client, (port) => ({ port, endpoint }));

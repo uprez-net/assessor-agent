@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aaError, MAX_TOOL_CALLS, Proposal } from "@aa/core";
+import { type AaErrorCode, aaError, err, MAX_TOOL_CALLS, Proposal } from "@aa/core";
 import { type AgentLoop, assessControl, assessControls, PROPOSE_PROMPT } from "#src/index.ts";
 import {
   CONFIG,
@@ -190,6 +190,59 @@ describe("assessControl: gather, propose, verify, record", () => {
     expect(result.ok ? null : result.error.code).toBe("USER_NOT_FOUND");
     expect(recorded).toHaveLength(1);
     expect(model.requests).toHaveLength(1);
+  });
+
+  /** Four controls, two at a time: the first model call ends as `first` once the second stops the run. */
+  async function stoppedRun(first: AaErrorCode) {
+    const ids = ["ISM-0001", "ISM-0002", "ISM-0003", "ISM-0004"];
+    const { loop, recorded, audit } = fixtureLoop([{ draft: GOOD }], { tools: false, parallel: 2 });
+    const stop = new AbortController();
+    const progress: number[][] = [];
+    let calls = 0;
+    const chat = (async (request: Parameters<AgentLoop["llm"]["chat"]>[0]) => {
+      calls += 1;
+      if (calls === 1) {
+        const stopped = Promise.withResolvers<void>();
+        stop.signal.addEventListener("abort", () => stopped.resolve());
+        await stopped.promise;
+        return err(aaError(first, "synthetic"));
+      }
+      const reply = await loop.llm.chat(request);
+      stop.abort();
+      return reply;
+    }) as AgentLoop["llm"]["chat"];
+    const result = await assessControls(
+      {
+        ...loop,
+        llm: { ...loop.llm, chat },
+        signal: stop.signal,
+        onProgress: (...at) => void progress.push(at),
+        sources: { ...loop.sources, control: (ismId) => ({ ...CONTROL, ismId }) },
+      },
+      ids,
+    );
+    return { result, recorded, audit, calls, progress };
+  }
+
+  test("a stop keeps the proposals made: the control it cut short records nothing, and none starts", async () => {
+    const { result, recorded, audit, calls, progress } = await stoppedRun("USER_CANCELLED");
+    expect(result.ok && result.value.map((p) => p.status)).toEqual(["proposed"]);
+    expect(recorded).toHaveLength(1);
+    expect(audit.actions().filter((action) => action === "agent.proposed")).toHaveLength(1);
+    expect(calls).toBe(2);
+    expect(progress).toEqual([[1, 4]]);
+  });
+
+  test("a stop never hides a security refusal", async () => {
+    const { result } = await stoppedRun("SECURITY_REFUSED");
+    expect(result.ok ? null : result.error.code).toBe("SECURITY_REFUSED");
+  });
+
+  test("a run stopped before it starts asks the model nothing", async () => {
+    const { loop, model } = fixtureLoop([{ draft: GOOD }], { tools: false });
+    const result = await assessControls({ ...loop, signal: AbortSignal.abort() }, [ISM]);
+    expect(result).toEqual({ ok: true, value: [] });
+    expect(model.requests).toEqual([]);
   });
 
   test("assessControls runs each control in turn", async () => {

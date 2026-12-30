@@ -1,4 +1,10 @@
-import { type AgentSources, assessControls, engagementSources, PROPOSE_PROMPT } from "@aa/agent";
+import {
+  type AgentLoop,
+  type AgentSources,
+  assessControls,
+  engagementSources,
+  PROPOSE_PROMPT,
+} from "@aa/agent";
 import {
   type Control,
   type EvidenceFile,
@@ -36,7 +42,11 @@ export interface EngagementAgent {
   /** Why the evidence search last ran the keyword leg alone, if it did (#269). */
   keywordOnly(): KeywordOnlyReason | undefined;
   /** A model step that runs the loop for the controls `pick` takes from the rule outputs. */
-  step(name: string, pick: (rules: readonly RuleOutput[]) => IsmId[]): ModelStep<Proposal[]>;
+  step(
+    name: string,
+    pick: (rules: readonly RuleOutput[]) => IsmId[],
+    onProgress?: AgentLoop["onProgress"],
+  ): ModelStep<Proposal[]>;
 }
 
 /** Each file's kind of evidence, from the evidence register (FR-40), for the quality caps. */
@@ -51,6 +61,10 @@ function kindsOf(rules: readonly RuleOutput[], files: readonly EvidenceFile[]) {
     }),
   );
 }
+
+/** The report's count of controls a stopped run left without a proposal, when there are any. */
+export const notAssessed = (asked: number, proposals: readonly Proposal[]) =>
+  asked > proposals.length ? { notAssessed: asked - proposals.length } : {};
 
 export async function engagementAgent(
   opened: OpenEngagement,
@@ -90,7 +104,7 @@ export async function engagementAgent(
     controls: controls.value,
     keywordOnly: () => keywordOnly,
     sources,
-    step: (name, pick) => ({
+    step: (name, pick, onProgress) => ({
       step: name,
       engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
       run: (rules) =>
@@ -103,6 +117,8 @@ export async function engagementAgent(
             clock: deps.clock,
             model: endpoint.model,
             ...(deps.parallel !== undefined && { parallel: deps.parallel }),
+            signal: deps.signal,
+            onProgress,
           },
           pick(rules),
         ),

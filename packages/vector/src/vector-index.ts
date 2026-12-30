@@ -4,6 +4,7 @@ import {
   contextualText,
   type Embedder,
   err,
+  isCancelled,
   isSecurity,
   MAX_EMBED_TEXTS,
   mapInOrder,
@@ -351,10 +352,14 @@ export async function openVectorIndex(
         const batches = await mapInOrder(wave.value, parallel, (ids) =>
           embedBatch(embedder, expected, ids, options.signal),
         );
+        let cancelled = false;
         for (const vectors of batches) {
           // A stop cancels only the calls still running: the batches that finished are stored. Any
           // other error is the result, a security refusal anywhere in the wave before the rest.
-          if (!vectors.ok && vectors.error.code === "USER_CANCELLED") continue;
+          if (!vectors.ok && isCancelled(vectors.error)) {
+            cancelled = true;
+            continue;
+          }
           if (!vectors.ok) {
             const refused = batches.find((batch) => !batch.ok && isSecurity(batch.error));
             return refused !== undefined && !refused.ok ? refused : vectors;
@@ -363,6 +368,7 @@ export async function openVectorIndex(
           if (!stored.ok) return stored;
           options.onProgress?.(embedded, total.value);
         }
+        if (cancelled) return ok(embedded);
       }
     } finally {
       release(open);

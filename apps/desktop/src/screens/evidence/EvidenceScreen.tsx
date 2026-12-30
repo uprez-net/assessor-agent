@@ -64,7 +64,7 @@ export function EvidenceScreen() {
         actionId="index-rebuild"
         submitLabel="Rebuild search index"
         intro="Embeds every chunk again with the embeddings model in force. Use it after changing that model."
-        confirm="Every chunk is embedded again with the embeddings model in force. It can take a while; Stop keeps what is done, and the next rebuild carries on."
+        confirm="Every chunk is embedded again with the embeddings model in force. It can take a while; Stop keeps what is done, and the next search embeds the rest."
         onDone={() => void load(false)}
       />
       {detail !== null && <ChunkDialog detail={detail} onClose={() => setDetail(null)} />}

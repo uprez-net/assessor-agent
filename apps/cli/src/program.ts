@@ -75,6 +75,8 @@ export interface CommandDeps extends ProgramDeps {
   readonly warn: (line: string) => void;
   /** `--parallel N` of the command running (BUILD-SPEC, Concurrency); unset is 1. */
   readonly parallel?: number | undefined;
+  /** Stops the work running (Esc or Stop in the apps); unset for a command, which Ctrl-C ends. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const warn = (line: string): void => void process.stderr.write(line);

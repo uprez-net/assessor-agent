@@ -5,6 +5,7 @@ import {
   type Embedder,
   embeddingProfileFor,
   err,
+  isCancelled,
   type KeywordOnlyReason,
   type ModelName,
   ok,
@@ -131,6 +132,11 @@ export async function prepareVectorLeg(
 /** A fixed, synthetic query that tells the model's reply shape for a rebuild; no client text. */
 const PROBE = "rebuild";
 
+const NOT_STARTED = aaError(
+  "USER_CANCELLED",
+  "The rebuild was stopped before it began, so the index is as it was",
+);
+
 /** A rebuild that failed after the index was emptied: the error, saying the index is partial. */
 const partial = (error: AaError, embedded: number): AaError =>
   aaError(
@@ -144,7 +150,7 @@ const partial = (error: AaError, embedded: number): AaError =>
  * model, up to `--parallel` batches at once. The model is asked first, so an unreachable model
  * leaves the index as it was. A failure after that leaves a partial index (consistent: search
  * embeds the rest, or runs keyword only), and the error says so with the count. Returns how many
- * chunks it embedded.
+ * chunks it embedded; stopped part way by `options.signal`, those it had embedded.
  */
 export async function rebuildVectorIndex(
   store: EngagementStore,
@@ -156,14 +162,14 @@ export async function rebuildVectorIndex(
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
   const probed = await embedQuery(embedder, model, PROBE, options.signal);
-  if (!probed.ok) return probed;
+  if (!probed.ok) return isCancelled(probed.error) ? err(NOT_STARTED) : probed;
   const { synced, stored } = await countedSync(index.value, embedder, probed.value.expected, {
     ...options,
     fromEmpty: true,
   });
-  if (synced.ok) return synced;
   // Still holding a header with nothing embedded, the index was never emptied.
   const emptied = index.value.header === null || stored > 0;
+  if (synced.ok) return emptied || options.signal?.aborted !== true ? synced : err(NOT_STARTED);
   return emptied ? err(partial(synced.error, stored)) : synced;
 }
 
@@ -197,8 +203,7 @@ export async function syncVectorIndex(
   if (!index.ok) return index;
   const probed = await embedQuery(embedder, model, PROBE, options.signal);
   if (!probed.ok) {
-    const stopped = probed.error.code === "USER_CANCELLED";
-    return stopped ? ok({ embedded: 0 }) : notEmbedded(probed.error, 0);
+    return isCancelled(probed.error) ? ok({ embedded: 0 }) : notEmbedded(probed.error, 0);
   }
   const { synced, stored } = await countedSync(
     index.value,

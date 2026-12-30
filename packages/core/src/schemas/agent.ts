@@ -78,3 +78,6 @@ export const Proposal = z
     "a proposal that passed its guards has an outcome",
   );
 export type Proposal = z.infer<typeof Proposal>;
+
+/** How many controls a run left without a proposal because it was stopped early (#302). */
+export const NotAssessed = z.int().positive();

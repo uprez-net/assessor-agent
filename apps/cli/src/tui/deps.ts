@@ -34,9 +34,10 @@ export function appDeps(
   };
 }
 
-/** The dependencies for one piece of work: each chat call shows as a stage of it. */
+/** The dependencies for one piece of work: each chat call shows as a stage of it, and its stop cancels them. */
 export const stagedDeps = (deps: CommandDeps, work: Work): CommandDeps => ({
   ...deps,
+  signal: work.signal,
   chatModel: async (engagement, clientDeps) =>
     map(await deps.chatModel(engagement, clientDeps), (client) => ({
       ...client,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { plaintextAtRest } from "#src/at-rest.ts";
 import { EngagementId, RuleSettingsId } from "#src/ids.ts";
-import { Proposal } from "#src/schemas/agent.ts";
+import { NotAssessed, Proposal } from "#src/schemas/agent.ts";
 import { RuleId } from "#src/schemas/assessment.ts";
 import { ExpectedDocument } from "#src/schemas/eval-labels.ts";
 import {
@@ -95,6 +95,7 @@ export const GapsReport = z.strictObject({
   requests: z.array(GapRequestRow),
   engineRecord: z.array(EngineLogRow),
   proposals: z.array(Proposal).optional(),
+  notAssessed: NotAssessed.optional(),
   exported: RulesExportFormat.optional(),
 });
 export type GapsReport = z.infer<typeof GapsReport>;

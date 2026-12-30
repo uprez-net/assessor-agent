@@ -172,5 +172,7 @@ export type SearchReport = z.infer<typeof SearchReport>;
 export const IndexRebuildReport = z.strictObject({
   engagementId: EngagementId,
   embedded: Count,
+  /** Chunks left to embed when the rebuild was stopped early; the next search embeds them. */
+  notEmbedded: Count.optional(),
 });
 export type IndexRebuildReport = z.infer<typeof IndexRebuildReport>;
