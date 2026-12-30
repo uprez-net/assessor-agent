@@ -1,15 +1,23 @@
-import { Classification, HOSTED_PROVIDERS, LOCAL_PROVIDERS, ModelProvider } from "@aa/core";
+import {
+  Classification,
+  HOSTED_PROVIDERS,
+  IsmVersion,
+  LOCAL_PROVIDERS,
+  ModelProvider,
+} from "@aa/core";
 import {
   BASE_URL_HELP,
   CLASSIFICATION_CHOICES,
   CLASSIFICATION_HELP,
   hostedProviderNote,
+  ISM_HELP,
   KEY_ENV_HELP,
   LOCAL_SERVER_HELP,
   MODEL_HELP,
   NAME_HELP,
   PROVIDER_HELP,
   RECOVERY_HELP,
+  releaseChoices,
 } from "@aa/ui/pure";
 import { type ReactNode, useId, useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
@@ -23,6 +31,7 @@ import {
   providersFor,
   withClassification,
   withProvider,
+  withRelease,
 } from "#src/screens/home/new-engagement.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Checkbox, Input, NativeSelect } from "#src/ui/input.tsx";
@@ -31,6 +40,8 @@ export interface NewEngagementProps {
   readonly busy: boolean;
   /** The form to start from: the provider setup chose (#260); empty otherwise. */
   readonly start?: NewEngagementForm | undefined;
+  /** The ISM releases the engine bundles, oldest first; the newest is chosen (#304). */
+  readonly releases: readonly IsmVersion[];
   readonly onCreate: (form: NewEngagementForm) => void;
   readonly onClose: () => void;
 }
@@ -69,15 +80,15 @@ const MORE: readonly (keyof NewEngagementForm)[] = ["model", "keyEnv"];
 
 /**
  * The new engagement wizard (P14-T6, #256): the questions of `aa init` in the order an assessor
- * answers them (name, classification, provider) and then only the address that provider needs:
+ * answers them (name, classification, ISM release, provider) and then only the address that provider needs:
  * a local server's address, nothing for a pinned hosted provider, or an OpenAI-compatible
- * service's base URL. What it leaves open (the ISM release, the model unless named, the API key
- * and, for a hosted provider, the consent that equals `--allow-hosted`) the engine asks next, in
+ * service's base URL. What it leaves open (the model unless named, the API key and, for a hosted provider, the consent that equals `--allow-hosted`) the engine asks next, in
  * `aa init`'s own words. The passphrase goes to the engine once and is cleared from the form.
  */
-export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementProps) {
+export function NewEngagement({ busy, start, releases, onCreate, onClose }: NewEngagementProps) {
   const id = useId();
-  const [form, setForm] = useState<NewEngagementForm>(start ?? EMPTY_FORM);
+  const [draft, setForm] = useState<NewEngagementForm>(start ?? EMPTY_FORM);
+  const form = withRelease(draft, releases);
   const [shown, setShown] = useState<ReturnType<typeof formProblems>>({});
   const set = (change: Partial<NewEngagementForm>) => setForm((f) => ({ ...f, ...change }));
   const allowed = providersFor(form.classification);
@@ -127,6 +138,21 @@ export function NewEngagement({ busy, start, onCreate, onClose }: NewEngagementP
             ))}
           </NativeSelect>
         </Row>
+        {releases.length > 0 && (
+          <Row id={`${id}-ism`} label="ISM release" help={ISM_HELP}>
+            <NativeSelect
+              id={`${id}-ism`}
+              value={form.ism}
+              onChange={(e) => set({ ism: IsmVersion.parse(e.target.value) })}
+            >
+              {releaseChoices(releases).map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Row>
+        )}
         <Row
           id={`${id}-provider`}
           label="Chat provider"

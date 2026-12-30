@@ -63,6 +63,8 @@ export interface AppState {
     readonly detail?: string | undefined;
   };
   readonly dataRoot: string | null;
+  /** The ISM releases the engine bundles, oldest first (#304). */
+  readonly ismReleases: GuiEventOf<"ready">["ismReleases"];
   readonly engagement: Engagement | null;
   readonly segments: GuiEventOf<"header">["segments"];
   /** When the idle lock fires, in milliseconds since the epoch; null with none open. */
@@ -86,6 +88,7 @@ export const MAX_LOG = 400;
 export const initialState: AppState = {
   engine: { state: "starting", restarted: false },
   dataRoot: null,
+  ismReleases: [],
   engagement: null,
   segments: [],
   lockAt: null,
@@ -113,7 +116,7 @@ const settle = (stages: readonly Stage[], now: number): Stage[] =>
 export function applyEvent(state: AppState, event: GuiEvent, now: number): AppState {
   switch (event.event) {
     case "ready":
-      return { ...state, dataRoot: event.dataRoot };
+      return { ...state, dataRoot: event.dataRoot, ismReleases: event.ismReleases };
     case "header":
       return {
         ...state,

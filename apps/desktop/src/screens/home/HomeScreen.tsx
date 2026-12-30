@@ -56,6 +56,7 @@ export function HomeScreen() {
   const wizardStart = useUi((ui) => ui.wizardStart);
   const openId = useAppState((state) => state.engagement?.id ?? null);
   const busy = useAppState((state) => state.work !== null);
+  const releases = useAppState((state) => state.ismReleases);
   const [dialog, setDialog] = useState<Open>(null);
   const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
   const send = async (request: Parameters<typeof app.request>[0]): Promise<Reply> => {
@@ -167,6 +168,7 @@ export function HomeScreen() {
         <NewEngagement
           busy={busy}
           start={dialog.start}
+          releases={releases}
           onCreate={(f) => void create(f)}
           onClose={() => setDialog(null)}
         />

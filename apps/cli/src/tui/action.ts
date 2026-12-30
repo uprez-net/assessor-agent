@@ -1,4 +1,4 @@
-import type { AaError, Result } from "@aa/core";
+import type { AaError, IsmVersion, Result } from "@aa/core";
 import type { ActionSpec, FieldValues, ShellStore, ShellView } from "@aa/ui";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
@@ -71,12 +71,22 @@ export interface ActionContext extends ReportTarget {
 /** The key of the assessor's name in `remembered`. */
 export const ASSESSOR_KEY = "assessor";
 
+/** What a form's choices may depend on: the build and the engagement open (#304). */
+export interface FieldFacts {
+  /** The ISM releases this build bundles, oldest first; empty when it bundles none. */
+  readonly releases: readonly IsmVersion[];
+  /** The open engagement's pinned release; undefined with none open. */
+  readonly pinned?: IsmVersion | undefined;
+}
+
 /** One thing the app can do: its palette entry and form, and how it runs. */
 export interface TuiAction extends ActionSpec {
   /** False when the action needs no engagement open (doctor, controls list); true by default. */
   readonly engagement?: boolean;
   /** True when Esc stops it (ingest). */
   readonly cancellable?: boolean;
+  /** The form's fields with their choices filled in; without it, `fields` as they stand. */
+  fieldsFor?(facts: FieldFacts): ActionSpec["fields"];
   /** Runs to its end; results and errors go into the conversation. */
   run(context: ActionContext, values: FieldValues): Promise<void>;
 }

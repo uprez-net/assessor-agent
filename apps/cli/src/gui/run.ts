@@ -1,4 +1,5 @@
 import { aaError } from "@aa/core";
+import { releasesIn } from "#src/controls/releases.ts";
 import { type Emit, errorEvent, parseRequest, readLines, requestIdOf } from "#src/gui/channel.ts";
 import { GUI_HANDLERS } from "#src/gui/handlers.ts";
 import { createGuiSidecar } from "#src/gui/session.ts";
@@ -36,7 +37,13 @@ export async function runGui(deps: CommandDeps, run: GuiRun): Promise<void> {
     },
     GUI_HANDLERS,
   );
-  emit({ event: "ready", version: VERSION, dataRoot: run.dataRoot, idleMinutes: run.idleMinutes });
+  emit({
+    event: "ready",
+    version: VERSION,
+    dataRoot: run.dataRoot,
+    idleMinutes: run.idleMinutes,
+    ismReleases: [...releasesIn(deps)],
+  });
   for await (const line of readLines(run.input)) {
     const request = parseRequest(line);
     if (!request.ok) {

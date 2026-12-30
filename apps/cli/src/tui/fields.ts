@@ -1,5 +1,6 @@
-import { aaError, err, type IsmId, ok, type Result } from "@aa/core";
+import { aaError, err, type IsmId, type IsmVersion, ok, type Result } from "@aa/core";
 import type { FieldSpec, FieldValues } from "@aa/ui";
+import { releaseChoices } from "@aa/ui/pure";
 import { InvalidArgumentError } from "@commander-js/extra-typings";
 import { addIsmId, PARALLEL_HELP, parseParallel } from "#src/options.ts";
 import type { CommandDeps } from "#src/program.ts";
@@ -54,6 +55,26 @@ export const controlsField = (label: string, hint: string): FieldSpec => ({
   placeholder: "ISM-1234, ISM-1690",
   hint,
 });
+
+/**
+ * The field that asks for an ISM release: a list of `releases`, the newest chosen (#304). With
+ * none to offer it says `none`, or, in a build that bundles no release, takes a typed one.
+ */
+export function releaseField(
+  name: string,
+  label: string,
+  releases: readonly IsmVersion[],
+  none?: string,
+): FieldSpec {
+  const newest = releases.at(-1);
+  if (newest !== undefined) {
+    return { kind: "select", name, label, choices: releaseChoices(releases), initial: newest };
+  }
+  if (none !== undefined) {
+    return { kind: "select", name, label, choices: [{ value: "", label: none }], initial: "" };
+  }
+  return { kind: "text", name, label, placeholder: "newest bundled", hint: "YYYY.MM" };
+}
 
 /** The `--parallel` field of every form whose work calls a model (BUILD-SPEC, Concurrency). */
 export const parallelField: FieldSpec = {

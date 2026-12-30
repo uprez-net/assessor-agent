@@ -21,6 +21,7 @@ import {
   ISM_HELP,
   NAME_HELP,
   RECOVERY_HELP,
+  releaseChoices,
 } from "@aa/ui/pure";
 import type { InitAnswers } from "#src/engagement/create.ts";
 import { readPassphrase, type SecretDeps } from "#src/engagement/secrets.ts";
@@ -107,10 +108,6 @@ async function askIsmVersion(options: InitOptions, deps: WizardDeps): Promise<Re
   const versions = bundledVersions(deps.assets);
   if (!versions.ok) return versions;
   const newest = versions.value.at(-1);
-  const choices = versions.value.toReversed().map((version) => ({
-    value: version,
-    label: version === newest ? `${version} (newest)` : version,
-  }));
   const ask = (): Promise<Result<string>> =>
     newest === undefined
       ? deps.prompter.text({
@@ -121,7 +118,7 @@ async function askIsmVersion(options: InitOptions, deps: WizardDeps): Promise<Re
       : deps.prompter.select({
           message: "ISM release to pin",
           help: ISM_HELP,
-          choices,
+          choices: releaseChoices(versions.value),
           initialValue: newest,
         });
   const picked = await answer<string>(

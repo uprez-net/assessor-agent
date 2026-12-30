@@ -1,6 +1,6 @@
 import { aaError, type GuiRequest, type Result } from "@aa/core";
 import { answerProblem, promptOf } from "#src/gui/bridge.ts";
-import { guiActionSpec, listEngagements } from "#src/gui/catalog.ts";
+import { listEngagements } from "#src/gui/catalog.ts";
 import { evidenceDetail, listEvidence } from "#src/gui/evidence.ts";
 import { checkEvidencePaths } from "#src/gui/evidence-paths.ts";
 import { engagementHandlers } from "#src/gui/lifecycle.ts";
@@ -113,10 +113,7 @@ export const GUI_HANDLERS: Readonly<Record<GuiRequest["request"], Handler>> = {
       context.options.emit({ event: "engagements", requestId: context.id, items: listed.value });
     } else context.fail(listed.error);
   }),
-  listActions: on<"listActions">(async (_request, context) => {
-    const items = context.options.actions.map(guiActionSpec);
-    context.options.emit({ event: "actions", requestId: context.id, items });
-  }),
+  listActions: on<"listActions">(async (_request, context) => context.emitActions(context.id)),
   runAction,
   ask,
   cancel: on<"cancel">(async (_request, context) => context.session.runner.cancel()),
