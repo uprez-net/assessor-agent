@@ -8,6 +8,7 @@ import {
   type AaError,
   type AaErrorCode,
   aaError,
+  Connector,
   type DestroyReport,
   type DestructionRecord,
   EngagementId,
@@ -17,7 +18,12 @@ import {
   ok,
   type Result,
 } from "@aa/core";
-import { type AuditSigner, auditKeyPinEntryName, kekEntryName } from "@aa/crypto";
+import {
+  type AuditSigner,
+  auditKeyPinEntryName,
+  connectorKeyEntryName,
+  kekEntryName,
+} from "@aa/crypto";
 import {
   destructionRecordPath,
   type EngagementPaths,
@@ -128,10 +134,20 @@ async function keepRecord(
 const eraseKek = async (id: EngagementId, keyStore: KeyStorePort): Promise<Result<void>> =>
   keychainDone(await keyStore.delete(kekEntryName(id)));
 
+/** Deletes every connector's key from the OS keychain (Amendment A8), as `eraseKek` does the KEK. */
+async function eraseConnectorKeys(id: EngagementId, keyStore: KeyStorePort): Promise<Result<void>> {
+  for (const connector of Connector.options) {
+    const erased = keychainDone(await keyStore.delete(connectorKeyEntryName(id, connector)));
+    if (!erased.ok) return erased;
+  }
+  return ok(undefined);
+}
+
 /**
  * Everything after the point of no return, each step safe to repeat, so a re-run finishes what
  * a failure or a crash left: the manifest set aside (and one still at its usual name), the
- * folder, and last the pinned public key, which a re-run checks the record against.
+ * folder, the connectors' keys, and last the pinned public key, which a re-run checks the record
+ * against.
  */
 async function finishErase(
   id: EngagementId,
@@ -140,9 +156,10 @@ async function finishErase(
 ): Promise<Result<void>> {
   const shredded = await shredManifest(paths);
   const removed = shredded.ok ? await removeEngagementFolder(paths) : shredded;
-  const unpinned = removed.ok
+  const disconnected = removed.ok ? await eraseConnectorKeys(id, deps.keyStore) : removed;
+  const unpinned = disconnected.ok
     ? keychainDone(await deps.keyStore.delete(auditKeyPinEntryName(id)))
-    : removed;
+    : disconnected;
   return unpinned.ok ? unpinned : err(unfinished(unpinned.error));
 }
 

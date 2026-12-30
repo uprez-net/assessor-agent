@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fsp from "node:fs/promises";
 import { join } from "node:path";
-import { aaError, DestroyReport, err, type KeyStorePort, UnlockReport } from "@aa/core";
-import { auditKeyPinEntryName, kekEntryName } from "@aa/crypto";
+import { aaError, Connector, DestroyReport, err, type KeyStorePort, UnlockReport } from "@aa/core";
+import { auditKeyPinEntryName, connectorKeyEntryName, kekEntryName } from "@aa/crypto";
 import {
   created,
   failing,
@@ -102,6 +102,27 @@ describe("aa destroy past its point of no return", () => {
     expect(stopped.stdout).toContain(UNFINISHED);
     expect(await engagementFolders(world.dataRoot)).toEqual([]);
     expect((await destroy({ env: {} })).code).toBe(0);
+    await gone();
+  });
+
+  test("every connector's key goes too, and a re-run deletes one that was stuck", async () => {
+    const { world, id, destroy, gone } = await created();
+    const names = Connector.options.map((connector) => connectorKeyEntryName(id, connector));
+    for (const name of names) await world.keyStore.set(name, "PLANTED-key");
+    const stuck: KeyStorePort = {
+      ...world.keyStore,
+      delete: (name) =>
+        name === names.at(-1)
+          ? Promise.resolve(err(aaError("INTERNAL_UNEXPECTED", "synthetic failure")))
+          : world.keyStore.delete(name),
+    };
+    const stopped = await destroy({ keyStore: stuck });
+    expect(stopped.code).toBe(3);
+    expect(stopped.stdout).toContain(UNFINISHED);
+    expect((await destroy({ env: {} })).code).toBe(0);
+    for (const name of names) {
+      expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
+    }
     await gone();
   });
 

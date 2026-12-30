@@ -40,6 +40,7 @@ export { KEY_BYTES } from "#src/key-material.ts";
 export {
   auditKeyPinEntryName,
   bunKeyStore,
+  connectorKeyEntryName,
   KEYCHAIN_SERVICE,
   kekEntryName,
   type SecretsApi,

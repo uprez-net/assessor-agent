@@ -1,4 +1,5 @@
 import {
+  type Connector,
   checkKeyStoreEntry,
   type EngagementId,
   err,
@@ -69,3 +70,10 @@ export const kekEntryName = (engagementId: EngagementId): KeyStoreEntryName =>
  */
 export const auditKeyPinEntryName = (engagementId: EngagementId): KeyStoreEntryName =>
   KeyStoreEntryName.parse(`engagement/${engagementId}/audit-public-key`);
+
+/** The keychain entry that holds the key an engagement's connector signs in with (Amendment A8). */
+export const connectorKeyEntryName = (
+  engagementId: EngagementId,
+  connector: Connector,
+): KeyStoreEntryName =>
+  KeyStoreEntryName.parse(`engagement/${engagementId}/connector/${connector}`);

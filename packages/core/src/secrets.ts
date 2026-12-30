@@ -13,12 +13,21 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
   // OpenAI, Anthropic (`sk-ant-`), OpenRouter (`sk-or-`) and other `sk-` keys.
   /\bsk-[A-Za-z0-9_-]{16,}/g,
-  // Google API keys (Gemini).
+  // Google API keys (Gemini), OAuth access tokens and OAuth client secrets.
   /\bAIza[0-9A-Za-z_-]{35}/g,
-  // AWS access key ids.
+  /\bya29\.[0-9A-Za-z._-]{20,}/g,
+  /\bGOCSPX-[0-9A-Za-z_-]{20,}/g,
+  // AWS access key ids, and a secret access key after its name (it has no shape of its own).
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  // GitHub and Slack tokens.
+  /(?<=secret_?access_?key["']?\s{0,8}[:=]\s{0,8}["']?)[0-9A-Za-z/+]{40}(?![0-9A-Za-z/+])/gi,
+  // Azure client secrets, and the keys in storage and Service Bus connection strings.
+  /(?<![\w.~-])[\w.~-]{3}\dQ~[\w.~-]{31,34}/g,
+  /(?<=\b(?:Account|SharedAccess)Key=)[0-9A-Za-z/+]{40,}={0,2}/gi,
+  // The password in a URL, such as a database's connection string.
+  /(?<=\b[a-z][a-z0-9+.-]{1,30}:\/\/[^\s:/?#@"'<>]{0,128}:)[^\s/?#@"'<>]{1,256}(?=@)/gi,
+  // GitHub tokens, fine-grained ones included, and Slack tokens.
   /\bgh[pousr]_[A-Za-z0-9]{36,}/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   // An HTTP bearer token.
   /\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi,

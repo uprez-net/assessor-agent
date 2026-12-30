@@ -1,6 +1,12 @@
 import { describe, expect, mock, test } from "bun:test";
 import { EngagementId, KeyStoreEntryName, type Result } from "@aa/core";
-import { bunKeyStore, KEYCHAIN_SERVICE, kekEntryName, type SecretsApi } from "#src/keychain.ts";
+import {
+  bunKeyStore,
+  connectorKeyEntryName,
+  KEYCHAIN_SERVICE,
+  kekEntryName,
+  type SecretsApi,
+} from "#src/keychain.ts";
 import { expectErr, unwrap } from "./support/bytes.ts";
 
 const NAME = KeyStoreEntryName.parse("provider/openai");
@@ -109,4 +115,11 @@ describe("bunKeyStore", () => {
 test("kekEntryName names the engagement's KEK", () => {
   const id = EngagementId.generate();
   expect(String(kekEntryName(id))).toBe(`engagement/${id}/kek`);
+});
+
+test("connectorKeyEntryName is one entry for each engagement and connector", () => {
+  const id = EngagementId.generate();
+  expect(String(connectorKeyEntryName(id, "google-cloud"))).toBe(
+    `engagement/${id}/connector/google-cloud`,
+  );
 });
