@@ -185,7 +185,9 @@ describe("two indexes open on one store", () => {
   test.each([
     ["SECURITY_REFUSED", undefined],
     ["USER_CANCELLED", "SECURITY_REFUSED"],
-  ] as const)("a stop never hides a security refusal (%s, %s)", async (first, last) => {
+    ["INTERNAL_MODEL_UNAVAILABLE", "SECURITY_REFUSED"],
+    ["SECURITY_REFUSED", "INTERNAL_MODEL_UNAVAILABLE"],
+  ] as const)("no stop or other error hides a security refusal (%s, %s)", async (first, last) => {
     const { synced } = await stoppedWave(first, last);
     expect(synced.ok ? null : synced.error.code).toBe("SECURITY_REFUSED");
   });
