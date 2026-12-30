@@ -18,28 +18,34 @@ export interface GuardEvidence {
   kindOf(fileId: EvidenceFileId): EvidenceKind | undefined;
 }
 
+/** Each file's kind of evidence by its id. */
+export type FileKinds = Pick<ReadonlyMap<EvidenceFileId, EvidenceKind>, "get">;
+
+interface Neighbours {
+  /** Every chunk there was when these were read. */
+  readonly known: ReadonlySet<string>;
+  readonly before: Map<string, ChunkId>;
+  readonly after: Map<string, ChunkId>;
+}
+
 /**
  * The guards' evidence in one unlocked engagement: chunks from its store, kinds as the evidence
  * register gives them. `kinds` is required, so a caller cannot leave the FR-23 caps off by
  * forgetting it; a file the register gives no kind is not capped (decision 0008).
  */
-interface Neighbours {
-  readonly before: Map<string, ChunkId>;
-  readonly after: Map<string, ChunkId>;
-}
-
-export function storeEvidence(
-  store: EngagementStore,
-  kinds: ReadonlyMap<EvidenceFileId, EvidenceKind>,
-): GuardEvidence {
+export function storeEvidence(store: EngagementStore, kinds: FileKinds): GuardEvidence {
   let neighbours: Neighbours | null = null;
-  /** Each chunk's id to the ids of the chunks before and after it in its file, read once from clear columns. */
-  async function neighbourIds(): Promise<Result<Neighbours>> {
-    if (neighbours !== null) return ok(neighbours);
+  /**
+   * Each chunk's id to the ids of the chunks before and after it in its file, from clear columns:
+   * read once, and again for a chunk an ingest has stored since (#302).
+   */
+  async function neighbourIds(of: ChunkId): Promise<Result<Neighbours>> {
+    if (neighbours?.known.has(of)) return ok(neighbours);
     const rows = await store.listFields(CHUNKS_TABLE, ["id", "fileId"]);
     if (!rows.ok) return rows;
     const last = new Map<string, ChunkId>();
-    const found: Neighbours = { before: new Map(), after: new Map() };
+    const known = new Set<string>(rows.value.map(({ id }) => id));
+    const found: Neighbours = { known, before: new Map(), after: new Map() };
     for (const { id, fileId } of rows.value) {
       const before = last.get(fileId);
       if (before !== undefined) {
@@ -51,8 +57,8 @@ export function storeEvidence(
     neighbours = found;
     return ok(found);
   }
-  const beside = async (chunk: Chunk, side: keyof Neighbours) => {
-    const ids = await neighbourIds();
+  const beside = async (chunk: Chunk, side: "before" | "after") => {
+    const ids = await neighbourIds(chunk.id);
     if (!ids.ok) return ids;
     const id = ids.value[side].get(chunk.id);
     return id === undefined ? ok(null) : store.get(CHUNKS_TABLE, id);

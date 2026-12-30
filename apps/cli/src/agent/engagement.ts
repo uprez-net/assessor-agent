@@ -18,7 +18,7 @@ import {
   type Result,
 } from "@aa/core";
 import { recordProposal } from "@aa/memory";
-import { evidenceRegister, type ModelStep, type RuleOutput } from "@aa/rules";
+import { evidenceRegister, kindsOfFiles, type ModelStep, type RuleOutput } from "@aa/rules";
 import { evidenceSearch, openKeywordIndex } from "@aa/search";
 import { EVIDENCE_FILES_TABLE } from "@aa/store";
 import { scopedControls } from "#src/controls/engagement.ts";
@@ -88,6 +88,8 @@ export async function engagementAgent(
   const listed = await store.list(EVIDENCE_FILES_TABLE);
   if (!listed.ok) return listed;
   let files = listed.value;
+  /** The kinds of the files stored since, which the evidence register of this run does not hold. */
+  const lateKinds = new Map<EvidenceFileId, EvidenceKind>();
   const controls = await scopedControls(opened, deps);
   if (!controls.ok) return controls;
   const embedder = "embedder" in embedding.value ? embedding.value : null;
@@ -103,20 +105,27 @@ export async function engagementAgent(
     if (hits.value.every((hit) => known.has(hit.chunk.fileId))) return hits;
     const again = await store.list(EVIDENCE_FILES_TABLE);
     if (!again.ok) return again;
+    const late = again.value.filter((file) => !known.has(file.id));
+    const kinds = await kindsOfFiles(store, late);
+    if (!kinds.ok) return kinds;
+    // Before the files, by which another search beside this one tells that all is read.
+    for (const [id, kind] of kinds.value) lateKinds.set(id, kind);
     files = again.value;
     return hits;
   };
   const { port, endpoint } = client.value;
-  const sources = (rules: readonly RuleOutput[]) =>
-    engagementSources({
+  const sources = (rules: readonly RuleOutput[]) => {
+    const registered = kindsOf(rules, files);
+    return engagementSources({
       store,
       search,
       embedding: embedding.value,
       files: () => files,
       controls: controls.value,
       findings: rules.flatMap((output) => output.findings),
-      kinds: kindsOf(rules, files),
+      kinds: { get: (id) => registered.get(id) ?? lateKinds.get(id) },
     });
+  };
   return ok({
     client: client.value,
     controls: controls.value,

@@ -191,7 +191,27 @@ describe("asking a provider", () => {
     expect(refused.ok ? "" : refused.error.code).toBe("INTERNAL_CONNECTOR_LIMITED");
   });
 
-  test("a stop while it waits ends it, and nothing more is asked", async () => {
+  test("a stop once it waits ends the wait, and nothing more is asked", async () => {
+    const requests = provider(() => new Response("", { status: 429 }));
+    const stop = new AbortController();
+    const waiting = Promise.withResolvers<void>();
+    const listen = stop.signal.addEventListener.bind(stop.signal);
+    // The wait is what listens to the signal itself: a request listens to one made from it.
+    stop.signal.addEventListener = (...args: Parameters<typeof listen>) => {
+      listen(...args);
+      waiting.resolve();
+    };
+    const ask = asker(VERCEL_CALLS, { waitsMs: [60_000, 60_000], signal: stop.signal });
+    const running = ask("token", {});
+    await waiting.promise;
+    expect(requests).toHaveLength(1);
+    stop.abort();
+    const stopped = await running;
+    expect(stopped.ok ? "" : stopped.error.code).toBe("USER_CANCELLED");
+    expect(requests).toHaveLength(1);
+  });
+
+  test("a stop before it waits is seen, and nothing more is asked", async () => {
     const stop = new AbortController();
     const requests = provider(() => {
       stop.abort();

@@ -3,13 +3,12 @@ import type {
   Control,
   EvidenceFile,
   EvidenceFileId,
-  EvidenceKind,
   IsmId,
   MemoryItem,
   Result,
   RuleFinding,
 } from "@aa/core";
-import { type GuardEvidence, storeEvidence } from "@aa/guards";
+import { type FileKinds, type GuardEvidence, storeEvidence } from "@aa/guards";
 import { type MemoryEmbedding, memoryForControl } from "@aa/memory";
 import type { SearchEvidence } from "@aa/search";
 
@@ -45,8 +44,8 @@ export interface EngagementSourcesInput {
   files(): readonly EvidenceFile[];
   readonly controls: readonly Control[];
   readonly findings: readonly RuleFinding[];
-  /** Each file's kind, from the evidence register, for the evidence-quality caps (FR-23). */
-  readonly kinds: ReadonlyMap<EvidenceFileId, EvidenceKind>;
+  /** Each file's kind, as the evidence register gives it, for the evidence-quality caps (FR-23). */
+  readonly kinds: FileKinds;
 }
 
 /** The agent's sources over one unlocked engagement. */

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { CLOUD_HOSTS } from "#src/connectors/cloud/readers.ts";
 import { connectorProxy } from "#src/proxy-env.ts";
 
 const HOST = "api.github.com";
@@ -41,5 +42,22 @@ test.each<[string, Record<string, string>, string | undefined]>([
     "proxy.example.test:8080, with extra trusted certificates",
   ],
 ])("the proxy named to the assessor: %s", (_what, env, named) => {
-  expect(connectorProxy(HOST, env)).toBe(named);
+  expect(connectorProxy([HOST], env)).toBe(named);
 });
+
+test.each([
+  ["google-cloud", "logging.googleapis.com", "googleapis.com"],
+  ["google-cloud", "oauth2.googleapis.com", ".googleapis.com"],
+  ["aws", "iam.amazonaws.com", "amazonaws.com"],
+  ["aws", "ap-southeast-2.amazonaws.com", "*.amazonaws.com"],
+  ["azure", "management.azure.com", "management.azure.com login.microsoftonline.com"],
+  ["azure", "login.microsoftonline.com", "azure.com,microsoftonline.com"],
+] as const)(
+  "%s names the proxy when only %s is exempt, and not when %s is",
+  (from, some, every) => {
+    const named = (exempt: string) =>
+      connectorProxy(CLOUD_HOSTS[from].all, { HTTPS_PROXY: PROXY, NO_PROXY: exempt });
+    expect(named(some)).toBe("proxy.example.test:8080");
+    expect(named(every)).toBeUndefined();
+  },
+);

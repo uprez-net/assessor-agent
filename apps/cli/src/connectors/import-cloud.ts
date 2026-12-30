@@ -173,8 +173,8 @@ export async function importFromCloud(
   const { deps, work } = context;
   const { name } = CONNECTOR_INFO[connector];
   const title = `Import from ${name}`;
-  const { shown: host, example } = CLOUD_HOSTS[connector];
-  const proxy = connectorProxy(example, deps.env);
+  const { shown: host, all } = CLOUD_HOSTS[connector];
+  const proxy = connectorProxy(all, deps.env);
   const stop = (error: Parameters<typeof showError>[2]) =>
     error === CANCELLED ? undefined : showError(context, title, error);
   const signedIn = await signIn<CloudReader, CloudScopes>(

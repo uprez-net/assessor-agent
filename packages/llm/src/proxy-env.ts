@@ -31,25 +31,26 @@ export function proxyApplies(address: string, env: Environment): boolean {
 }
 
 /**
- * The proxy a connector's request to `host` may go through, as the assessor is told and the record
+ * The proxy a connector's request to any of `hosts` may go through, as the assessor is told and the record
  * keeps (decision 0015): its host alone, never a user name or password, and whether extra
  * certificates are trusted, with which a proxy can read what passes. Undefined for no proxy. It
  * reads the variables as Bun does: the lowercase name first, one `no_proxy` list, and an
  * `ALL_PROXY` of another kind, such as `socks5://`, left alone.
  */
-export function connectorProxy(host: string, env: Environment): string | undefined {
+export function connectorProxy(hosts: readonly string[], env: Environment): string | undefined {
   const [forAll] = valuesOf(env, "ALL_PROXY");
   const usable = forAll !== undefined && /^(?:https?:\/\/|(?!.*:\/\/))/i.test(forAll);
   const set = valuesOf(env, "HTTPS_PROXY")[0] ?? (usable ? forAll : undefined);
   if (set === undefined) return undefined;
-  const exempted = (valuesOf(env, NO_PROXY)[0] ?? "")
+  const entries = (valuesOf(env, NO_PROXY)[0] ?? "")
     .toLowerCase()
     .split(/[,\s]+/)
-    .map((entry) => entry.replace(/^\*?\./, "").replace(/:443$/, ""))
-    .some(
+    .map((entry) => entry.replace(/^\*?\./, "").replace(/:443$/, ""));
+  const isExempt = (host: string) =>
+    entries.some(
       (entry) => entry === "*" || (entry !== "" && (entry === host || host.endsWith(`.${entry}`))),
     );
-  if (exempted) return undefined;
+  if (hosts.every(isExempt)) return undefined;
   const name = URL.parse(set.includes("://") ? set : `http://${set}`)?.host ?? "";
   const extra = valuesOf(env, "NODE_EXTRA_CA_CERTS").length > 0;
   return `${name === "" ? "a proxy" : name}${extra ? ", with extra trusted certificates" : ""}`;

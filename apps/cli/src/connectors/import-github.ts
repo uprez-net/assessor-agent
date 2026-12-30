@@ -109,7 +109,7 @@ export async function importFromGithub(
   steps: Omit<IngestSteps, "signal">,
 ): Promise<void> {
   const engagement = opened(context);
-  const proxy = connectorProxy(GITHUB_HOST, context.deps.env);
+  const proxy = connectorProxy([GITHUB_HOST], context.deps.env);
   const stop = (error: Parameters<typeof showError>[2]) =>
     error === CANCELLED ? undefined : showError(context, TITLE, error);
   const signedIn = await signIn<GithubReader, readonly GithubRepository[]>(

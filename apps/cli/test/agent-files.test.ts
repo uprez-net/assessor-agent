@@ -11,10 +11,15 @@ import { ingestedWorld } from "./search-support.ts";
 
 setDefaultTimeout(60_000);
 
-test("a question names a file an ingest stored after it was asked (#302)", async () => {
+test("a file an ingest stored since the run began is named, and capped by its kind (#302)", async () => {
   const { world, id } = await ingestedWorld();
-  const late = await evidencePack({ "late/backups.md": "Backups are tested every quarter.\n" });
+  const late = await evidencePack({
+    "late/backups.md": "Backups are tested every quarter.\n",
+    "late/patching.md":
+      "# Patching Policy\n\nDocument ID: POL-009\n\nPatches are applied within two weeks.\n",
+  });
   let names: string[] = [];
+  let kinds: unknown[] = [];
   const chatModel: ProgramDeps["chatModel"] = async (opened, given) => {
     const client = {
       port: throwingLlm(),
@@ -45,8 +50,15 @@ test("a question names a file an ingest stored after it was asked (#302)", async
     const hits = unwrap(await sources.search("backups tested quarter", 5));
     const paths = new Map(sources.files.map((file) => [file.id, file.originalPath]));
     names = hits.map((hit) => paths.get(hit.chunk.fileId) ?? "unknown");
+    const policy = sources.files.find(({ originalPath }) =>
+      originalPath.endsWith("late/patching.md"),
+    );
+    kinds = [policy, hits[0]?.chunk && { id: hits[0].chunk.fileId }].map(
+      (file) => file && sources.evidence.kindOf(file.id),
+    );
     return ok(client);
   };
   await world.run(["ask", "synthetic", "--engagement", id], { chatModel, parseCommand: SOURCE });
   expect(names).toEqual(["evidence/late/backups.md"]);
+  expect(kinds).toEqual(["policy", undefined]);
 });

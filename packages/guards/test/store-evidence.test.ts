@@ -56,6 +56,25 @@ describe("storeEvidence", () => {
     unwrap(await store.close());
   });
 
+  test("finds the neighbours of a chunk stored after it first looked (#302)", async () => {
+    const store = unwrap(await openStore(await tempDataRoot(), await newSession()));
+    const stored = async (path: string) => {
+      const file = evidenceRecord(path);
+      const chunks = [chunkRecord(file.id, "First part."), chunkRecord(file.id, "Second part.")];
+      const rows = chunks.map((chunk) => tableRecord(CHUNKS_TABLE, chunk));
+      unwrap(await store.insertAll([tableRecord(EVIDENCE_FILES_TABLE, file), ...rows]));
+      return chunks as [(typeof chunks)[0], (typeof chunks)[0]];
+    };
+    const evidence = storeEvidence(store, new Map());
+    for (const path of ["early.txt", "late.txt"]) {
+      const [first, second] = await stored(path);
+      expect(unwrap(await evidence.before(second))?.id).toBe(first.id);
+      expect(unwrap(await evidence.after(first))?.id).toBe(second.id);
+      expect(unwrap(await evidence.before(first))).toBeNull();
+    }
+    unwrap(await store.close());
+  });
+
   test("screens a chunk with the one stored before it in the same file", async () => {
     const store = unwrap(await openStore(await tempDataRoot(), await newSession()));
     const file = evidenceRecord("procedures/logging.pdf");

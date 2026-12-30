@@ -1,14 +1,28 @@
 import { awsReader } from "#src/connectors/aws/reader.ts";
-import { AWS_HOST } from "#src/connectors/aws/table.ts";
+import {
+  AWS_HOST,
+  AWS_REGIONS,
+  AWS_SERVICES,
+  type AwsRegion,
+  type AwsServiceName,
+  awsTable,
+} from "#src/connectors/aws/table.ts";
 import { azureReader } from "#src/connectors/azure/reader.ts";
 import { AZURE_HOST, AZURE_SIGN_IN_HOST } from "#src/connectors/azure/table.ts";
+import type { ConnectorTable } from "#src/connectors/calls.ts";
 import type {
   CloudConnector,
   CloudReader,
   CloudReaderOptions,
 } from "#src/connectors/cloud/types.ts";
 import { googleReader } from "#src/connectors/google-cloud/reader.ts";
-import { GOOGLE_HOST } from "#src/connectors/google-cloud/table.ts";
+import {
+  GOOGLE_HOST,
+  GOOGLE_SERVICES,
+  GOOGLE_SIGN_IN,
+  type GoogleServiceName,
+  googleTable,
+} from "#src/connectors/google-cloud/table.ts";
 import { vercelReader } from "#src/connectors/vercel/reader.ts";
 import { VERCEL_HOST } from "#src/connectors/vercel/table.ts";
 
@@ -16,15 +30,32 @@ import { VERCEL_HOST } from "#src/connectors/vercel/table.ts";
 export interface CloudHost {
   /** As its consent names it. */
   readonly shown: string;
-  /** One of its hosts, to tell whether requests go through a proxy. */
-  readonly example: string;
+  /** Every host it may ask, to tell whether any request goes through a proxy. */
+  readonly all: readonly string[];
 }
 
+const hostOf = ({ origin }: Pick<ConnectorTable, "origin">) => new URL(origin).host;
+
+/** In every Region, since the assessor agrees to the network before one is picked. */
+const awsHosts = () =>
+  (Object.keys(AWS_SERVICES) as AwsServiceName[]).flatMap((service) =>
+    (Object.keys(AWS_REGIONS) as AwsRegion[]).map((region) =>
+      hostOf(awsTable(service, region).table),
+    ),
+  );
+const googleHosts = () => [
+  hostOf(GOOGLE_SIGN_IN),
+  ...(Object.keys(GOOGLE_SERVICES) as GoogleServiceName[]).map((name) => hostOf(googleTable(name))),
+];
+
 export const CLOUD_HOSTS: Readonly<Record<CloudConnector, CloudHost>> = {
-  vercel: { shown: VERCEL_HOST, example: VERCEL_HOST },
-  aws: { shown: AWS_HOST, example: `iam.${AWS_HOST}` },
-  "google-cloud": { shown: GOOGLE_HOST, example: `logging.${GOOGLE_HOST}` },
-  azure: { shown: `${AZURE_HOST} and ${AZURE_SIGN_IN_HOST}`, example: AZURE_HOST },
+  vercel: { shown: VERCEL_HOST, all: [VERCEL_HOST] },
+  aws: { shown: AWS_HOST, all: awsHosts() },
+  "google-cloud": { shown: GOOGLE_HOST, all: googleHosts() },
+  azure: {
+    shown: `${AZURE_HOST} and ${AZURE_SIGN_IN_HOST}`,
+    all: [AZURE_HOST, AZURE_SIGN_IN_HOST],
+  },
 };
 
 const READERS: Readonly<Record<CloudConnector, (options: CloudReaderOptions) => CloudReader>> = {

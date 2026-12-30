@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CHUNKS_TABLE, EVIDENCE_FILES_TABLE, openStore } from "@aa/store";
+import { CHUNKS_TABLE, EVIDENCE_FILES_TABLE, openStore, tableRecord } from "@aa/store";
 import {
   chunkRecord,
   errorCode,
@@ -8,7 +8,8 @@ import {
   tempDataRoot,
   unwrap,
 } from "@aa/store/testing";
-import { loadRuleInput } from "#src/load.ts";
+import { kindsOfFiles, loadRuleInput } from "#src/load.ts";
+import { documentMetadata } from "#src/metadata.ts";
 
 /** Synthetic records only (guardrail 6). */
 async function openTestStore() {
@@ -32,6 +33,33 @@ describe("loadRuleInput", () => {
       ["policies/patching.docx", ["Patches are applied weekly.", "Exceptions need approval."]],
       ["scans/console.png", []],
     ]);
+    unwrap(await store.close());
+  });
+
+  test("gives files the kinds the evidence register does, also with a long front page", async () => {
+    const { store } = await openTestStore();
+    const texts: [path: string, chunks: string[]][] = [
+      ["a.md", ["Patching Policy\nDocument ID: POL-009", "Patches are applied weekly."]],
+      ["b.md", [...Array<string>(300).fill(" "), "Backup Plan\nDocument ID: PLN-001"]],
+      ["c.png", ["A console."]],
+      ["d.txt", ["Nothing that names a kind."]],
+      ["e.txt", []],
+    ];
+    for (const [path, chunks] of texts) {
+      const file = evidenceRecord(path);
+      const rows = chunks.map((text) => tableRecord(CHUNKS_TABLE, chunkRecord(file.id, text)));
+      unwrap(await store.insertAll([tableRecord(EVIDENCE_FILES_TABLE, file), ...rows]));
+    }
+    const { documents } = unwrap(await loadRuleInput(store));
+    const files = documents.map(({ file }) => file);
+    const kinds = unwrap(await kindsOfFiles(store, files));
+    expect(files.map(({ id }) => kinds.get(id))).toEqual(
+      documents.map((document) => documentMetadata(document).kind),
+    );
+    expect(files.slice(0, 2).map(({ id }) => kinds.get(id))).toEqual(["policy", "plan"]);
+    expect([...unwrap(await kindsOfFiles(store, files.slice(1, 2))).keys()]).toEqual(
+      files.slice(1, 2).map(({ id }) => id),
+    );
     unwrap(await store.close());
   });
 
