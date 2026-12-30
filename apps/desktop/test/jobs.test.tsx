@@ -183,6 +183,20 @@ describe("what a run gives back", () => {
     expect(app.ui.get()).toMatchObject({ finished: {}, ran: null });
   });
 
+  test("nothing of it is left on another data folder, though the engine never said it locked", async () => {
+    const { transport, app, end } = openApp();
+    const map = app.runShown(MAP, {});
+    end(1);
+    await map;
+    const running = app.runShown(GAPS, {});
+    transport.reply = () => [];
+    await app.changeDataDir("E:/synthetic-folder");
+    expect(await running).toBeNull();
+    expect(app.state.get().engagement).toBeNull();
+    expect(app.ui.get()).toMatchObject({ finished: {}, ran: null });
+    expect(app.ui.get().finished.map).toBeUndefined();
+  });
+
   test("a failure is announced, and takes the place of the last result", async () => {
     const { transport, app, end, html } = openApp();
     const output = (requestId: number, text: string, tone: string) =>

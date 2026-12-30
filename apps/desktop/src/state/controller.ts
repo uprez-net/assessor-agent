@@ -350,6 +350,7 @@ export class AppController {
     await this.#transport.stop(false);
     this.client.abandon();
     this.state.set((state) => ({ ...initialState, actions: state.actions }));
+    this.#forgetRuns();
     await this.boot();
   }
 
