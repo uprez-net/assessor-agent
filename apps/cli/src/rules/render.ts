@@ -48,7 +48,9 @@ export function renderGapsText(report: GapsReport): string {
     const controls = request.ismIds.length === 0 ? "no control linked" : request.ismIds.join(", ");
     lines.push(`${String(request.rank).padStart(4)}. ${shown(request.question)} (${controls})\n`);
   }
-  if (report.proposals !== undefined) lines.push(proposalsText(report.proposals));
+  if (report.proposals !== undefined) {
+    lines.push(proposalsText(report.proposals, report.notAssessed));
+  }
   lines.push(exportedLine(report.exported));
   return lines.join("");
 }

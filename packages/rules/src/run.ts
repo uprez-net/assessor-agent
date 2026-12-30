@@ -25,6 +25,8 @@ export interface ModelStep<T> {
   readonly step: string;
   readonly engine: ModelEngine;
   readonly run: (rules: readonly RuleOutput[]) => Promise<Result<T>>;
+  /** How much of the work `output` is short of, when the assessor stopped the step; 0 when none. */
+  readonly left?: (output: T) => number;
 }
 
 export interface TaskOptions<T> {
@@ -105,6 +107,13 @@ async function runModel<T>(step: ModelStep<T>, rules: readonly RuleOutput[]): Pr
   }
 }
 
+/** How the model step ended, for the engine record; undefined when it was not run. */
+function modelStatus<T>(step: ModelStep<T>, model: Result<T> | undefined): EngineStepStatus {
+  if (model === undefined) return "skipped";
+  if (!model.ok) return "failed";
+  return (step.left?.(model.value) ?? 0) > 0 ? "stopped" : "done";
+}
+
 /** Runs every rule, then the model step unless `rulesOnly`; the output records each engine. */
 export async function runTask<T = never>(
   rules: readonly Rule[],
@@ -124,8 +133,12 @@ export async function runTask<T = never>(
   let model: Result<T> | undefined;
   if (step !== undefined) {
     model = rulesOnly ? undefined : await runModel(step, outputs.value);
-    const status: EngineStepStatus = model === undefined ? "skipped" : model.ok ? "done" : "failed";
-    log.push({ step: step.step, engine: step.engine, status, findings: 0 });
+    log.push({
+      step: step.step,
+      engine: step.engine,
+      status: modelStatus(step, model),
+      findings: 0,
+    });
   }
   const record = await engineRecordRule(log).run(input);
   if (!record.ok) return record;

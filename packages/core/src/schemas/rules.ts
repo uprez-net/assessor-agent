@@ -84,10 +84,10 @@ export const EvidenceRegisterRow = z.strictObject({
 export type EvidenceRegisterRow = z.infer<typeof EvidenceRegisterRow>;
 
 /**
- * How a task's step ended: done, failed, or not run (a rule whose settings are not given, no model
- * configured, or `--rules-only`).
+ * How a task's step ended: done, failed, stopped by the assessor before its end (#302), or not run
+ * (a rule whose settings are not given, no model configured, or `--rules-only`).
  */
-export const EngineStepStatus = z.enum(["done", "failed", "skipped"]);
+export const EngineStepStatus = z.enum(["done", "failed", "stopped", "skipped"]);
 export type EngineStepStatus = z.infer<typeof EngineStepStatus>;
 
 /**

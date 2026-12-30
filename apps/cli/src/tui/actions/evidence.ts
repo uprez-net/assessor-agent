@@ -184,6 +184,7 @@ const indexRebuild: TuiAction = {
   group: GROUP,
   slash: "reindex",
   keywords: "aa index rebuild embeddings vectors",
+  cancellable: true,
   fields: [parallelField],
   async run(context, values) {
     const engagement = opened(context);

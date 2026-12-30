@@ -192,6 +192,23 @@ describe("two indexes open on one store", () => {
     expect(synced.ok ? null : synced.error.code).toBe("SECURITY_REFUSED");
   });
 
+  test("a call its own client cancelled ends the sync, and the index is not taken as whole", async () => {
+    const { store, session } = await engagement(TEXTS);
+    const base = wordEmbedder();
+    let calls = 0;
+    const embedder: Embedder = {
+      async embed(request) {
+        calls += 1;
+        if (calls > 1) return err(aaError("USER_CANCELLED", "synthetic"));
+        return base.embedder.embed(request);
+      },
+    };
+    const index = unwrap(await openVectorIndex(store, session));
+    expect(unwrap(await index.sync(embedder, EXPECTED))).toBe(MAX_EMBED_TEXTS);
+    expect(calls).toBe(2);
+    expect(unwrap(await index.sync(base.embedder, EXPECTED))).toBe(TEXTS.length - MAX_EMBED_TEXTS);
+  });
+
   test("a sync stopped while it waits for another ends at once", async () => {
     const { store, session } = await engagement(TEXTS);
     const { embedder, held, go } = heldEmbedder();

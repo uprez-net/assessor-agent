@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AaErrorJson } from "#src/errors.ts";
 import { EngagementId } from "#src/ids.ts";
 import { PromptVersion } from "#src/ports/llm.ts";
-import { Proposal } from "#src/schemas/agent.ts";
+import { NotAssessed, Proposal } from "#src/schemas/agent.ts";
 import { ModelName } from "#src/schemas/model-provider.ts";
 import { CitationClaim, MAX_CITATIONS, Span } from "#src/schemas/proposal.ts";
 import { Count, PlainDate } from "#src/schemas/records.ts";
@@ -22,6 +22,7 @@ import { EvidenceLocation, evidenceLocationText, KeywordOnlyReason } from "#src/
 export const MapReport = z.strictObject({
   engagementId: EngagementId,
   proposals: z.array(Proposal),
+  notAssessed: NotAssessed.optional(),
   engineRecord: z.array(EngineLogRow),
 });
 export type MapReport = z.infer<typeof MapReport>;

@@ -46,6 +46,30 @@ describe("clients sharing a queue", () => {
     expect((await running).ok).toBe(true);
   });
 
+  test("the client's own stop cancels its chat and embedding calls, and no other client's", async () => {
+    const stop = new AbortController();
+    const limiter = createLimiter();
+    const stopped = setup({ limiter, parallel: 3, signal: stop.signal });
+    const other = setup({ limiter, parallel: 3 });
+    const gate = Promise.withResolvers<void>();
+    const held = (request: Request) => gate.promise.then(() => completion("ok")(request));
+    stopped.server.script(held, held);
+    other.server.script(held);
+    const own = new AbortController();
+    const cancelled = [
+      stopped.client.chat({ messages: USER, signal: own.signal }),
+      stopped.client.embed({ texts: ["Synthetic text."] }),
+    ];
+    const running = other.client.chat({ messages: USER });
+    await cancellableSleep(20, undefined);
+    stop.abort();
+    for (const reply of await Promise.all(cancelled)) {
+      expect(reply).toMatchObject({ ok: false, error: { code: "USER_CANCELLED" } });
+    }
+    gate.resolve();
+    expect((await running).ok).toBe(true);
+  });
+
   test("a server at its own slots holds up only its own calls", async () => {
     const limiter = createLimiter();
     const { server: small } = setup();

@@ -1,14 +1,7 @@
-import {
-  type GapsReport,
-  type IsmId,
-  ok,
-  type PlainDate,
-  type Proposal,
-  type Result,
-} from "@aa/core";
-import type { ModelStep, RuleOutput } from "@aa/rules";
+import { type GapsReport, type IsmId, ok, type PlainDate, type Result } from "@aa/core";
+import type { RuleOutput } from "@aa/rules";
 import type { Command } from "@commander-js/extra-typings";
-import { engagementAgent } from "#src/agent/engagement.ts";
+import { type AgentStep, engagementAgent, proposedBy } from "#src/agent/engagement.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
 import {
@@ -40,19 +33,22 @@ export interface GapsOptions {
   readonly out: ExportTarget | undefined;
   /** The most controls the model step proposes for; undefined with `--rules-only`. */
   readonly limit: number | undefined;
+  /** After each control the model step proposes for: how many are done, and how many there are. */
+  readonly onProgress?: ((done: number, total: number) => void) | undefined;
 }
 
 export async function findGaps(
   opened: OpenEngagement,
   deps: CommandDeps,
-  { asOf, out, limit }: GapsOptions,
+  { asOf, out, limit, onProgress }: GapsOptions,
 ): Promise<Result<GapsReport>> {
-  let step: ModelStep<Proposal[]> | undefined;
+  let step: AgentStep | undefined;
   if (limit !== undefined) {
     const agent = await engagementAgent(opened, deps);
     if (!agent.ok) return agent;
     const inScope = new Set(agent.value.controls.map((control) => control.ismId));
-    step = agent.value.step("Gap proposals", (rules) => gapControls(rules, inScope, limit));
+    const pick = (rules: readonly RuleOutput[]) => gapControls(rules, inScope, limit);
+    step = agent.value.step("Gap proposals", pick, onProgress);
   }
   const run = await runGaps(opened, deps, asOf, step);
   if (!run.ok) return run;
@@ -67,7 +63,9 @@ export async function findGaps(
     outputs: run.value.rules.map(outputJson),
     requests: draftedRequests(run.value.rules),
     engineRecord: [...run.value.engineRecord.rows],
-    ...(run.value.model?.ok === true && { proposals: run.value.model.value }),
+    ...(step !== undefined &&
+      run.value.model !== undefined &&
+      proposedBy(step, run.value.model.value)),
     ...(exported.value === undefined ? {} : { exported: exported.value }),
   });
 }

@@ -1,5 +1,21 @@
-import { GuiEvent, type GuiEventKind, type GuiEventOf, type GuiRequest } from "@aa/core";
+import { expect } from "bun:test";
+import { fixtureAssets } from "@aa/controls/testing";
+import {
+  type EngagementId,
+  GuiEvent,
+  type GuiEventKind,
+  type GuiEventOf,
+  type GuiRequest,
+  InitReport,
+  type KeyStorePort,
+  memoryKeyStore,
+  type TimerPort,
+} from "@aa/core";
 import { buildProgram, type ProgramDeps } from "#src/program.ts";
+import { nonInteractivePrompter } from "#src/prompt/prompter.ts";
+import { NAME, PASSPHRASE, type World } from "./engagement-support.ts";
+import { SOURCE } from "./parse-fixtures.ts";
+import { runProgram } from "./run-aa.ts";
 
 const WAIT_MS = 15_000;
 
@@ -122,3 +138,75 @@ export const resultOf = (events: readonly GuiEvent[], actionId: string): unknown
     (event): event is GuiEventOf<"result"> =>
       event.event === "result" && event.actionId === actionId,
   )?.data;
+
+/** A timer the test fires by hand. */
+export function manualTimer() {
+  const armed = new Set<() => void>();
+  const timer: TimerPort = {
+    after: (_ms, run) => {
+      armed.add(run);
+      return () => void armed.delete(run);
+    },
+  };
+  const fire = () => {
+    for (const run of [...armed]) {
+      armed.delete(run);
+      run();
+    }
+  };
+  return { timer, fire };
+}
+
+/** A world for the sidecar: no passphrase file, so every secret comes through the channel. */
+export function guiWorld(
+  dataRoot: string,
+  options: { keychain?: boolean; timer?: TimerPort } = {},
+  keyStore: KeyStorePort = memoryKeyStore({ available: options.keychain ?? true }),
+) {
+  const deps: Partial<ProgramDeps> = {
+    assets: fixtureAssets("2000.01", "2000.06"),
+    keyStore,
+    env: {},
+    prompter: nonInteractivePrompter,
+    parseCommand: SOURCE,
+    ...(options.timer !== undefined && { timer: options.timer }),
+  };
+  const world: World = {
+    dataRoot,
+    keyStore,
+    env: {},
+    run: (args, overrides = {}) =>
+      runProgram({ ...deps, ...overrides }, [...args, "--data-dir", dataRoot]),
+    init: async () => {
+      throw new Error("not used");
+    },
+  };
+  return { deps, world };
+}
+
+export const initOptions = (endpoint: string, extra: Record<string, unknown> = {}) => ({
+  name: NAME,
+  class: "P",
+  ism: "2000.06",
+  endpoint,
+  recovery: true,
+  ...extra,
+});
+
+/** Creates the synthetic engagement through the channel and unlocks it with the keychain. */
+export async function createAndUnlock(driver: GuiDriver, endpoint: string): Promise<EngagementId> {
+  const created = await driver.request({
+    request: "createEngagement",
+    options: initOptions(endpoint),
+    passphrase: PASSPHRASE,
+  } as never);
+  const report = InitReport.parse(resultOf(created, "init"));
+  expect(report.recoveryCode).not.toBeNull();
+  const unlocked = await driver.request({
+    request: "unlock",
+    engagementId: report.engagementId,
+    method: "keychain",
+  });
+  expect(unlocked.map((event) => event.event)).toContain("unlocked");
+  return report.engagementId;
+}

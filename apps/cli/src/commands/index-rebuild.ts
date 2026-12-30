@@ -15,7 +15,7 @@ const NOT_CONFIGURED = aaError(
 
 /**
  * Re-embeds every chunk with the configured embeddings model, up to `deps.parallel` batches at
- * once, and records `index.rebuilt`.
+ * once, and records `index.rebuilt`. Stopped by `deps.signal`, the report says how many are left.
  */
 export async function rebuildIndex(
   opened: OpenEngagement,
@@ -26,7 +26,7 @@ export async function rebuildIndex(
   const client = await modelClient(opened, "embeddings", deps);
   if (!client.ok) return client;
   const { port, endpoint } = client.value;
-  const options = { parallel: deps.parallel, onProgress };
+  const options = { parallel: deps.parallel, onProgress, signal: deps.signal };
   const embedded = await rebuildVectorIndex(
     opened.store,
     opened.session,
@@ -39,13 +39,22 @@ export async function rebuildIndex(
     action: "index.rebuilt",
     payload: { embedded: embedded.value },
   });
-  return audited.ok
-    ? ok({ engagementId: opened.store.engagementId, embedded: embedded.value })
-    : audited;
+  if (!audited.ok) return audited;
+  const left = deps.signal?.aborted === true ? opened.store.vectorIndex.unembeddedCount() : ok(0);
+  if (!left.ok) return left;
+  return ok({
+    engagementId: opened.store.engagementId,
+    embedded: embedded.value,
+    ...(left.value > 0 && { notEmbedded: left.value }),
+  });
 }
 
-export const renderRebuildText = (report: IndexRebuildReport): string =>
-  `Rebuilt the vector index of engagement ${report.engagementId}: embedded ${report.embedded} chunks.\n`;
+export function renderRebuildText({ engagementId, embedded, notEmbedded }: IndexRebuildReport) {
+  if (notEmbedded === undefined) {
+    return `Rebuilt the vector index of engagement ${engagementId}: embedded ${embedded} chunks.\n`;
+  }
+  return `Stopped the rebuild of the vector index of engagement ${engagementId}: embedded ${embedded} chunks, ${notEmbedded} left. The next search embeds the rest.\n`;
+}
 
 /**
  * `aa index rebuild --engagement <id> [--data-dir] [--json]` (P3-T2; BUILD-SPEC Vector store):

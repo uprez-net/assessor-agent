@@ -1,46 +1,23 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { rm } from "node:fs/promises";
-import { fixtureAssets } from "@aa/controls/testing";
-import {
-  type EngagementId,
-  type GuiEvent,
-  type GuiEventOf,
-  IngestReport,
-  InitReport,
-  MapReport,
-  memoryKeyStore,
-  type TimerPort,
-} from "@aa/core";
+import { type GuiEvent, type GuiEventOf, IngestReport, InitReport, MapReport } from "@aa/core";
 import { type MockModelServer, mockModelServer, syntheticModel } from "@aa/llm/testing";
 import { tempDataRoot } from "@aa/store/testing";
-import type { ProgramDeps } from "#src/program.ts";
-import { nonInteractivePrompter } from "#src/prompt/prompter.ts";
-import { auditTrail, NAME, PASSPHRASE, type World } from "./engagement-support.ts";
-import { type GuiDriver, resultOf, startGui } from "./gui-support.ts";
+import { auditTrail, NAME, PASSPHRASE } from "./engagement-support.ts";
+import {
+  createAndUnlock,
+  type GuiDriver,
+  guiWorld,
+  initOptions,
+  manualTimer,
+  resultOf,
+  startGui,
+} from "./gui-support.ts";
 import { evidencePack } from "./ingest-support.ts";
-import { SOURCE } from "./parse-fixtures.ts";
 import { PACK } from "./rules-support.ts";
 import { runProgram } from "./run-aa.ts";
 
 setDefaultTimeout(60_000);
-
-/** A timer the test fires by hand. */
-function manualTimer() {
-  const armed = new Set<() => void>();
-  const timer: TimerPort = {
-    after: (_ms, run) => {
-      armed.add(run);
-      return () => void armed.delete(run);
-    },
-  };
-  const fire = () => {
-    for (const run of [...armed]) {
-      armed.delete(run);
-      run();
-    }
-  };
-  return { timer, fire };
-}
 
 let server: MockModelServer;
 let dataRoot = "";
@@ -55,57 +32,6 @@ afterEach(async () => {
   server.stop();
   await rm(dataRoot, { recursive: true, force: true });
 });
-
-/** A world for the sidecar: no passphrase file, so every secret comes through the channel. */
-function guiWorld(options: { keychain?: boolean; timer?: TimerPort } = {}) {
-  const keyStore = memoryKeyStore({ available: options.keychain ?? true });
-  const deps: Partial<ProgramDeps> = {
-    assets: fixtureAssets("2000.01", "2000.06"),
-    keyStore,
-    env: {},
-    prompter: nonInteractivePrompter,
-    parseCommand: SOURCE,
-    ...(options.timer !== undefined && { timer: options.timer }),
-  };
-  const world: World = {
-    dataRoot,
-    keyStore,
-    env: {},
-    run: (args, overrides = {}) =>
-      runProgram({ ...deps, ...overrides }, [...args, "--data-dir", dataRoot]),
-    init: async () => {
-      throw new Error("not used");
-    },
-  };
-  return { deps, world };
-}
-
-const initOptions = (extra: Record<string, unknown> = {}) => ({
-  name: NAME,
-  class: "P",
-  ism: "2000.06",
-  endpoint: server.baseUrl,
-  recovery: true,
-  ...extra,
-});
-
-/** Creates the synthetic engagement through the channel and unlocks it with the keychain. */
-async function createAndUnlock(driver: GuiDriver): Promise<EngagementId> {
-  const created = await driver.request({
-    request: "createEngagement",
-    options: initOptions(),
-    passphrase: PASSPHRASE,
-  } as never);
-  const report = InitReport.parse(resultOf(created, "init"));
-  expect(report.recoveryCode).not.toBeNull();
-  const unlocked = await driver.request({
-    request: "unlock",
-    engagementId: report.engagementId,
-    method: "keychain",
-  });
-  expect(unlocked.map((event) => event.event)).toContain("unlocked");
-  return report.engagementId;
-}
 
 /** Answers every prompt the request asks with its first choice or initial value, until it ends. */
 async function answerUntilDone(driver: GuiDriver, id: number, from: number): Promise<void> {
@@ -142,11 +68,11 @@ const errorsOf = (events: readonly GuiEvent[]) =>
 
 describe("aa __gui", () => {
   test("drives a whole session: new engagement, unlock, ingest, evidence list, map, review, lock", async () => {
-    const { deps, world } = guiWorld();
+    const { deps, world } = guiWorld(dataRoot);
     gui = startGui(deps, dataRoot);
     const ready = await gui.next("ready");
     expect(ready.dataRoot).toBe(dataRoot);
-    const id = await createAndUnlock(gui);
+    const id = await createAndUnlock(gui, server.baseUrl);
     const header = await gui.next("header", (event) => event.engagement !== null);
     expect(header.engagement).toMatchObject({ id, name: NAME, classification: "P" });
 
@@ -233,9 +159,9 @@ describe("aa __gui", () => {
   });
 
   test("results equal the CLI's --json for the same engagement", async () => {
-    const { deps } = guiWorld();
+    const { deps } = guiWorld(dataRoot);
     gui = startGui(deps, dataRoot);
-    const id = await createAndUnlock(gui);
+    const id = await createAndUnlock(gui, server.baseUrl);
     const at = ["--data-dir", dataRoot];
     const commands = [
       ["controls-list", { class: "P", ism: "" }, ["controls", "list", "--class", "P", "--json"]],
@@ -259,9 +185,9 @@ describe("aa __gui", () => {
   });
 
   test("a prompt's answer of the wrong kind is asked again; Cancel leaves the memory item", async () => {
-    const { deps } = guiWorld();
+    const { deps } = guiWorld(dataRoot);
     gui = startGui(deps, dataRoot);
-    await createAndUnlock(gui);
+    await createAndUnlock(gui, server.baseUrl);
     const added = await gui.request({
       request: "runAction",
       actionId: "memory-add",
@@ -298,9 +224,9 @@ describe("aa __gui", () => {
 
   test("the idle lock fires through the channel and is audited as idle", async () => {
     const clock = manualTimer();
-    const { deps, world } = guiWorld({ timer: clock.timer });
+    const { deps, world } = guiWorld(dataRoot, { timer: clock.timer });
     gui = startGui(deps, dataRoot);
-    const id = await createAndUnlock(gui);
+    const id = await createAndUnlock(gui, server.baseUrl);
     const tick = await gui.next("idleTick");
     expect(tick.secondsLeft).toBe(15 * 60);
     await gui.request({ request: "setIdleMinutes", minutes: 1 });
@@ -317,9 +243,9 @@ describe("aa __gui", () => {
   });
 
   test("closing stdin locks the engagement (reason exit) and ends the sidecar", async () => {
-    const { deps, world } = guiWorld();
+    const { deps, world } = guiWorld(dataRoot);
     gui = startGui(deps, dataRoot);
-    const id = await createAndUnlock(gui);
+    const id = await createAndUnlock(gui, server.baseUrl);
     await gui.close();
     expect(gui.events.at(-1)).toMatchObject({ event: "header", engagement: null });
     gui = undefined;
@@ -330,12 +256,12 @@ describe("aa __gui", () => {
   });
 
   test("a hosted provider is refused for a PROTECTED engagement with exit code 2", async () => {
-    const { deps } = guiWorld();
+    const { deps } = guiWorld(dataRoot);
     gui = startGui(deps, dataRoot);
     const from = gui.events.length;
     const id = gui.send({
       request: "createEngagement",
-      options: initOptions({
+      options: initOptions(server.baseUrl, {
         provider: "gemini",
         model: "gemini-2.5-flash",
         keyEnv: "GEMINI_API_KEY",
@@ -350,11 +276,11 @@ describe("aa __gui", () => {
   });
 
   test("passphrases never appear in an event; a wrong one is refused and can be retried", async () => {
-    const { deps } = guiWorld({ keychain: false });
+    const { deps } = guiWorld(dataRoot, { keychain: false });
     gui = startGui(deps, dataRoot);
     const created = await gui.request({
       request: "createEngagement",
-      options: initOptions(),
+      options: initOptions(server.baseUrl),
       passphrase: PASSPHRASE,
     } as never);
     const { engagementId } = InitReport.parse(resultOf(created, "init"));
@@ -378,9 +304,9 @@ describe("aa __gui", () => {
   });
 
   test("destroy needs the name or id typed back, then erases the engagement", async () => {
-    const { deps } = guiWorld();
+    const { deps } = guiWorld(dataRoot);
     gui = startGui(deps, dataRoot);
-    const id = await createAndUnlock(gui);
+    const id = await createAndUnlock(gui, server.baseUrl);
     const refused = await gui.request({
       request: "destroyEngagement",
       engagementId: id,

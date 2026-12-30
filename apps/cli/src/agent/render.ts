@@ -32,17 +32,19 @@ export function proposalLines(proposal: Proposal): string {
   return lines.join("");
 }
 
-/** The proposals of a run, with who proposed them; the assessor decides each one. */
-export function proposalsText(proposals: readonly Proposal[]): string {
+/** The proposals of a run, with who proposed them, and what a stop left; the assessor decides each. */
+export function proposalsText(proposals: readonly Proposal[], notAssessed = 0): string {
   const first = proposals[0];
   const by = first === undefined ? "" : ` by ${first.model}, prompt ${first.promptVersion}`;
   const head = `\nProposals${by} (${proposals.length}), for the assessor to decide:\n`;
-  return head + proposals.map(proposalLines).join("");
+  const left = notAssessed === 1 ? "1 control has" : `${notAssessed} controls have`;
+  const stopped = notAssessed === 0 ? "" : `\nStopped early: ${left} no new proposal.\n`;
+  return head + proposals.map(proposalLines).join("") + stopped;
 }
 
 /** `aa map`. */
 export const renderMapText = (report: MapReport): string =>
-  `Mapped evidence to controls on engagement ${report.engagementId}.\n${proposalsText(report.proposals)}`;
+  `Mapped evidence to controls on engagement ${report.engagementId}.\n${proposalsText(report.proposals, report.notAssessed)}`;
 
 /** The one line under an answer when its evidence search ran the keyword leg alone (#269). */
 export const askSearchNote = (report: AskReport): string =>

@@ -73,6 +73,10 @@ export function aaError(code: AaErrorCode, message: string, cause?: unknown): Aa
 export const isSecurity = (error: Pick<AaError, "code">): boolean =>
   error.code.startsWith("SECURITY_");
 
+/** A call ended because the assessor stopped the work: no failure of what was called. */
+export const isCancelled = (error: Pick<AaError, "code">): boolean =>
+  error.code === "USER_CANCELLED";
+
 export function exitCodeFor(code: AaErrorCode): ExitCode {
   if (code.startsWith("USER_")) return EXIT_CODE.user;
   if (code.startsWith("SECURITY_")) return EXIT_CODE.security;

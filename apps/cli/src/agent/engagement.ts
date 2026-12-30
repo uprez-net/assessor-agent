@@ -1,4 +1,10 @@
-import { type AgentSources, assessControls, engagementSources, PROPOSE_PROMPT } from "@aa/agent";
+import {
+  type AgentLoop,
+  type AgentSources,
+  assessControls,
+  engagementSources,
+  PROPOSE_PROMPT,
+} from "@aa/agent";
 import {
   type Control,
   type EvidenceFile,
@@ -36,7 +42,20 @@ export interface EngagementAgent {
   /** Why the evidence search last ran the keyword leg alone, if it did (#269). */
   keywordOnly(): KeywordOnlyReason | undefined;
   /** A model step that runs the loop for the controls `pick` takes from the rule outputs. */
-  step(name: string, pick: (rules: readonly RuleOutput[]) => IsmId[]): ModelStep<Proposal[]>;
+  step(
+    name: string,
+    pick: (rules: readonly RuleOutput[]) => IsmId[],
+    onProgress?: AgentLoop["onProgress"],
+  ): AgentStep;
+}
+
+/** The agent loop as a task's model step: `left` counts the controls a stop left with no proposal. */
+export type AgentStep = Required<ModelStep<Proposal[]>>;
+
+/** The proposals of a finished step, and how many controls a stop left, for a report. */
+export function proposedBy(step: AgentStep, proposals: Proposal[]) {
+  const left = step.left(proposals);
+  return { proposals, ...(left > 0 && { notAssessed: left }) };
 }
 
 /** Each file's kind of evidence, from the evidence register (FR-40), for the quality caps. */
@@ -90,22 +109,31 @@ export async function engagementAgent(
     controls: controls.value,
     keywordOnly: () => keywordOnly,
     sources,
-    step: (name, pick) => ({
-      step: name,
-      engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
-      run: (rules) =>
-        assessControls(
-          {
-            llm: port,
-            sources: sources(rules),
-            log,
-            record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
-            clock: deps.clock,
-            model: endpoint.model,
-            ...(deps.parallel !== undefined && { parallel: deps.parallel }),
-          },
-          pick(rules),
-        ),
-    }),
+    step(name, pick, onProgress) {
+      let asked = 0;
+      return {
+        step: name,
+        engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
+        left: (proposals) => asked - proposals.length,
+        run: (rules) => {
+          const ismIds = pick(rules);
+          asked = ismIds.length;
+          return assessControls(
+            {
+              llm: port,
+              sources: sources(rules),
+              log,
+              record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
+              clock: deps.clock,
+              model: endpoint.model,
+              ...(deps.parallel !== undefined && { parallel: deps.parallel }),
+              signal: deps.signal,
+              onProgress,
+            },
+            ismIds,
+          );
+        },
+      };
+    },
   });
 }

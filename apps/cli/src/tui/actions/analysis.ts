@@ -35,6 +35,7 @@ const map: TuiAction = {
   slash: "map",
   keywords: "aa map propose outcomes proposals",
   restField: "controls",
+  cancellable: true,
   fields: [controlsField("Controls", "leave empty for every control in scope"), parallelField],
   async run(context, values) {
     const engagement = opened(context);
@@ -43,7 +44,8 @@ const map: TuiAction = {
     const deps = withParallel(context.deps, values);
     if (!deps.ok) return showError(context, "Map", deps.error);
     context.work.stage("Running the deterministic rules");
-    report(context, "Map", await mapControls(engagement, deps.value, wanted.value), renderMapText);
+    const mapped = await mapControls(engagement, deps.value, wanted.value, context.work.progress);
+    report(context, "Map", mapped, renderMapText);
   },
 };
 
@@ -53,6 +55,7 @@ const gaps: TuiAction = {
   group: GROUP,
   slash: "gaps",
   keywords: "aa gaps rfi requests rules",
+  cancellable: true,
   fields: [
     {
       kind: "toggle",
@@ -92,6 +95,7 @@ const gaps: TuiAction = {
       asOf: asOf.value ?? today(context.deps.clock),
       out: out.value,
       limit: flagOf(values, "rulesOnly") ? undefined : (limit.value ?? GAP_CONTROLS),
+      onProgress: context.work.progress,
     });
     report(context, "Gaps", result, renderGapsText);
   },
