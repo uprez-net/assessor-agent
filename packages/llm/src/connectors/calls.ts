@@ -1,4 +1,4 @@
-import { aaError, err, ok, type Result } from "@aa/core";
+import { type AaError, aaError, err, ok, type Result } from "@aa/core";
 
 /**
  * One read a connector may make (decision 0015). Code names the call and gives values for its
@@ -11,6 +11,8 @@ export interface ConnectorCall {
   readonly query?: readonly string[];
   /** The most its reply may weigh. */
   readonly maxBytes: number;
+  /** What a status means for this call, where it says more than it does for any other. */
+  readonly statuses?: Readonly<Record<number, AaError>>;
 }
 
 /** Everything one connector may ask of its provider: one https origin, and its GET calls by name. */

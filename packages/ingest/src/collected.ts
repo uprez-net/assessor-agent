@@ -76,9 +76,23 @@ const wasRead = ({ status, segments, entries = [] }: ParseOutput): boolean =>
   [segments, ...entries.map((entry) => entry.segments)].some((found) => found.length > 0);
 
 /**
- * One collected document: fetched, then masked if it is text. One that is not text is parsed
- * first, and left out if its text holds a secret or could not all be read, since it could not be
- * masked without rewriting it. Only then is the encrypted copy written, so no secret found is ever stored.
+ * Why a parsed document may not be stored, or undefined. Text masked in place needs no more. Any
+ * other type, a PDF or an email made only of ASCII included, holds its text encoded: it is left
+ * out if that text holds a secret or could not all be read, since it cannot be masked.
+ */
+function reasonToLeaveOut(
+  parsed: ParseOutput,
+  text: string | null,
+  masked: string | null,
+): IngestFailure | undefined {
+  if (text !== null && parsed.mediaType.startsWith("text/")) return undefined;
+  if (masked !== text || holdsSecret(parsed)) return "holds_secret";
+  return wasRead(parsed) ? undefined : "not_checked";
+}
+
+/**
+ * One collected document: fetched, masked if it is text, then parsed and checked. Only then is the
+ * encrypted copy written, so no secret found is ever stored.
  */
 async function takeCollected(
   ctx: IngestContext,
@@ -99,11 +113,10 @@ async function takeCollected(
   const declared = ctx.claim(originalPath) ?? NO_CLAIM;
   const parsed = stopping(ctx) ? undefined : await ctx.parse({ mediaType: declared, bytes });
   if (parsed === undefined) return ok(STOPPED);
-  if (text === null) {
-    if (!parsed.ok) return ok(stopping(ctx) ? STOPPED : notStored(failureOf(parsed.error)));
-    if (!wasRead(parsed.value)) return ok(notStored("not_checked"));
-    if (holdsSecret(parsed.value)) return ok(notStored("holds_secret"));
-  }
+  // Its type is not known, so neither is whether masking its bytes was enough.
+  if (!parsed.ok) return ok(stopping(ctx) ? STOPPED : notStored(failureOf(parsed.error)));
+  const reason = reasonToLeaveOut(parsed.value, text, masked);
+  if (reason !== undefined) return ok(notStored(reason));
   const blobId = BlobId.generate();
   const written = await ctx.store.writeEvidence(blobId, sourceOf(bytes));
   if (!written.ok) return written;

@@ -112,6 +112,12 @@ describe("the GitHub reader", () => {
     expect(codeOf(await reader.account())).toBe(code);
   });
 
+  test("tells whether the key still reaches a repository", async () => {
+    expect((await github({}).reader.reach(NAME)).ok).toBe(true);
+    const gone = { "/repos/synthetic/widgets": () => new Response("", { status: 404 }) };
+    expect(codeOf(await github(gone).reader.reach(NAME))).toBe("USER_NOT_FOUND");
+  });
+
   test("tells a Git LFS pointer from the document itself", () => {
     const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${"0".repeat(64)}\nsize 9\n`;
     expect(isLfsPointer(new TextEncoder().encode(pointer))).toBe(true);
@@ -148,6 +154,11 @@ describe("the GitHub reader", () => {
     [
       "no commits",
       { "/repos/synthetic/widgets/commits": () => Response.json([]) },
+      "USER_NOT_FOUND",
+    ],
+    [
+      "no commits, as GitHub says it",
+      { "/repos/synthetic/widgets/commits": () => new Response("{}", { status: 409 }) },
       "USER_NOT_FOUND",
     ],
     [

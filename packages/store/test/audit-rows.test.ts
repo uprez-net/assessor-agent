@@ -152,7 +152,7 @@ describe("the audit table", () => {
         complete: true,
         stored: 3,
         unchanged: 0,
-        notStored: 0,
+        notStored: ["docs/b.md"],
         masked: 1,
       },
       "connector.partial_accepted": { collectionId: CollectionId.generate() },

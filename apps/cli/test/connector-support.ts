@@ -20,6 +20,10 @@ export interface FakeGithub {
   readonly accounts: Map<string, string>;
   /** Paths after whose read GitHub no longer takes the key. */
   readonly lastBeforeRevoked: Set<string>;
+  /** Paths GitHub says it does not have. */
+  readonly missing: Set<string>;
+  /** Paths after whose read the key no longer reaches the repository. */
+  readonly lastBeforeLost: Set<string>;
   /** Paths whose read fails as if GitHub went away. */
   readonly failing: Set<string>;
 }
@@ -31,6 +35,10 @@ export function fakeGithub(documents: Readonly<Record<string, string>>): FakeGit
   const failing = new Set<string>();
   const accounts = new Map<string, string>();
   const lastBeforeRevoked = new Set<string>();
+  const missing = new Set<string>();
+  const lastBeforeLost = new Set<string>();
+  let lost = false;
+  const notFound = err(aaError("USER_NOT_FOUND", "GitHub has no such item"));
   const files = Object.entries(documents).map(
     ([path, text], n): RepositoryFile => ({
       path,
@@ -51,15 +59,18 @@ export function fakeGithub(documents: Readonly<Record<string, string>>): FakeGit
         answer("repositories", [{ name: RepositoryName.parse(REPOSITORY), private: true }]),
       snapshot: () =>
         answer("snapshot", { branch: "main", commit: COMMIT, files, truncated: false }),
+      reach: async () => (lost ? notFound : answer("reach", undefined)),
       document: async (_name, { path }) => {
+        if (lost || missing.has(path)) return notFound;
         if (failing.has(path)) {
           return err(aaError("INTERNAL_CONNECTOR_FAILED", "GitHub could not be reached"));
         }
         const read = await answer(`document ${path}`, encode(documents[path] ?? ""));
         if (lastBeforeRevoked.has(path)) revoked.add(key.reveal());
+        lost ||= lastBeforeLost.has(path);
         return read;
       },
     };
   };
-  return { github, calls, revoked, failing, accounts, lastBeforeRevoked };
+  return { github, calls, revoked, failing, accounts, lastBeforeRevoked, missing, lastBeforeLost };
 }

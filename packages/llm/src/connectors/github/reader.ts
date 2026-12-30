@@ -1,7 +1,11 @@
 import { type ApiKey, aaError, err, ok, type Result } from "@aa/core";
 import { z } from "zod";
 import type { CallValues } from "#src/connectors/calls.ts";
-import { GITHUB_CALLS, MAX_DOCUMENT_BYTES } from "#src/connectors/github/table.ts";
+import {
+  EMPTY_REPOSITORY,
+  GITHUB_CALLS,
+  MAX_DOCUMENT_BYTES,
+} from "#src/connectors/github/table.ts";
 import { type ConnectorReply, connectorGet } from "#src/connectors/request.ts";
 
 const PER_PAGE = 100;
@@ -43,6 +47,8 @@ export interface GithubReader {
   /** The repositories the key reaches, last changed first. */
   repositories(): Promise<Result<readonly GithubRepository[]>>;
   snapshot(name: RepositoryName): Promise<Result<RepositorySnapshot>>;
+  /** Ok when the key still reaches the repository. */
+  reach(name: RepositoryName): Promise<Result<void>>;
   document(name: RepositoryName, file: RepositoryFile): Promise<Result<Uint8Array>>;
 }
 
@@ -52,7 +58,6 @@ export interface GithubReaderOptions {
 }
 
 const UNREADABLE = aaError("INTERNAL_CONNECTOR_FAILED", "GitHub's answer could not be read");
-const EMPTY = aaError("USER_NOT_FOUND", "The repository has no commits yet");
 const TOO_LARGE = aaError("SECURITY_LIMIT_EXCEEDED", "The document is larger than the limit");
 const CAN_WRITE = aaError(
   "USER_KEY_REFUSED",
@@ -147,7 +152,7 @@ export function githubReader({ key, signal }: GithubReaderOptions): GithubReader
       const commits = await get(Commits, "commits", { ...parts, sha: branch, per_page: "1" });
       if (!commits.ok) return commits;
       const newest = commits.value[0];
-      if (newest === undefined) return err(EMPTY);
+      if (newest === undefined) return err(EMPTY_REPOSITORY);
       const tree = newest.commit.tree.sha;
       const listed = await get(Tree, "tree", { ...parts, tree, recursive: "1" });
       if (!listed.ok) return listed;
@@ -155,6 +160,10 @@ export function githubReader({ key, signal }: GithubReaderOptions): GithubReader
         type === "blob" && FILE_MODES.has(mode) ? [{ path, blob: sha, sizeBytes: size ?? 0 }] : [],
       );
       return ok({ branch, commit: newest.sha, files, truncated: listed.value.truncated });
+    },
+    async reach(name) {
+      const repository = await get(Repository, "repository", partsOf(name));
+      return repository.ok ? ok(undefined) : repository;
     },
     async document(name, { blob, sizeBytes }) {
       if (sizeBytes > MAX_DOCUMENT_BYTES) return err(TOO_LARGE);

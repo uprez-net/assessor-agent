@@ -97,6 +97,9 @@ export interface ConnectRequest {
 const KEY_STILL_KEPT =
   "The key could not be removed from this computer's keychain, so nothing was changed. Unlock the keychain and try again";
 
+const KEY_LEFT_BEHIND =
+  "The connection could not be recorded, and its key could not be removed from this computer's keychain. Revoke the key with the provider, then connect again and disconnect to remove it here";
+
 /** Removes the key an engagement pasted, if it did; one that may still be there is an error. */
 async function removePastedKey(
   { manifest, log }: OpenEngagement,
@@ -154,8 +157,9 @@ export async function connect(
   };
   const recorded = await opened.log.append("assessor", { action: "connector.connected", payload });
   if (recorded.ok) return ok(payload);
-  if (typed !== null) await deps.keyStore.delete(entry);
-  return recorded;
+  if (typed === null) return recorded;
+  const removed = await deps.keyStore.delete(entry);
+  return removed.ok ? recorded : err(aaError(recorded.error.code, KEY_LEFT_BEHIND));
 }
 
 /**

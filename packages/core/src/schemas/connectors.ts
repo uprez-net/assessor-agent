@@ -21,6 +21,9 @@ export type ConnectorKeySource = z.infer<typeof ConnectorKeySource>;
 /** The most documents one collection asks for. */
 export const MAX_COLLECTED_DOCUMENTS = 200;
 
+/** Paths of a collection's documents, as its source names them. */
+const DocumentPaths = z.array(z.string().min(1).max(4_096)).max(MAX_COLLECTED_DOCUMENTS);
+
 /** What was collected from, as the provider names it, such as `github.com/owner/repo`. */
 export const CollectionSource = oneLineText(400);
 
@@ -42,7 +45,7 @@ export const CollectionStarted = z.strictObject({
   /** The exact version collected, such as a commit. */
   version: oneLineText(200),
   /** The path of each document asked for, so a gap is known however the collection ended. */
-  documents: z.array(z.string().min(1).max(4_096)).max(MAX_COLLECTED_DOCUMENTS),
+  documents: DocumentPaths,
   authorised: z.boolean(),
   /** The proxy the requests go through, by host; absent for none. */
   proxy: oneLineText(300).optional(),
@@ -55,8 +58,8 @@ export const CollectionFinished = z.strictObject({
   complete: z.boolean(),
   stored: Count,
   unchanged: Count,
-  /** Documents that could not be read, or were left out because they hold a secret. */
-  notStored: Count,
+  /** Documents that could not be read, or were left out, as one that holds a secret is. */
+  notStored: DocumentPaths,
   /** Values that looked like secrets and were masked before storage. */
   masked: Count,
 });
@@ -105,16 +108,21 @@ export type ConnectorEvent =
 const withoutCollection = (partial: ConnectorState["partial"], id: CollectionId) =>
   new Map([...partial].filter(([other]) => other !== id));
 
-/** `partial` once the collection `id` has finished: its documents are no longer missing from any. */
-function afterFinished(partial: ConnectorState["partial"], id: CollectionId) {
-  const done = partial.get(id);
+/** `partial` once a collection has finished: what it collected is no longer missing from any. */
+function afterFinished(
+  partial: ConnectorState["partial"],
+  { collectionId, notStored }: CollectionFinished,
+) {
+  const done = partial.get(collectionId);
   if (done === undefined) return partial;
-  const collected = new Set(done.documents);
-  const left = [...partial].map(([other, started]): [CollectionId, CollectionStarted] => {
-    if (started.source !== done.source) return [other, started];
-    const documents = started.documents.filter((path) => !collected.has(path));
-    return [other, { ...started, documents }];
-  });
+  const collected = new Set(done.documents).difference(new Set(notStored));
+  const left = [...withoutCollection(partial, collectionId)].map(
+    ([other, started]): [CollectionId, CollectionStarted] => {
+      if (started.source !== done.source) return [other, started];
+      const documents = started.documents.filter((path) => !collected.has(path));
+      return [other, { ...started, documents }];
+    },
+  );
   return new Map(left.filter(([, { documents }]) => documents.length > 0));
 }
 
@@ -136,7 +144,7 @@ export function connectorsAfter(
       return { ...state, partial: new Map(state.partial).set(payload.collectionId, payload) };
     case "connector.collection_finished":
       return payload.complete
-        ? { ...state, partial: afterFinished(state.partial, payload.collectionId) }
+        ? { ...state, partial: afterFinished(state.partial, payload) }
         : state;
     case "connector.partial_accepted":
       return { ...state, partial: withoutCollection(state.partial, payload.collectionId) };

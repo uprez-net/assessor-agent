@@ -36,6 +36,12 @@ describe("a value after its label", () => {
     ['<add key="DbPassword" value="Plant3d!x"/>', `<add key="DbPassword" value="${R}"/>`],
     ["DB_PASSWORD_PROD=Plant3d!x", `DB_PASSWORD_PROD=${R}`],
     ["PASSWORD2=Plant3d!x", `PASSWORD2=${R}`],
+    ["password: Plant;3d!x", `password: ${R}`],
+    ["password: Abc123;Xy9!z and more", `password: ${R} and more`],
+    ['password: Pl"ant3d!x', `password: ${R}`],
+    ["password: Pl4nt!'!3d", `password: ${R}`],
+    ['{"note":"password: Plant;3d!x"}', `{"note":"password: ${R}"}`],
+    ['<a b="password=Plant3d!x"/>', `<a b="password=${R}"/>`],
   ])("is masked and its label kept: %p", (text, masked) => {
     expect(maskSecrets(text)).toBe(masked);
     expect(maskSecrets(masked)).toBe(masked);

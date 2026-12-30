@@ -24,7 +24,7 @@ export function collectionRecord(
     `- Documents asked for: ${files.length}`,
     `- Stored: ${stored}`,
     `- Already stored, unchanged: ${unchanged}`,
-    `- Not stored: ${notStored}`,
+    `- Not stored: ${notStored.length}`,
     `- Values masked because they looked like secrets: ${masked}`,
     `- Proxy: ${proxy ?? "none"}`,
   ];

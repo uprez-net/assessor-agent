@@ -51,7 +51,14 @@ const QUOTED: readonly RegExp[] = [
   /(`)([^`\r\n]{1,4096})`/y,
   /(\*\*)([^*\r\n]{1,4096})\*\*/y,
 ];
-const BARE = /()((?:[^\s"'<;\\]|(?<=\w)'(?=\w)|<(?!\/)|\\(?!["'nrt\\])){1,4096})/y;
+/** A bare value of a connection string or a query string, which ends at `;` or a quote. */
+const BARE_SETTING = /()((?:[^\s"'<;\\]|(?<=\w)'(?=\w)|<(?!\/)|\\(?!["'nrt\\])){1,4096})/y;
+/**
+ * Any other bare value, up to a space. A `;` ends it only before the next `name=`, and a quote only
+ * where the text around the value could close: a password may hold either.
+ */
+const BARE =
+  /()((?:[^\s"'<;\\]|;(?![\w .-]{1,60}=)|["'](?=[^\s"',;:/\\)\]}>])|<(?!\/)|\\(?!["'nrt\\])){1,4096})/y;
 
 /** What stands where a secret would be and is none: a template, a variable, a mask, a reference. */
 const PLACEHOLDER =
@@ -103,8 +110,8 @@ function standsAlone(text: string, at: number): boolean {
 }
 
 /** The value that starts at `at`: its place, quotes and braces left out. */
-function valueAt(text: string, at: number): SecretSpan | undefined {
-  for (const form of [...QUOTED, BARE]) {
+function valueAt(text: string, at: number, bare: RegExp): SecretSpan | undefined {
+  for (const form of [...QUOTED, bare]) {
     form.lastIndex = at;
     const match = form.exec(text);
     if (match === null) continue;
@@ -127,15 +134,17 @@ export function labelledSecrets(text: string): LabelledSecret[] {
     if (end === undefined) continue;
     SEPARATOR.lastIndex = end;
     const separator = SEPARATOR.exec(text);
-    const span = separator === null ? undefined : valueAt(text, SEPARATOR.lastIndex);
-    if (span === undefined) continue;
-    const bare = span.start === SEPARATOR.lastIndex;
+    if (separator === null) continue;
+    const valueStart = SEPARATOR.lastIndex;
     // A setting of a query string ends at `&`; one of a connection string may hold it.
-    const setting = separator?.[0].includes("=") ? settingMark(text, labelStart) : undefined;
+    const setting = separator[0].includes("=") ? settingMark(text, labelStart) : undefined;
+    const span = valueAt(text, valueStart, setting === undefined ? BARE : BARE_SETTING);
+    if (span === undefined) continue;
+    const bare = span.start === valueStart;
     let value = text.slice(span.start, span.end);
     if (bare && setting !== undefined && setting !== ";") value = value.split("&")[0] ?? "";
     // A cell of a table ends at the next `|`.
-    if (bare && separator?.[0].includes("|")) value = value.split("|")[0] ?? "";
+    if (bare && separator[0].includes("|")) value = value.split("|")[0] ?? "";
     if (bare) value = value.replace(/[.,;)]+$/, "");
     if (value === "" || PLACEHOLDER.test(value)) continue;
     if (setting === undefined && !looksSecret(value)) continue;

@@ -1,17 +1,15 @@
 import {
   type AaError,
-  type AaErrorCode,
   type CollectionFinished,
   CollectionId,
   type CollectionStarted,
   errorJson,
   type ImportReport,
-  type IngestFailure,
   isCancelled,
   ok,
   type Result,
 } from "@aa/core";
-import { ingestCollected, sandboxParser } from "@aa/ingest";
+import { ingestCollected, type LeftOut, sandboxParser } from "@aa/ingest";
 import {
   type GithubReader,
   isLfsPointer,
@@ -41,12 +39,22 @@ export interface CollectRequest extends RepositoryChoice, IngestSteps {
 /** Where the store keeps what came from `repository`: the same path at every commit. */
 export const sourceOf = (repository: RepositoryName): string => `github.com/${repository}`;
 
-/** Failures to read that are about one document; any other, such as a revoked key, ends the run. */
-const LEFT_OUT: Partial<Record<AaErrorCode, IngestFailure>> = {
-  USER_NOT_FOUND: "unreadable",
-  USER_ACCESS_REFUSED: "unreadable",
-  SECURITY_LIMIT_EXCEEDED: "input_too_large",
-};
+/**
+ * Reads one document, or says why it alone is left out. Any other failure, such as a revoked key,
+ * ends the run. So does a document that is not found because the key lost the whole repository,
+ * which GitHub answers in the same way.
+ */
+async function readDocument(
+  { reader, repository }: CollectRequest,
+  file: RepositoryFile,
+): Promise<Result<Uint8Array | LeftOut>> {
+  const read = await reader.document(repository, file);
+  if (read.ok) return isLfsPointer(read.value) ? ok({ leftOut: "in_git_lfs" }) : read;
+  if (read.error.code === "SECURITY_LIMIT_EXCEEDED") return ok({ leftOut: "input_too_large" });
+  if (read.error.code !== "USER_NOT_FOUND") return read;
+  const reached = await reader.reach(repository);
+  return reached.ok ? ok({ leftOut: "unreadable" }) : reached;
+}
 
 /**
  * Collects the chosen documents (Amendment A8): recorded before the first is asked for, each taken
@@ -59,7 +67,7 @@ export async function collectDocuments(
   deps: CommandDeps,
   request: CollectRequest,
 ): Promise<Result<ImportReport>> {
-  const { reader, repository, snapshot, files, proxy } = request;
+  const { repository, snapshot, files, proxy } = request;
   const source = sourceOf(repository);
   const started: CollectionStarted = {
     collectionId: CollectionId.generate(),
@@ -93,11 +101,8 @@ export async function collectDocuments(
     documents: files.map((file) => ({
       path: `${source}/${file.path}`,
       read: async () => {
-        const read = await reader.document(repository, file);
-        if (read.ok) return isLfsPointer(read.value) ? ok({ leftOut: "in_git_lfs" }) : read;
-        const leftOut = LEFT_OUT[read.error.code];
-        if (leftOut !== undefined) return ok({ leftOut });
-        failure = read.error;
+        const read = await readDocument(request, file);
+        if (!read.ok) failure = read.error;
         return read;
       },
     })),
@@ -109,7 +114,9 @@ export async function collectDocuments(
     complete: report.complete,
     stored: report.stored,
     unchanged: report.unchanged,
-    notStored: report.problems.filter(({ status }) => status === "not_stored").length,
+    notStored: report.problems
+      .filter(({ status }) => status === "not_stored")
+      .map(({ path }) => path.slice(source.length + 1)),
     masked,
   };
   const collection = { ...started, ...finished, startedAt };

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { unwrap, verified } from "@aa/audit/testing";
-import { type AaErrorCode, aaError, err, type IngestFailure, ok, REDACTED } from "@aa/core";
+import {
+  type AaErrorCode,
+  aaError,
+  err,
+  type IngestFailure,
+  type MediaType,
+  ok,
+  REDACTED,
+} from "@aa/core";
 import { sha256Of } from "@aa/crypto";
 import { type CollectedDocument, type EvidenceParser, ingestCollected } from "#src/index.ts";
 import {
@@ -151,6 +159,36 @@ describe("ingestCollected", () => {
     ]);
     expect((await storedFiles(engagement)).size).toBe(0);
   });
+
+  test.each<MediaType>(["application/pdf", "message/rfc822"])(
+    "%s made only of ASCII is checked by its decoded text",
+    async (mediaType) => {
+      const engagement = await ingestEngagement();
+      const { maxInputBytes } = textParser().parse;
+      const parse = Object.assign(
+        async ({ bytes }: Parameters<EvidenceParser>[0]) => {
+          const text = atob(new TextDecoder().decode(bytes).split(" ")[0] ?? "");
+          return ok({ mediaType, segments: [{ text, lineStart: 1, lineEnd: 1 }] });
+        },
+        { maxInputBytes },
+      );
+      const { report, masked } = await collect(
+        engagement,
+        [
+          document("hidden", encode(btoa("password: Plant3d!x"))),
+          document("in-clear", encode(`${btoa("a title")} password: Plant3d!x`)),
+          document("clean", encode(btoa("nothing here"))),
+        ],
+        parse,
+      );
+      expect(report.problems.map(({ path, reason }) => [path, reason])).toEqual([
+        ["hidden", "holds_secret"],
+        ["in-clear", "holds_secret"],
+      ]);
+      expect([...(await storedFiles(engagement)).keys()]).toEqual(["clean"]);
+      expect(masked).toBe(0);
+    },
+  );
 
   test("a provider that fails ends the run early and keeps what is done", async () => {
     const engagement = await ingestEngagement();

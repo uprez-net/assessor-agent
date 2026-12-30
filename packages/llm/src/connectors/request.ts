@@ -20,7 +20,7 @@ const isRateLimit = (status: number, headers: Headers, body: string) =>
       /\brate limit/i.test(body)));
 
 /** Each way a call can fail, in fixed words that hold the provider's name and nothing it sent. */
-function problemsOf(provider: string): GetProblems {
+function problemsOf(provider: string, statuses: ConnectorCall["statuses"] = {}): GetProblems {
   const failed = (message: string) => aaError("INTERNAL_CONNECTOR_FAILED", message);
   return {
     unreachable: failed(`${provider} could not be reached; check the connection and try again`),
@@ -34,6 +34,8 @@ function problemsOf(provider: string): GetProblems {
     ),
     cancelled: aaError("USER_CANCELLED", "The collection was stopped"),
     status: (status, headers, body) => {
+      const known = statuses[status];
+      if (known !== undefined) return known;
       if (isRateLimit(status, headers, body)) {
         return failed(`${provider} is limiting requests for this key; try again later`);
       }
@@ -82,7 +84,7 @@ export async function connectorGet<Name extends string>(
 ): Promise<Result<ConnectorReply>> {
   const url = callUrl(table, request.call, request.values);
   if (!url.ok) return url;
-  const { maxBytes }: ConnectorCall = table.calls[request.call];
+  const { maxBytes, statuses }: ConnectorCall = table.calls[request.call];
   const pieces: Uint8Array[] = [];
   const answered = await guardedGet(
     {
@@ -94,7 +96,7 @@ export async function connectorGet<Name extends string>(
       silenceMs: request.silenceMs,
       write: (piece) => void pieces.push(piece),
     },
-    problemsOf(table.provider),
+    problemsOf(table.provider, statuses),
   );
   return answered.ok ? ok({ bytes: Buffer.concat(pieces), headers: answered.value }) : answered;
 }

@@ -21,12 +21,16 @@ const started = (source: string, documents = ["a.md", "b.md"]): CollectionStarte
   documents,
   authorised: true,
 });
-const finished = ({ collectionId }: CollectionStarted, complete: boolean): CollectionFinished => ({
+const finished = (
+  { collectionId }: CollectionStarted,
+  complete: boolean,
+  notStored: string[] = [],
+): CollectionFinished => ({
   collectionId,
   complete,
   stored: 3,
   unchanged: 0,
-  notStored: 0,
+  notStored,
   masked: 1,
 });
 
@@ -58,11 +62,11 @@ test("the log knows what is connected and which collections did not finish, afte
   expect([...reopened.connectors.partial.values()]).toEqual([cut]);
   expect(reopened.connectors.connected.size).toBe(1);
 
-  const collect = async (payload: CollectionStarted) => {
+  const collect = async (payload: CollectionStarted, notStored: string[] = []) => {
     unwrap(await reopened.append("assessor", { action: "connector.collection_started", payload }));
     const end = {
       action: "connector.collection_finished",
-      payload: finished(payload, true),
+      payload: finished(payload, true, notStored),
     } as const;
     unwrap(await reopened.append("assessor", end));
   };
@@ -70,6 +74,9 @@ test("the log knows what is connected and which collections did not finish, afte
   await collect(started("a/cut", ["b.md", "c.md"]));
   expect([...reopened.connectors.partial.values()]).toEqual([{ ...cut, documents: ["a.md"] }]);
   await collect(started("b/other", ["a.md"]));
+  expect(reopened.connectors.partial.size).toBe(1);
+  // One that asked for it and could not store it leaves it missing too.
+  await collect(started("a/cut", ["a.md"]), ["a.md"]);
   expect(reopened.connectors.partial.size).toBe(1);
   await collect(started("a/cut", ["a.md"]));
   unwrap(

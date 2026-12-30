@@ -1,4 +1,4 @@
-import { MiB } from "@aa/core";
+import { aaError, MiB } from "@aa/core";
 import type { ConnectorTable } from "#src/connectors/calls.ts";
 
 /** The largest document taken from a repository. */
@@ -6,6 +6,8 @@ export const MAX_DOCUMENT_BYTES = 10 * MiB;
 
 /** The one host the GitHub connector contacts. */
 export const GITHUB_HOST = "api.github.com";
+
+export const EMPTY_REPOSITORY = aaError("USER_NOT_FOUND", "The repository has no commits yet");
 
 /** Every call the GitHub connector may make (decision 0015): reads only, on GitHub's API host. */
 export const GITHUB_CALLS = {
@@ -26,6 +28,7 @@ export const GITHUB_CALLS = {
       path: "/repos/{owner}/{repo}/commits",
       query: ["sha", "per_page"],
       maxBytes: MiB,
+      statuses: { 409: EMPTY_REPOSITORY },
     },
     /** The names and sizes of every file at a commit. */
     tree: {

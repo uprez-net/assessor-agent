@@ -242,6 +242,28 @@ describe("importing from GitHub", () => {
     expect((await world.run(["unlock", "--engagement", id])).stderr).toContain("did not finish");
   });
 
+  test("a key that loses the repository part way ends the import as unfinished", async () => {
+    fake.lastBeforeLost.add("docs/access.md");
+    const cut = await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await chooseDocuments(a);
+    });
+    expect(cut).toContain("GitHub has no such item. What was read is kept");
+    expect((await world.run(["unlock", "--engagement", id])).stderr).toContain("did not finish");
+  });
+
+  test("one document that is gone is named, and the rest are imported", async () => {
+    fake.missing.add("docs/access.md");
+    const said = await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await chooseDocuments(a);
+    });
+    expect(said).toContain("not stored (unreadable)");
+    expect((await world.run(["unlock", "--engagement", id])).stderr).toBe("");
+  });
+
   test("a small import does not clear an unfinished one it does not cover", async () => {
     fake.failing.add("docs/backup.md");
     await inApp(async (a) => {

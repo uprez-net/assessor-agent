@@ -124,6 +124,9 @@
 .provider-card-note {
   font-size: 0.93rem;
 }
+.import-cards {
+  margin-bottom: 0.75rem;
+}
 .import-card {
   font: inherit;
   color: inherit;
