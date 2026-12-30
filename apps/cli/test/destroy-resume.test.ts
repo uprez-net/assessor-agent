@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fsp from "node:fs/promises";
 import { join } from "node:path";
-import { aaError, Connector, DestroyReport, err, type KeyStorePort, UnlockReport } from "@aa/core";
+import {
+  aaError,
+  Connector,
+  DestroyReport,
+  err,
+  type KeyStorePort,
+  memoryKeyStore,
+  UnlockReport,
+} from "@aa/core";
 import { auditKeyPinEntryName, connectorKeyEntryName, kekEntryName } from "@aa/crypto";
 import {
   created,
@@ -119,11 +127,38 @@ describe("aa destroy past its point of no return", () => {
     const stopped = await destroy({ keyStore: stuck });
     expect(stopped.code).toBe(3);
     expect(stopped.stdout).toContain(UNFINISHED);
-    expect((await destroy({ env: {} })).code).toBe(0);
+    const again = DestroyReport.parse(JSON.parse((await destroy({ env: {} })).stdout));
+    expect(again).toMatchObject({ connectorKeysRemoved: ["azure"], connectorsUnsure: true });
     for (const name of names) {
       expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
     }
     await gone();
+  });
+
+  test("a folder that cannot be removed does not keep a connector's key", async () => {
+    const engagement = await created();
+    const { world, id } = engagement;
+    const name = connectorKeyEntryName(id, "github");
+    await world.keyStore.set(name, "PLANTED-key");
+    expect((await stoppedAfterOverwrite(engagement)).code).toBe(3);
+    expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
+  });
+
+  test("it names the keys it removed, and says when the keychain could not be reached", async () => {
+    const asText = async (keyStore?: KeyStorePort) => {
+      const { world, id } = await created();
+      await world.keyStore.set(connectorKeyEntryName(id, "github"), "PLANTED-key");
+      const args = ["destroy", "--engagement", id, "--yes"];
+      const run = await world.run(args, keyStore === undefined ? {} : { keyStore });
+      expect(run.code).toBe(0);
+      return run.stdout;
+    };
+    const removed = await asText();
+    expect(removed).toContain("the keys for github");
+    expect(removed).toContain("revoke it there too");
+    expect(removed).not.toContain("could not tell");
+    const locked = await asText(memoryKeyStore({ available: false }));
+    expect(locked).toContain("could not tell whether every connector's key is gone");
   });
 
   test("a re-run checks the kept record against the pinned key or --public-key", async () => {

@@ -1,7 +1,6 @@
 /**
  * @aa/llm: LlmPort, openai client wrapper, embeddings client, endpoint allow-list; and, as the one
- * package with network access, the project's releases on GitHub (decision 0014) and the connectors' guarded
- * requests (decision 0015).
+ * package with network access, the project's releases on GitHub (decision 0014).
  */
 export const PACKAGE = "@aa/llm";
 export * from "#src/allow-list.ts";
@@ -16,8 +15,6 @@ export {
 } from "#src/catalogue/catalogue.ts";
 export { kindFromId } from "#src/catalogue/classify.ts";
 export { createLlmClient, type LlmClientOptions } from "#src/client.ts";
-export * from "#src/connectors/calls.ts";
-export * from "#src/connectors/request.ts";
 export * from "#src/endpoint-host.ts";
 export * from "#src/hosted-policy.ts";
 export * from "#src/models-list.ts";

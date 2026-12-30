@@ -10,6 +10,9 @@ const PLANTED = [
   "AKIAPLANTED000000000",
   `ghp_${"P".repeat(36)}`,
   `github_pat_${"P".repeat(22)}_${"0".repeat(59)}`,
+  `ghs_123456_${"PLANTED.planted-_".repeat(30)}x`,
+  `vcp_${"PLANTED0".repeat(3)}`,
+  `vci_${"PLANTED0".repeat(3)}`,
   "xoxb-PLANTED-000000",
   `ya29.${"PLANTED0".repeat(4)}`,
   `GOCSPX-${"PLANTED0".repeat(3)}abcd`,
@@ -116,16 +119,34 @@ describe("secrets known by what is around them", () => {
     [`aws_secret_access_key = ${AWS}`, `aws_secret_access_key = ${REDACTED}`],
     [`{"SecretAccessKey":"${AWS}"}`, `{"SecretAccessKey":"${REDACTED}"}`],
     [`AWS_SECRET_ACCESS_KEY=${AWS}`, `AWS_SECRET_ACCESS_KEY=${REDACTED}`],
+    [`Secret access key: ${AWS}`, `Secret access key: ${REDACTED}`],
+    [`secret_key = "${AWS}"`, `secret_key = "${REDACTED}"`],
+    [`<SecretAccessKey>${AWS}</SecretAccessKey>`, `<SecretAccessKey>${REDACTED}</SecretAccessKey>`],
+    [`{\\"SecretAccessKey\\":\\"${AWS}\\"}`, `{\\"SecretAccessKey\\":\\"${REDACTED}\\"}`],
     [`AccountName=x;AccountKey=${STORAGE};`, `AccountName=x;AccountKey=${REDACTED};`],
     [`SharedAccessKey=${STORAGE}`, `SharedAccessKey=${REDACTED}`],
     ["postgres://app:PLANTED:pw@db:5432/x", `postgres://app:${REDACTED}@db:5432/x`],
     ["redis://:PLANTED@cache", `redis://:${REDACTED}@cache`],
+    ["postgres://app:PL@NT3D@db:5432/x", `postgres://app:${REDACTED}@db:5432/x`],
+    ["postgres://app:PLAN/TED@db", `postgres://app:${REDACTED}@db`],
+    ["postgres://app:PLANTED@db/x?to=a@b", `postgres://app:${REDACTED}@db/x?to=a@b`],
+    [`https://x:${"PLANTED0".repeat(100)}@github.com/o`, `https://x:${REDACTED}@github.com/o`],
+    ["Server=db;User ID=sa;Password=PLANTED1!;", `Server=db;User ID=sa;Password=${REDACTED};`],
+    ["jdbc:x://db/x?user=a&password=PLANTED1", `jdbc:x://db/x?user=a&password=${REDACTED}`],
   ])("masks the value and keeps its label: %p", (text, masked) => {
     expect(redactSecrets(text)).toBe(masked);
+    expect(secretMatches(masked)).toEqual([]);
   });
 
   test.each([
     "https://example.com:8443/a@b",
+    "https://app.example.com:8443,alice@example.com",
+    "https://[2001:db8::1]:8443/a@b",
+    `postgres://app:\${DB_PASSWORD}@db`,
+    "postgres://app:$DB_PASSWORD@db",
+    "postgres://app:{{ password }}@db",
+    "postgres://app:****@db",
+    `Server=db;Password=\${DB_PASSWORD};`,
     "mailto:someone@example.com",
     `commit ${"ab12".repeat(10)}`,
     "The secret access key is rotated every 90 days",
@@ -134,7 +155,15 @@ describe("secrets known by what is around them", () => {
   });
 
   test("stays fast on a long text made to slow it down", () => {
-    for (const piece of ["a://", "a://b:", "secretaccesskey   ", ":", "aB3"]) {
+    for (const piece of [
+      "ab://",
+      "ab://b:",
+      "secretaccesskey   ",
+      ":",
+      "aB3",
+      ";pwd=",
+      "ab://b:c",
+    ]) {
       const text = piece.repeat(200_000);
       const started = performance.now();
       redactSecrets(text);

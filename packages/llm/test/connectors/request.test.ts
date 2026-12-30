@@ -1,6 +1,7 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
 import fc from "fast-check";
-import { type CallValues, type ConnectorTable, callUrl, connectorGet } from "#src/index.ts";
+import { type CallValues, type ConnectorTable, callUrl } from "#src/connectors/calls.ts";
+import { connectorGet } from "#src/connectors/request.ts";
 import { PLANTED_KEY, plantedKey } from "../client-fixture.ts";
 import { routeHostedTo } from "../hosted-route.ts";
 

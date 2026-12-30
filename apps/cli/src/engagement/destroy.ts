@@ -134,33 +134,49 @@ async function keepRecord(
 const eraseKek = async (id: EngagementId, keyStore: KeyStorePort): Promise<Result<void>> =>
   keychainDone(await keyStore.delete(kekEntryName(id)));
 
-/** Deletes every connector's key from the OS keychain (Amendment A8), as `eraseKek` does the KEK. */
-async function eraseConnectorKeys(id: EngagementId, keyStore: KeyStorePort): Promise<Result<void>> {
+type ConnectorKeysErased = Pick<DestroyReport, "connectorKeysRemoved" | "connectorsUnsure">;
+
+/**
+ * Deletes every connector's key from the OS keychain (Amendment A8), trying each one even after
+ * another failed. Unlike the KEK, such a key still opens the client's system, so a keychain that
+ * could not be reached is told apart from one that held no key.
+ */
+async function eraseConnectorKeys(
+  id: EngagementId,
+  keyStore: KeyStorePort,
+): Promise<Result<ConnectorKeysErased>> {
+  const connectorKeysRemoved: Connector[] = [];
+  let connectorsUnsure = false;
+  let failure: Result<never> | undefined;
   for (const connector of Connector.options) {
-    const erased = keychainDone(await keyStore.delete(connectorKeyEntryName(id, connector)));
-    if (!erased.ok) return erased;
+    const deleted = await keyStore.delete(connectorKeyEntryName(id, connector));
+    if (deleted.ok) {
+      if (deleted.value) connectorKeysRemoved.push(connector);
+    } else if (isKeychainUnavailable(deleted.error)) connectorsUnsure = true;
+    else failure = deleted;
   }
-  return ok(undefined);
+  return failure ?? ok({ connectorKeysRemoved, connectorsUnsure });
 }
 
 /**
  * Everything after the point of no return, each step safe to repeat, so a re-run finishes what
- * a failure or a crash left: the manifest set aside (and one still at its usual name), the
- * folder, the connectors' keys, and last the pinned public key, which a re-run checks the record
- * against.
+ * a failure or a crash left: the connectors' keys, whatever fails after them; the manifest set
+ * aside (and one still at its usual name); the folder; and last the pinned public key, which a
+ * re-run checks the record against.
  */
 async function finishErase(
   id: EngagementId,
   paths: EngagementPaths,
   deps: EngagementDeps,
-): Promise<Result<void>> {
+): Promise<Result<ConnectorKeysErased>> {
+  const connectors = await eraseConnectorKeys(id, deps.keyStore);
   const shredded = await shredManifest(paths);
   const removed = shredded.ok ? await removeEngagementFolder(paths) : shredded;
-  const disconnected = removed.ok ? await eraseConnectorKeys(id, deps.keyStore) : removed;
+  const disconnected = removed.ok ? connectors : removed;
   const unpinned = disconnected.ok
     ? keychainDone(await deps.keyStore.delete(auditKeyPinEntryName(id)))
     : disconnected;
-  return unpinned.ok ? unpinned : err(unfinished(unpinned.error));
+  return unpinned.ok ? connectors : err(unfinished(unpinned.error));
 }
 
 /**
@@ -226,7 +242,9 @@ async function finishEarlierDestroy(
   const finished = kek.ok
     ? await finishErase(id.data, paths.value, deps)
     : err(unfinished(kek.error));
-  return finished.ok ? ok({ recordPath: recordPath.value, record: record.value }) : finished;
+  if (!finished.ok) return finished;
+  const report = { recordPath: recordPath.value, record: record.value, ...finished.value };
+  return ok({ ...report, connectorsUnsure: true });
 }
 
 /**
@@ -258,7 +276,7 @@ async function destroyUnlocked(
   const finished = await finishErase(manifest.id, paths, deps);
   if (!finished.ok) return finished;
   if (record.auditStatus !== "intact") deps.warn(auditWarning(record.auditStatus));
-  return ok({ recordPath: recordPath.value, record });
+  return ok({ recordPath: recordPath.value, record, ...finished.value });
 }
 
 /**

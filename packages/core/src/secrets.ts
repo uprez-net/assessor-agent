@@ -1,5 +1,25 @@
 import { REDACTED } from "#src/log-fields.ts";
 
+/** Stands where a password would be and is none: `[redacted]`, `${NAME}`, `{{name}}`, `$NAME`, `***`. */
+const PLACEHOLDER = String.raw`\[redacted\]|\$?\{{1,2}[^{}\s]{0,64}\}{1,2}|\$[A-Z_]{1,64}\b|\*+`;
+
+/**
+ * The password in a URL (`postgres://user:password@host`), up to the last `@` before the path, or,
+ * where it holds a raw `/`, `?` or `#`, up to the first `@`. Not a port (`host:8443/a@b`).
+ */
+const URL_PASSWORD = new RegExp(
+  String.raw`(?<=\b[a-z][a-z0-9+.-]{1,30}://[^\s:/?#@"'<>[]{0,128}:)` +
+    String.raw`(?!\d{1,5}[/?#,;|)\]}]|(?:${PLACEHOLDER})@)` +
+    String.raw`(?:[^\s/?#"'<>]{1,4096}|[^\s"'<>]{1,256}?)(?=@)`,
+  "gi",
+);
+
+/** The password among a connection string's other settings (`Server=db;Password=…;`, `?password=…`). */
+const CONNECTION_PASSWORD = new RegExp(
+  String.raw`(?<=[;?&]\s{0,4}(?:password|pwd)=)(?!(?:${PLACEHOLDER})(?:[;&\s"']|$))[^;&\s"']{1,256}`,
+  "gi",
+);
+
 /**
  * Shapes of secrets that must never be stored or printed in clear by accident (BUILD-SPEC P3 and
  * Amendment A1: API keys never reach logs or the audit log). Free text in an audit payload passes
@@ -17,17 +37,21 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{35}/g,
   /\bya29\.[0-9A-Za-z._-]{20,}/g,
   /\bGOCSPX-[0-9A-Za-z_-]{20,}/g,
-  // AWS access key ids, and a secret access key after its name (it has no shape of its own).
+  // AWS access key ids, and a secret access key after its name (it has no shape of its own), as
+  // written in an .ini file, Terraform, XML, or JSON kept inside a JSON string.
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  /(?<=secret_?access_?key["']?\s{0,8}[:=]\s{0,8}["']?)[0-9A-Za-z/+]{40}(?![0-9A-Za-z/+])/gi,
+  /(?<=secret[\s_-]?(?:access[\s_-]?)?key\\{0,3}["']?(?:\s{0,8}[:=]>?\s{0,8}|>)\\{0,3}["']?)[0-9A-Za-z/+]{40,512}={0,2}/gi,
   // Azure client secrets, and the keys in storage and Service Bus connection strings.
   /(?<![\w.~-])[\w.~-]{3}\dQ~[\w.~-]{31,34}/g,
   /(?<=\b(?:Account|SharedAccess)Key=)[0-9A-Za-z/+]{40,}={0,2}/gi,
-  // The password in a URL, such as a database's connection string.
-  /(?<=\b[a-z][a-z0-9+.-]{1,30}:\/\/[^\s:/?#@"'<>]{0,128}:)[^\s/?#@"'<>]{1,256}(?=@)/gi,
-  // GitHub tokens, fine-grained ones included, and Slack tokens.
-  /\bgh[pousr]_[A-Za-z0-9]{36,}/g,
+  URL_PASSWORD,
+  CONNECTION_PASSWORD,
+  // GitHub tokens: classic, an app's (`ghs_` and a JWT since 2026) and fine-grained; Vercel's
+  // personal and integration tokens; Slack's.
+  /\bgh[pour]_[A-Za-z0-9]{36,}/g,
+  /\bghs_[\w.-]{36,}/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
+  /\bvc[pi]_[A-Za-z0-9]{20,}/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   // An HTTP bearer token.
   /\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi,
