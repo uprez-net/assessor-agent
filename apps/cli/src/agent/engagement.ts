@@ -130,6 +130,8 @@ export async function engagementAgent(
         run: (rules) => {
           const ismIds = pick(rules);
           asked = ismIds.length;
+          // Known before the first answer, which can take minutes, so the bar has its length.
+          onProgress?.(0, asked);
           return assessControls(
             {
               llm: port,

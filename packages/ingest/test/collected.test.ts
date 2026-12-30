@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { unwrap, verified } from "@aa/audit/testing";
-import { type AaErrorCode, aaError, err, ok, REDACTED } from "@aa/core";
+import { type AaErrorCode, aaError, err, type IngestFailure, ok, REDACTED } from "@aa/core";
 import { sha256Of } from "@aa/crypto";
 import { type CollectedDocument, type EvidenceParser, ingestCollected } from "#src/index.ts";
 import {
@@ -26,6 +26,10 @@ const document = (path: string, bytes: Uint8Array): CollectedDocument => ({
 const refused = (path: string, code: AaErrorCode): CollectedDocument => ({
   path,
   read: () => Promise.resolve(err(aaError(code, "synthetic"))),
+});
+const leftOut = (path: string, reason: IngestFailure): CollectedDocument => ({
+  path,
+  read: () => Promise.resolve(ok({ leftOut: reason })),
 });
 const collect = async (
   engagement: IngestEngagement,
@@ -102,21 +106,50 @@ describe("ingestCollected", () => {
     expect(report.problems[0]?.reason).toBe("holds_secret");
   });
 
-  test("a document that is gone, refused or too large is named, and the rest go on", async () => {
+  test("a document its source leaves out is named, and the rest go on", async () => {
     const engagement = await ingestEngagement();
     const { report } = await collect(engagement, [
-      refused("gone.md", "USER_NOT_FOUND"),
-      refused("hidden.md", "USER_ACCESS_REFUSED"),
-      refused("huge.md", "SECURITY_LIMIT_EXCEEDED"),
+      leftOut("gone.md", "unreadable"),
+      leftOut("large.pdf", "in_git_lfs"),
+      leftOut("huge.md", "input_too_large"),
       document("a.md", encode("text")),
     ]);
     expect(report.complete).toBe(true);
     expect(report.stored).toBe(1);
     expect(report.problems.map(({ reason }) => reason)).toEqual([
       "unreadable",
-      "unreadable",
+      "in_git_lfs",
       "input_too_large",
     ]);
+  });
+
+  test("a document that is not text is stored only if all of it could be checked", async () => {
+    const engagement = await ingestEngagement();
+    const parser = textParser();
+    const bad = (text: string) => new Uint8Array([...encode(text), 0xff]);
+    const { report } = await collect(
+      engagement,
+      [
+        document("legacy.md", bad(`FAIL:parse_failed password = Plant3d!x`)),
+        document("scan.png", bad("OCR")),
+        document("empty.bin", new Uint8Array([0xff])),
+      ],
+      Object.assign(
+        async (input: Parameters<EvidenceParser>[0]) => {
+          if (input.bytes.length === 1)
+            return ok({ mediaType: "application/octet-stream" as const, segments: [] });
+          return parser.parse(input);
+        },
+        { maxInputBytes: parser.parse.maxInputBytes },
+      ),
+    );
+    expect(report.stored).toBe(0);
+    expect(report.problems.map(({ reason }) => reason)).toEqual([
+      "parse_failed",
+      "not_checked",
+      "not_checked",
+    ]);
+    expect((await storedFiles(engagement)).size).toBe(0);
   });
 
   test("a provider that fails ends the run early and keeps what is done", async () => {

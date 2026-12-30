@@ -1,5 +1,6 @@
 import {
   BlobId,
+  type IngestFailure,
   type IngestReport,
   maskSecrets,
   ok,
@@ -19,15 +20,21 @@ import {
   type Taken,
   UNCHANGED,
 } from "#src/ingest-file.ts";
-import { NO_CLAIM } from "#src/parser.ts";
+import { failureOf, NO_CLAIM } from "#src/parser.ts";
 import { sourceOf } from "#src/source.ts";
 import { NONE_SKIPPED } from "#src/walk.ts";
+
+/** Why one document of a collection is not stored, when the rest still can be. */
+export interface LeftOut {
+  readonly leftOut: IngestFailure;
+}
 
 /** A document a connector collects (Amendment A8): fetched when its turn comes, into memory only. */
 export interface CollectedDocument {
   /** The path the store keeps: where it came from, then its path there. */
   readonly path: string;
-  readonly read: () => Promise<Result<Uint8Array>>;
+  /** Its bytes, or why this one is left out; an Err ends the run, and what is done is kept. */
+  readonly read: () => Promise<Result<Uint8Array | LeftOut>>;
 }
 
 export interface CollectedInput extends IngestRun {
@@ -62,10 +69,16 @@ const holdsSecret = ({ segments, entries = [] }: ParseOutput): boolean =>
     return mask(text) !== text;
   });
 
+/** True when the parser gave some text and read every file inside, so all of it can be checked. */
+const wasRead = ({ status, segments, entries = [] }: ParseOutput): boolean =>
+  status === undefined &&
+  entries.every((entry) => entry.status === "parsed") &&
+  [segments, ...entries.map((entry) => entry.segments)].some((found) => found.length > 0);
+
 /**
  * One collected document: fetched, then masked if it is text. One that is not text is parsed
- * first, and left out if its text holds a secret, since it could not be masked without rewriting
- * it. Only then is the encrypted copy written, so no secret found is ever stored.
+ * first, and left out if its text holds a secret or could not all be read, since it could not be
+ * masked without rewriting it. Only then is the encrypted copy written, so no secret found is ever stored.
  */
 async function takeCollected(
   ctx: IngestContext,
@@ -74,12 +87,8 @@ async function takeCollected(
 ): Promise<Result<Taken | FileOutcome>> {
   if (stopping(ctx)) return ok(STOPPED);
   const read = await document.read();
-  if (!read.ok) {
-    const { code } = read.error;
-    if (code === "SECURITY_LIMIT_EXCEEDED") return ok(notStored("input_too_large"));
-    const missing = code === "USER_NOT_FOUND" || code === "USER_ACCESS_REFUSED";
-    return ok(missing ? notStored("unreadable") : STOPPED);
-  }
+  if (!read.ok) return ok(STOPPED);
+  if ("leftOut" in read.value) return ok(notStored(read.value.leftOut));
   if (read.value.byteLength > ctx.parse.maxInputBytes) return ok(notStored("input_too_large"));
   const text = textOf(read.value);
   const masked = text === null ? null : mask(text);
@@ -90,7 +99,11 @@ async function takeCollected(
   const declared = ctx.claim(originalPath) ?? NO_CLAIM;
   const parsed = stopping(ctx) ? undefined : await ctx.parse({ mediaType: declared, bytes });
   if (parsed === undefined) return ok(STOPPED);
-  if (text === null && parsed.ok && holdsSecret(parsed.value)) return ok(notStored("holds_secret"));
+  if (text === null) {
+    if (!parsed.ok) return ok(stopping(ctx) ? STOPPED : notStored(failureOf(parsed.error)));
+    if (!wasRead(parsed.value)) return ok(notStored("not_checked"));
+    if (holdsSecret(parsed.value)) return ok(notStored("holds_secret"));
+  }
   const blobId = BlobId.generate();
   const written = await ctx.store.writeEvidence(blobId, sourceOf(bytes));
   if (!written.ok) return written;

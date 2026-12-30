@@ -1,11 +1,13 @@
 import {
   ApiKey,
   ApiKeyEnvVar,
+  aaError,
   CONNECTOR_INFO,
   type Connector,
   type ConnectorConnected,
   type ConnectorKeySource,
   type EngagementId,
+  err,
   isKeychainUnavailable,
   type KeyStorePort,
   ok,
@@ -92,14 +94,18 @@ export interface ConnectRequest {
   readonly accountOf: (key: ApiKey) => Promise<Result<string>>;
 }
 
-/** Removes a pasted key; with no keychain here, none could have been kept. */
-async function removeKey(
+const KEY_STILL_KEPT =
+  "The key could not be removed from this computer's keychain, so nothing was changed. Unlock the keychain and try again";
+
+/** Removes the key an engagement pasted, if it did; one that may still be there is an error. */
+async function removePastedKey(
+  { manifest, log }: OpenEngagement,
   keyStore: KeyStorePort,
-  id: EngagementId,
   connector: Connector,
 ): Promise<Result<void>> {
-  const removed = await keyStore.delete(connectorKeyEntryName(id, connector));
-  return !removed.ok && !isKeychainUnavailable(removed.error) ? removed : ok(undefined);
+  if (log.connectors.connected.get(connector)?.key.from !== "keychain") return ok(undefined);
+  const removed = await keyStore.delete(connectorKeyEntryName(manifest.id, connector));
+  return removed.ok ? ok(undefined) : err(aaError(removed.error.code, KEY_STILL_KEPT));
 }
 
 /** Connects the engagement, or null when the assessor said no. */
@@ -133,11 +139,13 @@ export async function connect(
   if (!key.ok) return key;
   const account = await accountOf(key.value);
   if (!account.ok) return account;
-  if (typed !== null) {
-    const entry = connectorKeyEntryName(id, connector);
-    const stored = await deps.keyStore.set(entry, key.value.reveal());
-    if (!stored.ok) return stored;
-  }
+  const entry = connectorKeyEntryName(id, connector);
+  // A key pasted earlier is not kept beside a variable that replaces it.
+  const kept =
+    typed === null
+      ? await removePastedKey(opened, deps.keyStore, connector)
+      : await deps.keyStore.set(entry, key.value.reveal());
+  if (!kept.ok) return kept;
   const payload: ConnectorConnected = {
     connector,
     account: account.value,
@@ -145,24 +153,25 @@ export async function connect(
     authorised: authorisedAsked(opened),
   };
   const recorded = await opened.log.append("assessor", { action: "connector.connected", payload });
-  if (!recorded.ok) {
-    if (typed !== null) await removeKey(deps.keyStore, id, connector);
-    return recorded;
-  }
-  // A key pasted earlier is not kept beside a variable that replaces it.
-  const cleared = typed === null ? await removeKey(deps.keyStore, id, connector) : ok(undefined);
-  return cleared.ok ? ok(payload) : cleared;
+  if (recorded.ok) return ok(payload);
+  if (typed !== null) await deps.keyStore.delete(entry);
+  return recorded;
 }
 
-/** Ends a connection: audited first, as every removal is, then its key goes from the keychain. */
+/**
+ * Ends a connection. The key goes first: if it cannot, the connection stays listed, so it can be
+ * tried again, and the assessor is never told that a key is gone when it is not.
+ */
 export async function disconnect(
   opened: OpenEngagement,
   { keyStore }: Pick<CommandDeps, "keyStore">,
   connector: Connector,
 ): Promise<Result<void>> {
+  const removed = await removePastedKey(opened, keyStore, connector);
+  if (!removed.ok) return removed;
   const recorded = await opened.log.append("assessor", {
     action: "connector.disconnected",
     payload: { connector },
   });
-  return recorded.ok ? removeKey(keyStore, opened.manifest.id, connector) : recorded;
+  return recorded.ok ? ok(undefined) : recorded;
 }

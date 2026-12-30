@@ -272,8 +272,9 @@ records your answer.
 2. **Connect.** On **Evidence**, choose **GitHub** under **Import from**, agree, then paste the key. It
    is kept in this computer's keychain. You do this once for each engagement.
 3. **Pick the repository** from the list, or type it as `owner/name`.
-4. **Check the list of documents.** Each folder has a switch; switch off what you do not need, and type
-   the path of any other file you want. Then choose **Import**.
+4. **Check the list of documents.** Each folder has a switch with the name of every file under it;
+   switch off what you do not need, and type the path of any other file you want. Then choose
+   **Import**. One import takes up to 200 documents.
 
 **You should see** "Imported from GitHub" with the commit, and the documents in the evidence library
 with a collection record that says what was asked for and what was left out. Importing again later
@@ -286,6 +287,9 @@ takes only what has changed.
 - **A document is marked `holds_secret`.** It is a Word, PDF or similar file with a password or key in
   it, so it was left out. Ask the client for a clean copy. In plain text files the secret is masked
   instead, and the result says how many were.
+- **A document is marked `not_checked` or `in_git_lfs`.** Not all of its text could be read, such as a
+  scan, or the repository holds only a pointer to it. Ask for the file, look at it yourself, then add
+  it as a file.
 - **The import did not finish.** What was read is kept and marked partial under **Needs a look**.
   Import again for the rest, or keep it as it is under **Connections**.
 

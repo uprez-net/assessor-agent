@@ -28,9 +28,16 @@ const LABEL = new RegExp(
 );
 const SHORT_LABEL = /^(?:pwd|secret|token|pin)$/i;
 
-/** What may stand between a label and its value: `=`, `": "`, `>`, or `","value":"`. */
+/** The rest of a setting's name after its label (`DB_PASSWORD_PROD`), or a number (`PASSWORD2`). */
+const NAME_REST = /(?:_[A-Za-z0-9]{1,30}){1,4}|\d{1,3}(?![A-Za-z0-9])/y;
+/** A name that ends so is about a secret and holds none: its length, its file, its id. */
+const NOT_THE_SECRET =
+  /_(?:id|name|file|path|dir|url|uri|arn|ref|type|kind|length|size|count|min|max|age|days|hours|ttl|expiry|expires|expiration|lifetime|rotation|policy|rules?|hint|required|enabled|reset|version|date|at)$/i;
+
+/** What may stand between a label and its value: `=`, `": "`, `>`, `:**`, a table's `|`, or `","value":"`. */
 const SEPARATOR = new RegExp(
-  String.raw`\\{0,3}["']?(?:[^\S\r\n]{0,80}(?:=>|[:=])|>|,?\s{1,80}value:|` +
+  String.raw`\\{0,3}["']?[*_\x60]{0,3}(?:[^\S\r\n]{0,80}(?:=>|[:=])[*_]{0,3}|[^\S\r\n]{0,80}\||>|` +
+    String.raw`,?\s{1,80}value\s{0,4}[:=]|` +
     String.raw`,\s{0,80}\\{0,3}["']?value\\{0,3}["']?[^\S\r\n]{0,80}[:=])[^\S\r\n]{0,80}`,
   "iy",
 );
@@ -41,6 +48,8 @@ const QUOTED: readonly RegExp[] = [
   /(")((?:[^"\\\r\n]|\\.){1,4096})"/y,
   /(')((?:[^'\\\r\n]|\\.){1,4096})'/y,
   /(\{)([^{}"\r\n]{1,4096})\}/y,
+  /(`)([^`\r\n]{1,4096})`/y,
+  /(\*\*)([^*\r\n]{1,4096})\*\*/y,
 ];
 const BARE = /()((?:[^\s"'<;\\]|(?<=\w)'(?=\w)|<(?!\/)|\\(?!["'nrt\\])){1,4096})/y;
 
@@ -48,9 +57,44 @@ const BARE = /()((?:[^\s"'<;\\]|(?<=\w)'(?=\w)|<(?!\/)|\\(?!["'nrt\\])){1,4096})
 const PLACEHOLDER =
   /^(?:\[redacted\]|\$?\{\{.*|\{\w*\}|\$\{[A-Za-z_][\w.]*\}|\$[A-Z_][A-Z0-9_]*|\$\(.*|%\w+%|\*+|<.*|(?:var|local|data|module|secrets|env|process\.env|os\.environ)[.[].*)$/s;
 
-/** With only a label to go by, a value has letters and digits or symbols: not a word or a length. */
+/** A length or a period, such as `14-character`: what a policy says of passwords. */
+const MEASURE =
+  /^\d{1,4}[-\s]?(?:digit|char|character|letter|word|bit|byte|second|minute|hour|day|week|month|year|factor|attempt|time)s?(?:[-\s][a-z]+)*$/i;
+/** Two words joined, such as `FIDO2/WebAuthn` or `hardware-backed`. */
+const WORD = String.raw`(?:[A-Z]?[a-z]+|[A-Z][a-z]+[A-Z][a-z]+|[A-Z]{2,6}\d?)`;
+const JOINED_WORDS = new RegExp(`^${WORD}[-/]${WORD}$`);
+/** A quoted sentence of five words or more. */
+const SENTENCE = /^(?:(?:[A-Za-z]+|\d{1,4})[,.]?\s+){4,}(?:[A-Za-z]+|\d{1,4})[,.]?$/;
+
+/** With only a label to go by, a value has letters and digits or symbols, and does not read as prose. */
 const looksSecret = (value: string) =>
-  value.length >= 6 && /[A-Za-z]/.test(value) && /[\d\W_]/.test(value) && !/^\[.*\]$/.test(value);
+  value.length >= 6 &&
+  /[A-Za-z]/.test(value) &&
+  /[\d\W_]/.test(value) &&
+  !/^\[.*\]$/.test(value) &&
+  ![MEASURE, JOINED_WORDS, SENTENCE].some((prose) => prose.test(value));
+
+/** How far back a connection string's setting before a label is looked for. */
+const SETTING_REACH = 300;
+
+/**
+ * The mark before a label that makes it a setting: `?` or `&` of a query string, or `;` of a
+ * connection string, which has another `name=` before it. A `;` in a sentence is not one.
+ */
+function settingMark(text: string, labelStart: number): string | undefined {
+  const before = text.slice(Math.max(0, labelStart - SETTING_REACH), labelStart).trimEnd();
+  const mark = before.at(-1);
+  if (mark === "?" || mark === "&") return mark;
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  return mark === ";" && line.includes("=") ? mark : undefined;
+}
+
+/** Where the name that starts with a label ends, or undefined when it names no secret itself. */
+function nameEnd(text: string, labelEnd: number): number | undefined {
+  NAME_REST.lastIndex = labelEnd;
+  const rest = NAME_REST.exec(text)?.[0] ?? "";
+  return NOT_THE_SECRET.test(rest) ? undefined : labelEnd + rest.length;
+}
 
 /** True when a short label is a word of its own (`client_secret`, `clientSecret`), not in one (`mapping`). */
 function standsAlone(text: string, at: number): boolean {
@@ -79,17 +123,19 @@ export function labelledSecrets(text: string): LabelledSecret[] {
     if (labelStart < done || (SHORT_LABEL.test(label[0]) && !standsAlone(text, labelStart))) {
       continue;
     }
-    SEPARATOR.lastIndex = labelStart + label[0].length;
+    const end = nameEnd(text, labelStart + label[0].length);
+    if (end === undefined) continue;
+    SEPARATOR.lastIndex = end;
     const separator = SEPARATOR.exec(text);
     const span = separator === null ? undefined : valueAt(text, SEPARATOR.lastIndex);
     if (span === undefined) continue;
     const bare = span.start === SEPARATOR.lastIndex;
     // A setting of a query string ends at `&`; one of a connection string may hold it.
-    const setting = /([;?&])\s{0,4}$/.exec(
-      text.slice(Math.max(0, labelStart - 5), labelStart),
-    )?.[1];
+    const setting = separator?.[0].includes("=") ? settingMark(text, labelStart) : undefined;
     let value = text.slice(span.start, span.end);
     if (bare && setting !== undefined && setting !== ";") value = value.split("&")[0] ?? "";
+    // A cell of a table ends at the next `|`.
+    if (bare && separator?.[0].includes("|")) value = value.split("|")[0] ?? "";
     if (bare) value = value.replace(/[.,;)]+$/, "");
     if (value === "" || PLACEHOLDER.test(value)) continue;
     if (setting === undefined && !looksSecret(value)) continue;

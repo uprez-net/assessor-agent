@@ -573,7 +573,7 @@ profile is the design that their pull requests of #303 must meet.
   for the security profile included, never in the process that holds the keys.
 - **What is stored.** Bytes stay in memory until ingest seals them. Values that look like secrets
   are masked in text first. A document that cannot be masked is checked by its extracted text, and
-  left out and named if it holds one. Values an assessment does not need are dropped as the reply is read. The
+  left out and named if it holds one, or if not all of its text could be read. Values an assessment does not need are dropped as the reply is read. The
   account and scope are client data, so they are kept only in sealed audit entries and in the
   collection record, which is evidence like any other.
 - **Truthfulness.** A sealed audit entry says a collection started before its first document is asked

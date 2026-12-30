@@ -144,7 +144,7 @@ describe("the audit table", () => {
         connector: "github",
         source: "github.com/synthetic/repository",
         version: "0".repeat(40),
-        documents: 3,
+        documents: ["README.md", "docs/a.md", "docs/b.md"],
         authorised: true,
       },
       "connector.collection_finished": {

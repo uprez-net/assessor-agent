@@ -27,6 +27,15 @@ describe("a value after its label", () => {
     ["PGPASSWORD=PLANTED1 psql", `PGPASSWORD=${R} psql`],
     ["clientSecret: 'PLANTED-1'", `clientSecret: '${R}'`],
     ["the password: PLANTED-1.", `the password: ${R}.`],
+    ["**Password:** Plant3d!x", `**Password:** ${R}`],
+    ["**Password**: Plant3d!x", `**Password**: ${R}`],
+    ["Password: **Plant3d!x**", `Password: **${R}**`],
+    ["- `password`: `Plant3d!x`", `- \`password\`: \`${R}\``],
+    ["| Password | Plant3d!x |", `| Password | ${R} |`],
+    ["|Password|Plant3d!x|next|", `|Password|${R}|next|`],
+    ['<add key="DbPassword" value="Plant3d!x"/>', `<add key="DbPassword" value="${R}"/>`],
+    ["DB_PASSWORD_PROD=Plant3d!x", `DB_PASSWORD_PROD=${R}`],
+    ["PASSWORD2=Plant3d!x", `PASSWORD2=${R}`],
   ])("is masked and its label kept: %p", (text, masked) => {
     expect(maskSecrets(text)).toBe(masked);
     expect(maskSecrets(masked)).toBe(masked);
@@ -68,6 +77,15 @@ describe("a value after its label", () => {
     `password: \${{ secrets.DB_PASSWORD }}`,
     '"password": "{{ db_password }}"',
     "accessKeyId: not-a-secret-1",
+    "PIN: 6-digit minimum",
+    "Password: 14-character minimum",
+    "| Password | 14-character minimum |",
+    "Token: FIDO2/WebAuthn",
+    "Reviewed; token: hardware",
+    "Reviewed = yes\nChecked; token = hardware",
+    'Password: "changed at least every 90 days"',
+    "DB_PASSWORD_FILE=/run/secrets/db1",
+    "password_length: at-least-14",
   ])("leaves %p alone", (text) => {
     expect(maskSecrets(text)).toBe(text);
   });

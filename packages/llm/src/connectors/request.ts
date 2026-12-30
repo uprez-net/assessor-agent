@@ -39,7 +39,7 @@ function problemsOf(provider: string): GetProblems {
       }
       if (status === 401) {
         return aaError(
-          "USER_ACCESS_REFUSED",
+          "USER_KEY_REFUSED",
           `${provider} did not accept the key; it may be wrong, expired or revoked`,
         );
       }

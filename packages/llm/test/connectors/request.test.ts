@@ -126,7 +126,7 @@ describe("a connector's request", () => {
   });
 
   test.each<[number, Record<string, string>, string, string]>([
-    [401, {}, "USER_ACCESS_REFUSED", "wrong, expired or revoked"],
+    [401, {}, "USER_KEY_REFUSED", "wrong, expired or revoked"],
     [403, {}, "USER_ACCESS_REFUSED", "no access"],
     [404, {}, "USER_NOT_FOUND", "no such item"],
     [429, {}, "INTERNAL_CONNECTOR_FAILED", "limiting"],

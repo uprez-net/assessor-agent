@@ -18,6 +18,9 @@ export const ConnectorKeySource = z.discriminatedUnion("from", [
 ]);
 export type ConnectorKeySource = z.infer<typeof ConnectorKeySource>;
 
+/** The most documents one collection asks for. */
+export const MAX_COLLECTED_DOCUMENTS = 200;
+
 /** What was collected from, as the provider names it, such as `github.com/owner/repo`. */
 export const CollectionSource = oneLineText(400);
 
@@ -38,7 +41,8 @@ export const CollectionStarted = z.strictObject({
   source: CollectionSource,
   /** The exact version collected, such as a commit. */
   version: oneLineText(200),
-  documents: Count,
+  /** The path of each document asked for, so a gap is known however the collection ended. */
+  documents: z.array(z.string().min(1).max(4_096)).max(MAX_COLLECTED_DOCUMENTS),
   authorised: z.boolean(),
   /** The proxy the requests go through, by host; absent for none. */
   proxy: oneLineText(300).optional(),
@@ -77,8 +81,11 @@ export type ImportReport = z.infer<typeof ImportReport>;
 /** What the audit log says of an engagement's connectors. */
 export interface ConnectorState {
   readonly connected: ReadonlyMap<Connector, ConnectorConnected>;
-  /** By source, the newest collection that did not finish, until one of that source does. */
-  readonly partial: ReadonlyMap<string, CollectionStarted>;
+  /**
+   * The collections that did not finish, each with its documents that no later one has collected.
+   * One goes when none are left, or when the assessor accepts it.
+   */
+  readonly partial: ReadonlyMap<CollectionId, CollectionStarted>;
 }
 
 export const NO_CONNECTORS: ConnectorState = { connected: new Map(), partial: new Map() };
@@ -94,9 +101,22 @@ export type ConnectorEvent =
       readonly payload: { collectionId: CollectionId };
     };
 
-/** `map` without the collection `id`. */
-const withoutCollection = (map: ConnectorState["partial"], id: CollectionId) =>
-  new Map([...map].filter(([, started]) => started.collectionId !== id));
+/** `partial` without the collection `id`. */
+const withoutCollection = (partial: ConnectorState["partial"], id: CollectionId) =>
+  new Map([...partial].filter(([other]) => other !== id));
+
+/** `partial` once the collection `id` has finished: its documents are no longer missing from any. */
+function afterFinished(partial: ConnectorState["partial"], id: CollectionId) {
+  const done = partial.get(id);
+  if (done === undefined) return partial;
+  const collected = new Set(done.documents);
+  const left = [...partial].map(([other, started]): [CollectionId, CollectionStarted] => {
+    if (started.source !== done.source) return [other, started];
+    const documents = started.documents.filter((path) => !collected.has(path));
+    return [other, { ...started, documents }];
+  });
+  return new Map(left.filter(([, { documents }]) => documents.length > 0));
+}
 
 /** `state` after one audit event; any event that is not a connector's leaves it as it is. */
 export function connectorsAfter(
@@ -113,10 +133,10 @@ export function connectorsAfter(
         connected: new Map([...state.connected].filter(([name]) => name !== payload.connector)),
       };
     case "connector.collection_started":
-      return { ...state, partial: new Map(state.partial).set(payload.source, payload) };
+      return { ...state, partial: new Map(state.partial).set(payload.collectionId, payload) };
     case "connector.collection_finished":
       return payload.complete
-        ? { ...state, partial: withoutCollection(state.partial, payload.collectionId) }
+        ? { ...state, partial: afterFinished(state.partial, payload.collectionId) }
         : state;
     case "connector.partial_accepted":
       return { ...state, partial: withoutCollection(state.partial, payload.collectionId) };

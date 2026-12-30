@@ -13,12 +13,12 @@ const CONNECTED: ConnectorConnected = {
   key: { from: "keychain" },
   authorised: true,
 };
-const started = (source: string): CollectionStarted => ({
+const started = (source: string, documents = ["a.md", "b.md"]): CollectionStarted => ({
   collectionId: CollectionId.generate(),
   connector: "github",
   source,
   version: "0".repeat(40),
-  documents: 3,
+  documents,
   authorised: true,
 });
 const finished = ({ collectionId }: CollectionStarted, complete: boolean): CollectionFinished => ({
@@ -45,7 +45,8 @@ test("the log knows what is connected and which collections did not finish, afte
   for (const payload of ended) {
     unwrap(await log.append("assessor", { action: "connector.collection_finished", payload }));
   }
-  expect([...log.connectors.partial.keys()]).toEqual(["a/cut", "a/accepted"]);
+  const partial = [...log.connectors.partial.values()].map(({ source }) => source);
+  expect(partial).toEqual(["a/cut", "a/accepted"]);
   const { collectionId } = accepted;
   unwrap(
     await log.append("assessor", {
@@ -57,16 +58,20 @@ test("the log knows what is connected and which collections did not finish, afte
   expect([...reopened.connectors.partial.values()]).toEqual([cut]);
   expect(reopened.connectors.connected.size).toBe(1);
 
-  const again = started("a/cut");
-  unwrap(
-    await reopened.append("assessor", { action: "connector.collection_started", payload: again }),
-  );
-  unwrap(
-    await reopened.append("assessor", {
+  const collect = async (payload: CollectionStarted) => {
+    unwrap(await reopened.append("assessor", { action: "connector.collection_started", payload }));
+    const end = {
       action: "connector.collection_finished",
-      payload: finished(again, true),
-    }),
-  );
+      payload: finished(payload, true),
+    } as const;
+    unwrap(await reopened.append("assessor", end));
+  };
+  // A later one that covers only some of its documents leaves the rest missing.
+  await collect(started("a/cut", ["b.md", "c.md"]));
+  expect([...reopened.connectors.partial.values()]).toEqual([{ ...cut, documents: ["a.md"] }]);
+  await collect(started("b/other", ["a.md"]));
+  expect(reopened.connectors.partial.size).toBe(1);
+  await collect(started("a/cut", ["a.md"]));
   unwrap(
     await reopened.append("assessor", {
       action: "connector.disconnected",

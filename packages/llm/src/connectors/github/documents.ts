@@ -42,16 +42,32 @@ export const documentsIn = (files: readonly RepositoryFile[]): RepositoryFile[] 
 export interface DocumentGroup {
   /** The folder's path; "" for the top of the repository. */
   readonly folder: string;
+  /** Which part this is of a folder too large for one group, from 1; absent for a whole folder. */
+  readonly part?: number;
   readonly files: readonly RepositoryFile[];
 }
 
 const folderOf = (path: string, depth: number) =>
   path.split("/").slice(0, -1).slice(0, depth).join("/");
 
-/** `files` by folder, as deep as keeps to at most `most` groups; one group of all if none does. */
-export function groupsOf(files: readonly RepositoryFile[], most: number): DocumentGroup[] {
+/**
+ * `files` by folder, as deep as keeps to at most `most` folders, or all together if none does. A
+ * folder of more than `largest` files comes in parts, so that each group can be taken in one go.
+ */
+export function groupsOf(
+  files: readonly RepositoryFile[],
+  most: number,
+  largest: number,
+): DocumentGroup[] {
   const grouped = (depth: number) => Map.groupBy(files, ({ path }) => folderOf(path, depth));
   const depths = [4, 3, 2, 1].map(grouped);
   const groups = depths.find((found) => found.size <= most) ?? grouped(0);
-  return [...groups].map(([folder, own]) => ({ folder, files: own }));
+  return [...groups].flatMap(([folder, own]) => {
+    if (own.length <= largest) return [{ folder, files: own }];
+    return Array.from({ length: Math.ceil(own.length / largest) }, (_, index) => ({
+      folder,
+      part: index + 1,
+      files: own.slice(index * largest, (index + 1) * largest),
+    }));
+  });
 }

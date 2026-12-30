@@ -22,6 +22,7 @@ export {
   type GithubReaderOptions,
   type GithubRepository,
   githubReader,
+  isLfsPointer,
   type RepositoryFile,
   RepositoryName,
   type RepositorySnapshot,

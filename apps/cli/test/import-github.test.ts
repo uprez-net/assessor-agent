@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { rm } from "node:fs/promises";
-import { type EngagementId, REDACTED } from "@aa/core";
+import { type EngagementId, err, keychainUnavailable, REDACTED } from "@aa/core";
 import { connectorKeyEntryName } from "@aa/crypto";
 import { type MockModelServer, mockModelServer } from "@aa/llm/testing";
 import { unwrap } from "@aa/store/testing";
+import type { ProgramDeps } from "#src/program.ts";
 import {
   COMMIT,
   type FakeGithub,
@@ -43,7 +44,10 @@ afterEach(async () => {
 });
 
 /** Runs the terminal app with the fake GitHub, and plays `drive` in it. */
-async function inApp(drive: (a: Assessor) => Promise<void>): Promise<string> {
+async function inApp(
+  drive: (a: Assessor) => Promise<void>,
+  overrides: Partial<ProgramDeps> = {},
+): Promise<string> {
   let transcript = "";
   const terminal = drivenTerminal(async (a) => {
     await opened(a);
@@ -52,7 +56,11 @@ async function inApp(drive: (a: Assessor) => Promise<void>): Promise<string> {
     transcript = a.transcript();
     a.controller.quit();
   });
-  await world.run(["tui", "--engagement", id], { appTerminal: terminal, github: fake.github });
+  await world.run(["tui", "--engagement", id], {
+    appTerminal: terminal,
+    github: fake.github,
+    ...overrides,
+  });
   expect(terminal.failure()).toBeUndefined();
   return transcript;
 }
@@ -87,6 +95,8 @@ describe("importing from GitHub", () => {
         "docs/ (2 documents)",
         "Other files, separated by commas",
       ]);
+      // Every file a switch stands for is named, not only counted.
+      expect(dialog.fields[1]).toMatchObject({ items: ["docs/access.md", "docs/backup.md"] });
       expect(dialog.message).toContain("3 of 5 files look like documents");
     });
     expect(said).toContain(`Imported from GitHub: github.com/${REPOSITORY}`);
@@ -135,7 +145,7 @@ describe("importing from GitHub", () => {
       await chooseDocuments(a);
     });
     expect(said).toContain("3 already stored");
-    expect(fake.calls.filter((call) => call === "account")).toHaveLength(1);
+    expect(fake.calls.filter((call) => call === "account")).toHaveLength(2);
   });
 
   test("saying no asks GitHub nothing and keeps nothing", async () => {
@@ -219,6 +229,86 @@ describe("importing from GitHub", () => {
     });
     expect(kept).toContain("An import did not finish");
     expect((await world.run(["unlock", "--engagement", id])).stderr).toBe("");
+  });
+
+  test("a key revoked part way ends the import as unfinished", async () => {
+    fake.lastBeforeRevoked.add("docs/access.md");
+    const cut = await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await chooseDocuments(a);
+    });
+    expect(cut).toContain("GitHub did not accept the key. What was read is kept");
+    expect((await world.run(["unlock", "--engagement", id])).stderr).toContain("did not finish");
+  });
+
+  test("a small import does not clear an unfinished one it does not cover", async () => {
+    fake.failing.add("docs/backup.md");
+    await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await chooseDocuments(a);
+    });
+    fake.failing.clear();
+    const again = (values: Record<string, string | boolean>) =>
+      inApp(async (a) => {
+        start(a);
+        await a.choose("authorised for P information", true);
+        await chooseDocuments(a, values);
+      });
+    await again({ folder0: true, folder1: false, otherPaths: "" });
+    expect((await world.run(["unlock", "--engagement", id])).stderr).toContain("did not finish");
+    await again(DOCS_ONLY);
+    expect((await world.run(["unlock", "--engagement", id])).stderr).toBe("");
+  });
+
+  test("a document kept in Git LFS is left out and named", async () => {
+    fake = fakeGithub({
+      "docs/policy.pdf": "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 9\n",
+    });
+    const said = await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await chooseDocuments(a, { folder0: true, otherPaths: "" });
+    });
+    expect(said).toContain("not stored (in_git_lfs)");
+    expect(said).toContain("Ask the client for the files");
+  });
+
+  test("a key that now belongs to another account is not used", async () => {
+    await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await a.answer("Which repository", { ok: false });
+    });
+    fake.accounts.set(GITHUB_KEY, "someone-else");
+    const listed = fake.calls.filter((call) => call === "repositories").length;
+    await inApp(async (a) => {
+      start(a);
+      await a.choose("authorised for P information", true);
+      const dialog = await a.choose("The saved GitHub key did not work", false);
+      expect("message" in dialog ? dialog.message : "").toContain("another GitHub account");
+    });
+    expect(fake.calls.filter((call) => call === "repositories")).toHaveLength(listed);
+  });
+
+  test("a key a locked keychain will not remove is never said to be gone", async () => {
+    await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await a.answer("Which repository", { ok: false });
+    });
+    const locked = { ...world.keyStore, delete: async () => err(keychainUnavailable()) };
+    const said = await inApp(
+      async (a) => {
+        a.controller.invoke("connections", {});
+        await a.pick("What to change", "Disconnect GitHub");
+      },
+      { keyStore: locked },
+    );
+    expect(said).toContain("could not be removed");
+    expect(said).not.toContain("no longer kept here");
+    expect(await connectorActions()).toEqual(["connector.connected"]);
   });
 
   test("disconnecting is audited, removes the key and says to revoke it", async () => {

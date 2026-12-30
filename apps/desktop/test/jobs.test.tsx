@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { EngagementId, type GuiActionSpec } from "@aa/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PaletteForm } from "#src/kit/Palette.tsx";
+import { WorkPanel } from "#src/kit/WorkPanel.tsx";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
 import { Conversation } from "#src/screens/ask/Conversation.tsx";
 import { AppContext } from "#src/shell/context.ts";
@@ -73,6 +74,35 @@ describe("the strip", () => {
     await settle();
     expect(transport.sent.at(-1)).toMatchObject({ request: "cancel", job: 4 });
     expect(html(<WorkStrip />)).toContain("Stopping after the step in hand");
+  });
+});
+
+describe("the card of the work in hand", () => {
+  const stage = (n: number) => ({ label: `Asking the model again (call ${n})`, startedAt: n });
+  const work = {
+    title: "Map evidence to controls",
+    cancellable: true,
+    startedAt: 0,
+    stages: Array.from({ length: 200 }, (_, n) => stage(n)),
+    stopping: false,
+  };
+  const draw = (more: object = {}) =>
+    renderToStaticMarkup(<WorkPanel work={{ ...work, ...more }} now={1_000} onStop={() => {}} />);
+
+  test("shows the stage in hand, and folds every earlier one", () => {
+    const [head = "", folded = ""] = draw().split("<details");
+    expect(head).toContain("(call 199)");
+    expect(head).not.toContain("(call 198)");
+    expect(head).toContain("Stop");
+    expect(folded).toContain("Steps (200)");
+    expect(folded).not.toMatch(/^[^>]* open/);
+  });
+
+  test("always has a progress bar, with a count once there is one", () => {
+    expect(draw()).toMatch(/<progress aria-label="[^"]+"><\/progress>/);
+    const counted = draw({ progress: { done: 3, total: 12 } });
+    expect(counted).toContain('max="12" value="3"');
+    expect(counted).toContain("3 of 12");
   });
 });
 

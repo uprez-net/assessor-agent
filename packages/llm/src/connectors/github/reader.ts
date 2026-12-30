@@ -55,7 +55,7 @@ const UNREADABLE = aaError("INTERNAL_CONNECTOR_FAILED", "GitHub's answer could n
 const EMPTY = aaError("USER_NOT_FOUND", "The repository has no commits yet");
 const TOO_LARGE = aaError("SECURITY_LIMIT_EXCEEDED", "The document is larger than the limit");
 const CAN_WRITE = aaError(
-  "USER_ACCESS_REFUSED",
+  "USER_KEY_REFUSED",
   "This classic GitHub token can also change things. Use a fine-grained token with read-only access to Contents instead",
 );
 
@@ -92,6 +92,12 @@ function parsed<S extends z.ZodType>(schema: S, reply: ConnectorReply): Result<z
     return err(UNREADABLE);
   }
 }
+
+const LFS_POINTER = new TextEncoder().encode("version https://git-lfs.github.com/spec/v1");
+
+/** True when a repository holds only a pointer to the document, whose own bytes are in Git LFS. */
+export const isLfsPointer = (bytes: Uint8Array): boolean =>
+  LFS_POINTER.every((byte, index) => bytes[index] === byte);
 
 /** Reads GitHub with `key`, through the calls of `GITHUB_CALLS` and no others. */
 export function githubReader({ key, signal }: GithubReaderOptions): GithubReader {

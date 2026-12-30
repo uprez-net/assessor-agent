@@ -24,6 +24,10 @@ const NOT_A_REPOSITORY = aaError(
   "USER_INVALID_ARGUMENT",
   "Give the repository as owner/name, such as example/widgets",
 );
+const OTHER_ACCOUNT = aaError(
+  "USER_KEY_REFUSED",
+  "The key now belongs to another GitHub account than the one connected",
+);
 const KEY_HELP =
   "Make a fine-grained token on GitHub: Settings, Developer settings, Personal access tokens. Choose only the repositories in scope, give Contents read-only access and set an expiry date. aa cannot see what a fine-grained token may do, so check it there.";
 
@@ -52,9 +56,13 @@ async function readerFor(
  * A saved key that no longer works can be replaced on the spot. Null when the assessor said no.
  */
 async function signIn(context: ActionContext, engagement: OpenEngagement, proxy?: string) {
-  const list = async (connection: ConnectorConnected) => {
+  const list = async (connection: ConnectorConnected, checked: boolean) => {
     const reader = await readerFor(context, engagement, connection);
     if (!reader.ok) return reader;
+    // The key may have changed since it was connected, as one in a variable can.
+    const account = checked ? ok(connection.account) : await reader.value.account();
+    if (!account.ok) return account;
+    if (account.value !== connection.account) return err(OTHER_ACCOUNT);
     context.work.stage("Listing the repositories the key can read");
     const repositories = await reader.value.repositories();
     return repositories.ok
@@ -64,16 +72,16 @@ async function signIn(context: ActionContext, engagement: OpenEngagement, proxy?
   const connectAndList = async () => {
     const connection = await connectGithub(context, engagement, proxy);
     if (!connection.ok) return connection;
-    return connection.value === null ? ok(null) : list(connection.value);
+    return connection.value === null ? ok(null) : list(connection.value, true);
   };
   const connection = engagement.log.connectors.connected.get("github");
   if (connection === undefined) return connectAndList();
   const authorised = await confirmAuthorised(engagement, context.deps, proxy);
   if (!authorised.ok) return authorised;
   if (!authorised.value) return ok(null);
-  const listed = await list(connection);
+  const listed = await list(connection, false);
   const keyFailed =
-    !listed.ok && ["USER_ACCESS_REFUSED", "USER_NOT_FOUND"].includes(listed.error.code);
+    !listed.ok && ["USER_KEY_REFUSED", "USER_NOT_FOUND"].includes(listed.error.code);
   if (!keyFailed) return listed;
   const again = await context.deps.prompter.confirm({
     message: "The saved GitHub key did not work. Connect again with a new one?",

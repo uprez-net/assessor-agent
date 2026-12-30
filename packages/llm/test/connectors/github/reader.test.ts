@@ -1,5 +1,5 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
-import { githubReader, RepositoryName } from "#src/connectors/github/reader.ts";
+import { githubReader, isLfsPointer, RepositoryName } from "#src/connectors/github/reader.ts";
 import { MAX_DOCUMENT_BYTES } from "#src/connectors/github/table.ts";
 import { PLANTED_KEY, plantedKey } from "../../client-fixture.ts";
 import { routeHostedTo } from "../../hosted-route.ts";
@@ -100,8 +100,8 @@ describe("the GitHub reader", () => {
   });
 
   test.each([
-    ["repo", "USER_ACCESS_REFUSED"],
-    ["read:org, public_repo", "USER_ACCESS_REFUSED"],
+    ["repo", "USER_KEY_REFUSED"],
+    ["read:org, public_repo", "USER_KEY_REFUSED"],
     ["read:org, user:email", undefined],
     ["", undefined],
   ])("a classic token with the scopes %p gives %p", async (scopes, code) => {
@@ -110,6 +110,13 @@ describe("the GitHub reader", () => {
         Response.json({ login: "synthetic-user" }, { headers: { "x-oauth-scopes": scopes } }),
     });
     expect(codeOf(await reader.account())).toBe(code);
+  });
+
+  test("tells a Git LFS pointer from the document itself", () => {
+    const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${"0".repeat(64)}\nsize 9\n`;
+    expect(isLfsPointer(new TextEncoder().encode(pointer))).toBe(true);
+    for (const text of ["", "version", "# About https://git-lfs.github.com/spec/v1"])
+      expect(isLfsPointer(new TextEncoder().encode(text))).toBe(false);
   });
 
   test("pages through the repositories and stops at the last or the fifth page", async () => {

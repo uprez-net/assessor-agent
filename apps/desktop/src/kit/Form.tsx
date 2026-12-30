@@ -73,6 +73,13 @@ export function Field({ field, value, problem, onChange, browse = browseFor }: F
             {field.hint}
           </span>
         )}
+        {field.items !== undefined && (
+          <ul className="field-items" aria-label={field.label}>
+            {field.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
       </div>
     );
   }

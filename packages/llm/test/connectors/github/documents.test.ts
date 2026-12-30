@@ -47,16 +47,22 @@ describe("which files of a repository are documents", () => {
     const segment = fc.constantFrom("a", "b", "c", "d");
     const path = fc.array(segment, { minLength: 1, maxLength: 6 }).map((parts) => parts.join("/"));
     fc.assert(
-      fc.property(fc.uniqueArray(path), fc.integer({ min: 1, max: 6 }), (paths, most) => {
-        const files = paths.map((p) => file(p));
-        const groups = groupsOf(files, most);
-        expect(groups.length).toBeLessThanOrEqual(most);
-        const kept = groups.flatMap((group) => group.files.map((own) => own.path));
-        expect(kept.toSorted()).toEqual(paths.toSorted());
-        for (const group of groups)
-          for (const { path: own } of group.files)
-            expect(group.folder === "" || own.startsWith(`${group.folder}/`)).toBe(true);
-      }),
+      fc.property(
+        fc.uniqueArray(path),
+        fc.integer({ min: 1, max: 6 }),
+        fc.integer({ min: 1, max: 9 }),
+        (paths, most, largest) => {
+          const files = paths.map((p) => file(p));
+          const groups = groupsOf(files, most, largest);
+          expect(new Set(groups.map(({ folder }) => folder)).size).toBeLessThanOrEqual(most);
+          for (const group of groups) expect(group.files.length).toBeLessThanOrEqual(largest);
+          const kept = groups.flatMap((group) => group.files.map((own) => own.path));
+          expect(kept.toSorted()).toEqual(paths.toSorted());
+          for (const group of groups)
+            for (const { path: own } of group.files)
+              expect(group.folder === "" || own.startsWith(`${group.folder}/`)).toBe(true);
+        },
+      ),
     );
   });
 });

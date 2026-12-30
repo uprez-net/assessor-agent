@@ -1,16 +1,24 @@
 import {
   type AaError,
+  type AaErrorCode,
   type CollectionFinished,
   CollectionId,
   type CollectionStarted,
   errorJson,
   type ImportReport,
+  type IngestFailure,
   isCancelled,
   ok,
   type Result,
 } from "@aa/core";
 import { ingestCollected, sandboxParser } from "@aa/ingest";
-import type { GithubReader, RepositoryFile, RepositoryName, RepositorySnapshot } from "@aa/llm";
+import {
+  type GithubReader,
+  isLfsPointer,
+  type RepositoryFile,
+  type RepositoryName,
+  type RepositorySnapshot,
+} from "@aa/llm";
 import { mediaTypeForName } from "@aa/parse";
 import { type IngestSteps, indexAndEmbed } from "#src/commands/ingest.ts";
 import { authorisedAsked } from "#src/connectors/connect.ts";
@@ -33,6 +41,13 @@ export interface CollectRequest extends RepositoryChoice, IngestSteps {
 /** Where the store keeps what came from `repository`: the same path at every commit. */
 export const sourceOf = (repository: RepositoryName): string => `github.com/${repository}`;
 
+/** Failures to read that are about one document; any other, such as a revoked key, ends the run. */
+const LEFT_OUT: Partial<Record<AaErrorCode, IngestFailure>> = {
+  USER_NOT_FOUND: "unreadable",
+  USER_ACCESS_REFUSED: "unreadable",
+  SECURITY_LIMIT_EXCEEDED: "input_too_large",
+};
+
 /**
  * Collects the chosen documents (Amendment A8): recorded before the first is asked for, each taken
  * from memory through the normal ingest, then a record of the collection is stored as evidence of
@@ -51,7 +66,7 @@ export async function collectDocuments(
     connector: "github",
     source,
     version: snapshot.commit,
-    documents: files.length,
+    documents: files.map(({ path }) => path),
     authorised: authorisedAsked(opened),
     ...(proxy !== undefined && { proxy }),
   };
@@ -79,7 +94,10 @@ export async function collectDocuments(
       path: `${source}/${file.path}`,
       read: async () => {
         const read = await reader.document(repository, file);
-        if (!read.ok) failure = read.error;
+        if (read.ok) return isLfsPointer(read.value) ? ok({ leftOut: "in_git_lfs" }) : read;
+        const leftOut = LEFT_OUT[read.error.code];
+        if (leftOut !== undefined) return ok({ leftOut });
+        failure = read.error;
         return read;
       },
     })),

@@ -14,6 +14,7 @@ export {
   type CollectedInput,
   type CollectedReport,
   ingestCollected,
+  type LeftOut,
 } from "#src/collected.ts";
 export type { FolderIdentity, WalkHooks } from "#src/folders.ts";
 export {
