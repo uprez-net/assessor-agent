@@ -16,6 +16,19 @@ export {
 } from "#src/catalogue/catalogue.ts";
 export { kindFromId } from "#src/catalogue/classify.ts";
 export { createLlmClient, type LlmClientOptions } from "#src/client.ts";
+export { signedHeaders } from "#src/connectors/aws/sign.ts";
+export { connectorKeyFrom } from "#src/connectors/cloud/credentials.ts";
+export { CLOUD_HOSTS, cloudReader } from "#src/connectors/cloud/readers.ts";
+export type {
+  CloudConnector,
+  CloudDocument,
+  CloudRead,
+  CloudReader,
+  CloudReaderOptions,
+  CloudScope,
+  TimeRange,
+} from "#src/connectors/cloud/types.ts";
+export { codeFilesIn, MAX_PROFILED_FILES } from "#src/connectors/github/code-files.ts";
 export { type DocumentGroup, documentsIn, groupsOf } from "#src/connectors/github/documents.ts";
 export {
   type GithubReader,

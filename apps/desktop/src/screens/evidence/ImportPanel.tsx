@@ -1,4 +1,4 @@
-import { CONNECTOR_INFO, CONNECTOR_NOT_READY, Connector } from "@aa/core";
+import { CONNECTOR_INFO, Connector } from "@aa/core";
 import { useState } from "react";
 import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { Icon } from "#src/kit/icons.tsx";
@@ -10,8 +10,8 @@ import { Button } from "#src/ui/button.tsx";
 
 /**
  * Import from (#303): one card for each service, with its mark. A card starts the shared `import`
- * action, whose questions (sign in, which repository, which documents) come as dialogs, so the
- * screen has nothing to fill in. A service that is not ready says so and cannot be pressed.
+ * action, whose questions (sign in, what it is about, what to read) come as dialogs, so the
+ * screen has nothing to fill in.
  */
 export function ImportPanel() {
   const app = useApp();
@@ -30,25 +30,25 @@ export function ImportPanel() {
     <section className="panel" aria-label="Import from">
       <h2 className="panel-title">Import from</h2>
       <p className="panel-intro">
-        Read documents straight from a service the client uses. You see the list before anything is
-        collected.
+        Read documents, settings and logs straight from a service the client uses. You see the list
+        before anything is collected.
       </p>
       <div className="provider-cards import-cards">
         {Connector.options.map((service) => {
-          const { name, brings, ready } = CONNECTOR_INFO[service];
+          const { name, brings } = CONNECTOR_INFO[service];
           return (
             <button
               key={service}
               type="button"
               className="provider-card import-card"
-              disabled={!ready || blocked !== null}
+              disabled={blocked !== null}
               onClick={() => void run("import", { provider: service })}
             >
               <span className="provider-card-name">
                 <ServiceIcon service={service} />
                 {name}
               </span>
-              <span className="provider-card-text">{ready ? brings : CONNECTOR_NOT_READY}</span>
+              <span className="provider-card-text">{brings}</span>
             </button>
           );
         })}

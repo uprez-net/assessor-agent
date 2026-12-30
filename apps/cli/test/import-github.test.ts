@@ -93,6 +93,7 @@ describe("importing from GitHub", () => {
       expect(dialog.fields.map(({ label }) => label)).toEqual([
         "Top folder (1 document)",
         "docs/ (2 documents)",
+        "Security profile of the code (1 document)",
         "Other files, separated by commas",
       ]);
       // Every file a switch stands for is named, not only counted.
@@ -367,8 +368,26 @@ describe("importing from GitHub", () => {
     expect(trail).not.toContain(GITHUB_KEY);
   });
 
-  test("a service that is not ready says so", async () => {
-    const said = await inApp(async (a) => a.controller.invoke("import", { provider: "azure" }));
-    expect(said).toContain("Azure: not available yet");
+  test("the security profile quotes the code, and no other code is kept", async () => {
+    fake = fakeGithub({
+      "README.md": "# Synthetic",
+      "src/auth.ts": `const key = "${LEAKED}"; await argon2.hash(password);\nconst UNQUOTED = 1;`,
+    });
+    const said = await inApp(async (a) => {
+      start(a);
+      await connect(a);
+      await chooseDocuments(a, { folder0: false, codeProfile: true, otherPaths: "" });
+    });
+    expect(said).toContain("Imported from GitHub");
+    const files = await storedEvidence(world, id);
+    expect(files.map(({ path }) => path)[0]).toBe(
+      `github.com/${REPOSITORY}/security profile of the code.txt`,
+    );
+    const text = JSON.stringify(files);
+    expect(text).toContain("src/auth.ts, line 1: const key =");
+    expect(text).toContain(`Commit: ${COMMIT}`);
+    expect(text).toContain("was not kept, apart from the lines the profile quotes");
+    expect(text).not.toContain("UNQUOTED");
+    expect(text).not.toContain(LEAKED);
   });
 });

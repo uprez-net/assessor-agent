@@ -41,17 +41,17 @@ function drawn(more: (transport: ReturnType<typeof fakeTransport>) => void = () 
 }
 
 describe("Import from, on the Evidence screen (#303)", () => {
-  test("shows each service by its mark and its name, and only a ready one can be pressed", () => {
+  test("shows each service by its mark, its name and what it brings", () => {
     const { cards, transport } = drawn();
     expect(cards).toHaveLength(Connector.options.length);
     for (const [index, service] of Connector.options.entries()) {
       const card = cards[index] ?? "";
-      const { name, ready } = CONNECTOR_INFO[service];
+      const { name, brings } = CONNECTOR_INFO[service];
       expect(card).toContain(name);
       expect(card).toContain(`data-service="${service}"`);
       expect(card).toContain('aria-hidden="true"');
-      expect(card.includes("disabled")).toBe(!ready);
-      expect(card.includes("Not available yet")).toBe(!ready);
+      expect(card).toContain(brings);
+      expect(card).not.toContain("disabled");
     }
     // Opening the screen asks the engine for nothing: only a press starts an import.
     expect(transport.sent).toEqual([]);

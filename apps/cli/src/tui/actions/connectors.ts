@@ -1,5 +1,6 @@
-import { CONNECTOR_INFO, CONNECTOR_NOT_READY, Connector, ok, type Result } from "@aa/core";
+import { CONNECTOR_INFO, Connector, ok, type Result } from "@aa/core";
 import { disconnect } from "#src/connectors/connect.ts";
+import { importFromCloud } from "#src/connectors/import-cloud.ts";
 import { importFromGithub } from "#src/connectors/import-github.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import { type ActionContext, report, type TuiAction } from "#src/tui/action.ts";
@@ -10,8 +11,8 @@ const GROUP = "Evidence";
 const TITLE = "Connections";
 
 const PROVIDERS = Connector.options.map((value) => {
-  const { name, brings, ready } = CONNECTOR_INFO[value];
-  return { value, label: name, hint: ready ? brings : CONNECTOR_NOT_READY };
+  const { name, brings } = CONNECTOR_INFO[value];
+  return { value, label: name, hint: brings };
 });
 
 /** Reads the client's documents straight from a provider (Amendment A8); Esc stops it. */
@@ -34,21 +35,14 @@ const importEvidence: TuiAction = {
     },
   ],
   async run(context, values) {
-    const provider = Connector.safeParse(values.provider);
-    if (!provider.success || provider.data !== "github") {
-      const name = provider.success ? CONNECTOR_INFO[provider.data].name : "That service";
-      context.store.append({
-        kind: "notice",
-        text: `${name}: ${CONNECTOR_NOT_READY.toLowerCase()}. GitHub is.`,
-        tone: "info",
-      });
-      return;
-    }
-    await importFromGithub(context, {
-      onProgress: (done, total) => context.work.progress(done, total),
+    const connector = Connector.parse(values.provider);
+    const steps = {
+      onProgress: (done: number, total: number) => context.work.progress(done, total),
       embed: true,
       onEmbedProgress: embeddingProgress(context),
-    });
+    };
+    if (connector === "github") return importFromGithub(context, steps);
+    return importFromCloud(context, connector, steps);
   },
 };
 

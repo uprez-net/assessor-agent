@@ -1,5 +1,5 @@
 import {
-  ApiKey,
+  type ApiKey,
   ApiKeyEnvVar,
   aaError,
   CONNECTOR_INFO,
@@ -14,7 +14,7 @@ import {
   type Result,
 } from "@aa/core";
 import { connectorKeyEntryName } from "@aa/crypto";
-import { readApiKey } from "@aa/llm";
+import { connectorKeyFrom, readApiKey } from "@aa/llm";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
 
@@ -80,7 +80,9 @@ export async function connectorKey(
   { connector, key }: Pick<ConnectorConnected, "connector" | "key">,
   deps: Pick<CommandDeps, "keyStore" | "env">,
 ): Promise<Result<ApiKey>> {
-  return readApiKey(key, connectorKeyEntryName(manifest.id, connector), deps);
+  return readApiKey(key, connectorKeyEntryName(manifest.id, connector), deps, (text) =>
+    connectorKeyFrom(connector, text),
+  );
 }
 
 export interface ConnectRequest {
@@ -138,7 +140,7 @@ export async function connect(
   const key =
     typed === null
       ? await connectorKey(opened, { connector, key: source.value }, deps)
-      : ApiKey.from(typed.value.trim());
+      : connectorKeyFrom(connector, typed.value);
   if (!key.ok) return key;
   const account = await accountOf(key.value);
   if (!account.ok) return account;
