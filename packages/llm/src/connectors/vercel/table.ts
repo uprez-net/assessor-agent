@@ -1,0 +1,44 @@
+import { MiB } from "@aa/core";
+import { type ConnectorTable, NOT_SET } from "#src/connectors/calls.ts";
+
+/** The one host the Vercel connector contacts. */
+export const VERCEL_HOST = "api.vercel.com";
+
+const PAGED = ["teamId", "limit", "until"];
+
+/** Every call the Vercel connector may make (decision 0015): reads only. */
+export const VERCEL_CALLS = {
+  provider: "Vercel",
+  origin: `https://${VERCEL_HOST}`,
+  headers: { accept: "application/json" },
+  calls: {
+    /** What the key itself reaches. */
+    token: { path: "/v5/user/tokens/current", maxBytes: MiB },
+    team: { path: "/v2/teams/{teamId}", maxBytes: 4 * MiB },
+    members: { path: "/v3/teams/{teamId}/members", query: ["limit", "until"], maxBytes: 8 * MiB },
+    accessGroups: {
+      path: "/v1/access-groups",
+      query: ["teamId", "limit", "next"],
+      maxBytes: 8 * MiB,
+    },
+    projects: { path: "/v10/projects", query: PAGED, maxBytes: 32 * MiB },
+    /** Names and settings of environment variables; their values are dropped as they are read. */
+    variables: { path: "/v10/projects/{projectId}/env", query: ["teamId"], maxBytes: 16 * MiB },
+    firewall: {
+      path: "/v1/security/firewall/config/active",
+      query: ["projectId", "teamId"],
+      maxBytes: 8 * MiB,
+      statuses: { 404: NOT_SET },
+    },
+    domains: { path: "/v5/domains", query: PAGED, maxBytes: 8 * MiB },
+    events: { path: "/v3/events", query: [...PAGED, "since", "projectIds"], maxBytes: 16 * MiB },
+    drains: { path: "/v1/drains", query: ["teamId", "projectId"], maxBytes: 8 * MiB },
+    webhooks: { path: "/v1/webhooks", query: ["teamId", "projectId"], maxBytes: 8 * MiB },
+    deployments: {
+      path: "/v7/deployments",
+      query: [...PAGED, "since", "projectId"],
+      maxBytes: 32 * MiB,
+    },
+  },
+} as const satisfies ConnectorTable;
+export type VercelCall = keyof typeof VERCEL_CALLS.calls;
