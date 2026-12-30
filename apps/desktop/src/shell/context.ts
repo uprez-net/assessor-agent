@@ -22,12 +22,15 @@ export const useAppState = <S>(select: (state: AppState) => S): S =>
 /** A part of the window's own state. */
 export const useUi = <S>(select: (ui: UiState) => S): S => useStore(useApp().ui, select);
 
-/** What keeps `request` from starting now, or null when nothing does (#302). */
-export function useBlocked(request: JobRequest): Blocked | null {
+/** Says what keeps a request from starting now, or null when nothing does (#302). */
+export function useBlocks(): (request: JobRequest) => Blocked | null {
   const jobs = useAppState((state) => state.jobs);
   const actions = useAppState((state) => state.actions);
-  return blockedBy(jobs, jobOf(request, actions));
+  return (request) => blockedBy(jobs, jobOf(request, actions));
 }
+
+/** What keeps `request` from starting now, or null when nothing does. */
+export const useBlocked = (request: JobRequest): Blocked | null => useBlocks()(request);
 
 export const useSettings = <S>(select: (settings: Settings) => S): S =>
   useStore(useApp().settings, select);

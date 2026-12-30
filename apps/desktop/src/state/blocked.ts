@@ -3,7 +3,7 @@ import type { JobView } from "#src/state/app-state.ts";
 
 /** Why a button is off: another job that lasts conflicts with what it starts (#302). */
 export interface Blocked {
-  /** What runs, in words; null when it is the button's own work, which its screen shows. */
+  /** What runs, in words; null for a short job of the same kind, over before this is read. */
   readonly why: string | null;
 }
 
@@ -15,6 +15,6 @@ export function blockedBy(jobs: readonly JobView[], job: GuiJob | null): Blocked
   if (job === null) return null;
   const by = jobs.find((running) => lasts(running.job) && jobsConflict(running.job, job));
   if (by === undefined) return null;
-  const own = job.turn !== undefined && by.job.turn === job.turn;
-  return { why: own ? null : stillRunning(by) };
+  const short = by.job.lane === "beside" && by.job.turn === job.turn;
+  return { why: short ? null : stillRunning(by) };
 }

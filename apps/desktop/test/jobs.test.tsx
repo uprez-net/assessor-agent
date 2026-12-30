@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EngagementId, type GuiActionSpec } from "@aa/core";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PaletteForm } from "#src/kit/Palette.tsx";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
 import { Conversation } from "#src/screens/ask/Conversation.tsx";
 import { AppContext } from "#src/shell/context.ts";
@@ -86,10 +87,21 @@ describe("buttons while a map runs", () => {
     }
     expect(html(<ActionPanel actionId="search" />)).not.toMatch(/ disabled=""/);
     expect(html(<Conversation />)).not.toContain(RUNNING);
-    // Its own panel is off too, but the strip already says why.
-    const own = html(<ActionPanel actionId="map" />);
-    expect(own).toMatch(/ disabled=""/);
-    expect(own).not.toContain(RUNNING);
+  });
+
+  test("the palette keeps an action that conflicts from running, and says why", () => {
+    const { app, work, html } = openApp();
+    work(4, MAP);
+    const form = html(
+      <PaletteForm
+        action={EXPORT}
+        blocked={() => blockedBy(app.state.get().jobs, { lane: "alone" })}
+        onRun={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(form).toMatch(/<button[^>]* disabled=""/);
+    expect(form).toContain(RUNNING);
   });
 
   test("a form is off only for the values that conflict", () => {
@@ -115,7 +127,7 @@ describe("buttons while a map runs", () => {
 describe("what a run gives back", () => {
   test("only its own output, though another job wrote meanwhile", async () => {
     const { transport, app, work, end } = openApp();
-    const [map, search] = [app.runShown(MAP, {}), app.runShown(SEARCH, {})];
+    const [map, search] = [app.runEach(MAP, [{}]), app.runShown(SEARCH, {})];
     const [first, second] = transport.sent.map((r) => r.id as number);
     if (first === undefined || second === undefined) throw new Error("not sent side by side");
     work(first, MAP);
@@ -128,7 +140,10 @@ describe("what a run gives back", () => {
     expect((await search)?.output.map((entry) => entry.text)).toEqual(["search text"]);
     output(first, "more map text");
     end(first);
-    expect((await map)?.output.map((entry) => entry.text)).toEqual(["map text", "more map text"]);
+    expect((await map)?.[0]?.output.map((entry) => entry.text)).toEqual([
+      "map text",
+      "more map text",
+    ]);
   });
 
   test("a background result waits on its screen, with a notice, until the engagement locks", async () => {
@@ -136,10 +151,11 @@ describe("what a run gives back", () => {
     const map = app.runShown(MAP, {});
     transport.line({ event: "output", requestId: 1, title: "Map", text: "mapped", tone: "plain" });
     end(1);
-    await map;
+    // Kept for its screen, so the caller has nothing to show over what the assessor does now.
+    expect(await map).toBeNull();
     expect(html(<ActionPanel actionId="map" />)).toContain("mapped");
     expect(app.state.get().log.at(-1)).toMatchObject({
-      text: "Title of map. The result is under Analysis.",
+      text: '"Title of map" has finished. The result is under Analysis.',
       tone: "success",
     });
     transport.line({ event: "locked", reason: "user" });
@@ -154,14 +170,84 @@ describe("what a run gives back", () => {
     transport.line(header(OTHER));
     end(1);
     expect(await map).toBeNull();
-    expect(app.ui.get().finished).toEqual({});
+    expect(app.ui.get().finished.map).toBeUndefined();
   });
 
-  test("work that failed is not announced as done", async () => {
-    const { app, end } = openApp();
+  test("nothing of it is left once the engine dies, though no lock event came", async () => {
+    const { transport, app, end } = openApp();
     const map = app.runShown(MAP, {});
-    end(1, true);
+    end(1);
     await map;
-    expect(app.state.get().log).toEqual([]);
+    expect(app.ui.get().finished.map).toBeDefined();
+    transport.status({ state: "running", restarted: true });
+    expect(app.ui.get()).toMatchObject({ finished: {}, ran: null });
+  });
+
+  test("a failure is announced, and takes the place of the last result", async () => {
+    const { transport, app, end, html } = openApp();
+    const output = (requestId: number, text: string, tone: string) =>
+      transport.line({ event: "output", requestId, title: "Map", text, tone });
+    const first = app.runShown(MAP, {});
+    output(1, "first map", "plain");
+    end(1);
+    await first;
+    const second = app.runShown(MAP, {});
+    output(2, "it broke", "error");
+    end(2, true);
+    await second;
+    const panel = html(<ActionPanel actionId="map" />);
+    expect(panel).toContain("it broke");
+    expect(panel).not.toContain("first map");
+    expect(app.state.get().log.at(-1)).toMatchObject({
+      text: '"Title of map" has failed. The reason is under Analysis.',
+      tone: "error",
+    });
+  });
+
+  test("requests raised from the gaps are kept too, one raised by hand is the panel's", async () => {
+    const { app, end } = openApp();
+    const fromGaps = app.runShown(RFI, { fromGaps: true });
+    end(1);
+    expect(await fromGaps).toBeNull();
+    expect(app.ui.get().finished["rfi-add"]?.runs).toHaveLength(1);
+    const byHand = app.runShown(RFI, { fromGaps: false });
+    end(2);
+    expect((await byHand)?.failed).toBe(false);
+    expect(app.ui.get().finished["rfi-add"]).toBeUndefined();
+  });
+
+  test("Stop ends a run of several, and is not told as done", async () => {
+    const { transport, app, work, end } = openApp();
+    const runs = app.runEach(MAP, [{ n: "1" }, { n: "2" }, { n: "3" }]);
+    work(1, MAP);
+    end(1);
+    await settle();
+    work(2, MAP);
+    app.stop(2);
+    end(2);
+    expect((await runs)?.map((ran) => ran.stopped)).toEqual([false, true]);
+    expect(transport.sent.filter((r) => r.request === "runAction")).toHaveLength(2);
+    expect(app.ui.get().finished.map).toMatchObject({ asked: 3, runs: [{}, {}] });
+    expect(app.state.get().log.at(-1)).toMatchObject({
+      text: '"Title of map" has stopped. What it did is under Analysis.',
+      tone: "info",
+    });
+  });
+
+  test("work that locks the engagement itself still shows its error", async () => {
+    const { transport, app, end } = openApp();
+    const update = app.runShown(EXPORT, {});
+    transport.line({ event: "locked", reason: "user" });
+    transport.line({
+      event: "error",
+      requestId: 1,
+      code: "USER_CONFLICT",
+      exitCode: 1,
+      message: "The installer did not start",
+    });
+    end(1);
+    const ran = await update;
+    expect(ran?.failed).toBe(true);
+    expect(ran?.reply.errors).toHaveLength(1);
   });
 });

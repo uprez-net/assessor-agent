@@ -3,12 +3,15 @@ import { actionText, fuzzyFilter } from "@aa/ui/pure";
 import { useId, useState } from "react";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
+import type { Blocked } from "#src/state/blocked.ts";
 import { Input } from "#src/ui/input.tsx";
 
 export interface PaletteProps {
   readonly actions: readonly GuiActionSpec[];
   /** False while no engagement is open: actions that need one are left out. */
   readonly engagementOpen: boolean;
+  /** What keeps an action from running now with these values (#302). */
+  readonly blocked: (action: GuiActionSpec, values: FieldValues) => Blocked | null;
   readonly onRun: (action: GuiActionSpec, values: FieldValues) => void;
   readonly onClose: () => void;
 }
@@ -28,12 +31,35 @@ export const paletteMatches = (
     actionText,
   );
 
+/** The form of the action chosen in the palette: Run is off, saying why, while it cannot start. */
+export function PaletteForm({
+  action,
+  blocked,
+  onRun,
+  onClose,
+}: Omit<PaletteProps, "actions" | "engagementOpen"> & { readonly action: GuiActionSpec }) {
+  return (
+    <Dialog title={action.title} onClose={onClose} wide>
+      <GeneratedForm
+        fields={action.fields}
+        submitLabel="Run"
+        blocked={(values) => blocked(action, values)}
+        onCancel={onClose}
+        onSubmit={(values) => {
+          onRun(action, values);
+          onClose();
+        }}
+      />
+    </Dialog>
+  );
+}
+
 /**
  * The command palette, Ctrl-K or Cmd-K (P14-T4): every action, found by the terminal app's own
  * fuzzy match over its title, group, slash command and keywords. An action with fields opens its
- * form; one without runs at once.
+ * form; one without runs at once, or shows what it waits for.
  */
-export function Palette({ actions, engagementOpen, onRun, onClose }: PaletteProps) {
+export function Palette({ actions, engagementOpen, blocked, onRun, onClose }: PaletteProps) {
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const [chosen, setChosen] = useState<GuiActionSpec | null>(null);
@@ -41,26 +67,13 @@ export function Palette({ actions, engagementOpen, onRun, onClose }: PaletteProp
   const matches = paletteMatches(actions, query, engagementOpen).slice(0, SHOWN);
   const choose = (action: GuiActionSpec | undefined) => {
     if (action === undefined) return;
-    if (action.fields.length === 0) {
+    if (action.fields.length === 0 && blocked(action, {}) === null) {
       onRun(action, {});
       onClose();
     } else setChosen(action);
   };
-  if (chosen !== null) {
-    return (
-      <Dialog title={chosen.title} onClose={onClose} wide>
-        <GeneratedForm
-          fields={chosen.fields}
-          submitLabel="Run"
-          onCancel={onClose}
-          onSubmit={(values) => {
-            onRun(chosen, values);
-            onClose();
-          }}
-        />
-      </Dialog>
-    );
-  }
+  if (chosen !== null)
+    return <PaletteForm action={chosen} blocked={blocked} onRun={onRun} onClose={onClose} />;
   const optionId = (index: number) => `${listId}-${index}`;
   return (
     <Dialog title="Run an action" onClose={onClose} wide>

@@ -15,8 +15,9 @@ export function RunResult({
   /** True when the screen drew the result data: the CLI's text is then one click away. */
   textFolded?: boolean;
 }) {
+  // An error's text repeats its banner, unless the reply has none: work that ended unexpectedly.
   const blocks = ran.output
-    .filter((entry) => entry.tone !== "error")
+    .filter((entry) => entry.tone !== "error" || ran.reply.errors.length === 0)
     .map((entry) => <OutputBlock key={entry.id} entry={entry} />);
   return (
     <div className="run-result">

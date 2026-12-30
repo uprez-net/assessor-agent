@@ -1,5 +1,5 @@
 import type { EvidenceLibraryItem, GuiEventOf } from "@aa/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { eventOf } from "#src/engine/client.ts";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { WorkPanel } from "#src/kit/WorkPanel.tsx";
@@ -22,26 +22,26 @@ export function EvidenceScreen() {
   const app = useApp();
   const work = useAppState((state) => state.jobs.find(({ job }) => OWN_JOBS.has(job.turn ?? "")));
   const [items, setItems] = useState<readonly EvidenceLibraryItem[]>([]);
+  const listed = useRef<readonly EvidenceLibraryItem[] | null>(null);
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const [detail, setDetail] = useState<GuiEventOf<"evidenceDetail"> | null>(null);
   const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
   const [now, setNow] = useState(Date.now());
-  const load = useCallback(
-    async (markNew: boolean) => {
-      const reply = await app.request({ request: "evidence.list" });
-      setErrors(reply.errors);
-      const listed = eventOf(reply, "evidence");
-      if (listed === undefined) return;
-      setItems((before) => {
-        if (markNew) setAdded(addedIds(before, listed.items));
-        return listed.items;
-      });
-    },
-    [app],
-  );
+  const load = useCallback(async () => {
+    const reply = await app.request({ request: "evidence.list" });
+    setErrors(reply.errors);
+    const found = eventOf(reply, "evidence");
+    if (found === undefined) return;
+    const before = listed.current;
+    listed.current = found.items;
+    setItems(found.items);
+    if (before !== null) setAdded((ids) => new Set([...ids, ...addedIds(before, found.items)]));
+  }, [app]);
+  const workId = work?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again as work starts and ends, whoever started it
   useEffect(() => {
-    void load(false);
-  }, [load]);
+    void load();
+  }, [load, workId]);
   useEffect(() => {
     if (work === undefined) return;
     const timer = setInterval(() => setNow(Date.now()), 1_000);
@@ -55,7 +55,7 @@ export function EvidenceScreen() {
   return (
     <>
       {work !== undefined && <WorkPanel work={work} now={now} onStop={() => app.stop(work.id)} />}
-      <IngestPanel onIngested={() => void load(true)} />
+      <IngestPanel />
       <section className="panel" aria-label="Evidence library">
         <h2 className="panel-title">Evidence library</h2>
         {errors.map((error) => (
@@ -68,7 +68,6 @@ export function EvidenceScreen() {
         submitLabel="Rebuild search index"
         intro="Embeds every chunk again with the embeddings model in force. Use it after changing that model."
         confirm="Every chunk is embedded again with the embeddings model in force. It can take a while; Stop keeps what is done, and the next search embeds the rest."
-        onDone={() => void load(false)}
       />
       {detail !== null && <ChunkDialog detail={detail} onClose={() => setDetail(null)} />}
     </>

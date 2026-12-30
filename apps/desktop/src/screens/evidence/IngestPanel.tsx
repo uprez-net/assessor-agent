@@ -19,8 +19,8 @@ import {
   withTooLong,
 } from "#src/screens/evidence/paths.ts";
 import { ResultView } from "#src/screens/ResultView.tsx";
-import { useApp, useAppState, useBlocked } from "#src/shell/context.ts";
-import type { Ran } from "#src/state/controller.ts";
+import { useApp, useAppState, useBlocked, useUi } from "#src/shell/context.ts";
+import type { Finished, Ran } from "#src/state/controller.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Textarea } from "#src/ui/input.tsx";
 
@@ -31,26 +31,24 @@ const SENDABLE_KINDS: ReadonlySet<string> = new Set(["folder", "zip", "file"]);
 const SUPPORTED =
   "PDF, Word (DOCX), Excel (XLSX), PowerPoint (PPTX), CSV, Markdown, plain text, ZIP archives, email (EML and MSG) and images through OCR.";
 
-/** One path's ingest: the run, and whether its work ended failed (an error the reply lacks). */
-export interface IngestRun extends Ran {
-  readonly path: string;
-  readonly failed: boolean;
-}
-
-/** Whether a path's ingest finished: no error in the reply, and its work did not fail. */
-export const wasAdded = (run: IngestRun): boolean => run.reply.errors.length === 0 && !run.failed;
+/** Whether a run's path was read to its last file: it did not fail, and Stop did not cut it short. */
+export const wasAdded = (run: Ran): boolean => {
+  const report = resultData(run.reply, "ingest") as { complete?: unknown } | undefined;
+  return !run.failed && report?.complete !== false;
+};
 
 /** What the last run came to, in a line: how many paths were added. */
-export const summaryOf = (runs: readonly IngestRun[], asked: number): string => {
+export const summaryOf = ({ asked, runs }: Finished): string => {
   const added = runs.filter(wasAdded).length;
-  const stopped = asked - runs.length;
+  const failed = runs.filter((run) => run.failed).length;
+  const notStarted = asked - runs.length;
   return [
     `Added ${added} of ${asked} ${asked === 1 ? "path" : "paths"}.`,
-    runs.length - added === 1 ? "One could not be added: its error is below." : "",
-    runs.length - added > 1
-      ? `${runs.length - added} could not be added: the errors are below.`
+    failed > 0 ? "One could not be added: its error is below." : "",
+    runs.length - added - failed > 0
+      ? "One was stopped before its last file: add it again for the rest."
       : "",
-    stopped > 0 ? `${stopped} not started after it.` : "",
+    notStarted > 0 ? `${notStarted} not started after it.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -64,15 +62,14 @@ export const summaryOf = (runs: readonly IngestRun[], asked: number): string => 
  * for each path, as the CLI would, and says what came of it. The app only passes paths: the
  * engine reads the originals, never moving or changing them. Stop keeps what is done.
  */
-export function IngestPanel({ onIngested }: { onIngested: () => void }) {
+export function IngestPanel() {
   const app = useApp();
   const id = useId();
   const spec = useAppState((state) => state.actions.find((action) => action.id === "ingest"));
   const blocked = useBlocked({ request: "runAction", actionId: "ingest" });
   const [typed, setTyped] = useState("");
   const [queue, setQueue] = useState<readonly QueuedPath[]>([]);
-  const [runs, setRuns] = useState<readonly IngestRun[]>([]);
-  const [asked, setAsked] = useState(0);
+  const finished = useUi((ui) => ui.finished.ingest);
   // A key that keeps each path whole (a POSIX name may hold a newline), for the effect below.
   const toCheckKey = JSON.stringify(unchecked(queue));
   const toCheck = useMemo(() => JSON.parse(toCheckKey) as string[], [toCheckKey]);
@@ -110,24 +107,15 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
     setTyped("");
   };
   const ingest = async (values: FieldValues) => {
-    const paths = sendable(queue);
-    setAsked(paths.length);
-    const done: IngestRun[] = [];
-    setRuns([]);
-    for (const path of paths) {
-      const ran = await app.run("ingest", { ...values, path }, `Ingest ${path}`);
-      const run = { ...ran, path, failed: eventOf(ran.reply, "workEnded")?.failed === true };
-      done.push(run);
-      setRuns([...done]);
-      if (!wasAdded(run)) break;
-    }
-    // Only the paths added leave the list: a failed one, those not started after it, those still
-    // being checked and any added meanwhile stay, to be tried again or removed.
-    const added = new Set(done.filter(wasAdded).map((run) => run.path));
+    const runs = await app.runEach(
+      spec,
+      sendable(queue).map((path) => ({ ...values, path })),
+      ({ path }) => `Ingest ${path}`,
+    );
+    // Only the paths added leave the list: a failed or stopped one, those not started after it,
+    // those still being checked and any added meanwhile stay, to be tried again or removed.
+    const added = new Set((runs ?? []).filter(wasAdded).map((run) => run.fields.path));
     setQueue((current) => current.filter((item) => !added.has(item.path)));
-    // The assessor may be on another screen by now (#302).
-    if (done.every(wasAdded)) app.notify(summaryOf(done, paths.length), "success");
-    onIngested();
   };
   return (
     <section className="panel" aria-label="Add evidence">
@@ -209,10 +197,10 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
       {ready.length === 0 && (
         <p className="field-hint">Drop, pick or type at least one path that exists first.</p>
       )}
-      {runs.length > 0 && (
+      {finished !== undefined && (
         <div className="panel-result" aria-live="polite">
-          <p className="lead">{summaryOf(runs, asked)}</p>
-          {runs.map((ran) => {
+          <p className="lead">{summaryOf(finished)}</p>
+          {finished.runs.map((ran) => {
             const data = resultData(ran.reply, "ingest");
             return (
               <div key={ran.title}>
