@@ -63,7 +63,7 @@ of the window and stay until you choose **Dismiss**. With nothing open, Home sho
 
 | Screen | What it does | Same as |
 |---|---|---|
-| Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one. The form asks the name, the classification, the provider, then only the address that provider needs: a local server's address, an OpenAI-compatible service's base URL, or nothing for a hosted service | `aa init`, unlock, `aa destroy` |
+| Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one. The form asks the name, the classification, the ISM release (a list of the ones this version bundles, the newest chosen), the provider, then only the address that provider needs: a local server's address, an OpenAI-compatible service's base URL, or nothing for a hosted service | `aa init`, unlock, `aa destroy` |
 | Ask | Questions with verified source citations, plus keyword and semantic search. Up and Down recall earlier questions | `aa ask`, `aa search` |
 | Evidence | Add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), with the parse workers and model requests at once; the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
 | Analysis | Mapping, gaps, controls in scope and their changes, scope changes | `aa map`, `aa gaps`, `aa controls` |

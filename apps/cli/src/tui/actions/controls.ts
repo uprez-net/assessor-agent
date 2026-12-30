@@ -1,19 +1,47 @@
-import { listControls } from "@aa/controls";
-import { Classification, RuleSettingName } from "@aa/core";
+import { compareIsmVersions, listControls } from "@aa/controls";
+import { Classification, type IsmVersion, RuleSettingName } from "@aa/core";
 import { parseIsmId, parseReason } from "#src/commands/controls.ts";
 import { changesOf, FILE_HELP, FILE_SETTINGS, setSettings } from "#src/commands/rules.ts";
 import { markScope, reportChanges, scopeList } from "#src/controls/engagement.ts";
 import { renderControlsText, renderPinnedDiffText, renderScopeText } from "#src/controls/render.ts";
 import { parseDate, parsedBy, parseIsmVersion } from "#src/options.ts";
 import { renderSettingsText } from "#src/rules/render.ts";
-import { report, showError, type TuiAction, textOf } from "#src/tui/action.ts";
+import { type FieldFacts, report, showError, type TuiAction, textOf } from "#src/tui/action.ts";
 import { opened } from "#src/tui/actions/opened.ts";
-import { parsedField, requiredField } from "#src/tui/fields.ts";
+import { parsedField, releaseField, requiredField } from "#src/tui/fields.ts";
 
 const GROUP = "Controls and rules";
 
 const CLASSES = Classification.options.map((value) => ({ value, label: value }));
+const UNSET_CHOICES = [
+  { value: "", label: "None" },
+  ...RuleSettingName.options.map((value) => ({ value, label: value })),
+];
 const parseSettingName = parsedBy(RuleSettingName, `one of ${RuleSettingName.options.join(", ")}`);
+
+const classField = {
+  kind: "select",
+  name: "class",
+  label: "Classification",
+  choices: CLASSES,
+  initial: "OS",
+  hint: "decides which controls apply",
+} as const;
+
+const listFields = (releases: readonly IsmVersion[]) => [
+  classField,
+  releaseField("ism", "ISM release", releases),
+];
+
+/** The releases a change report may go to: only those after the engagement's own (#304). */
+const diffFields = ({ releases, pinned }: FieldFacts) => [
+  releaseField(
+    "to",
+    "Newer release",
+    releases.filter((release) => pinned === undefined || compareIsmVersions(release, pinned) > 0),
+    releases.length > 0 ? "No newer release in this version of aa" : undefined,
+  ),
+];
 
 const listAction: TuiAction = {
   id: "controls-list",
@@ -22,23 +50,8 @@ const listAction: TuiAction = {
   slash: "controls",
   keywords: "aa controls list baseline ism",
   engagement: false,
-  fields: [
-    {
-      kind: "select",
-      name: "class",
-      label: "Classification",
-      choices: CLASSES,
-      initial: "OS",
-      hint: "decides which controls apply",
-    },
-    {
-      kind: "text",
-      name: "ism",
-      label: "ISM release",
-      placeholder: "newest bundled",
-      hint: "YYYY.MM",
-    },
-  ],
+  fields: listFields([]),
+  fieldsFor: ({ releases }) => listFields(releases),
   async run(context, values) {
     const classification = Classification.parse(textOf(values, "class"));
     const pinned = parsedField(values, "ism", "ISM release", parseIsmVersion);
@@ -54,15 +67,8 @@ const diff: TuiAction = {
   group: GROUP,
   slash: "diff",
   keywords: "aa controls diff ism release changes",
-  fields: [
-    {
-      kind: "text",
-      name: "to",
-      label: "Newer release",
-      placeholder: "newest bundled",
-      hint: "YYYY.MM",
-    },
-  ],
+  fields: diffFields({ releases: [] }),
+  fieldsFor: diffFields,
   async run(context, values) {
     const to = parsedField(values, "to", "Newer release", parseIsmVersion);
     if (!to.ok) return showError(context, "Changes", to.error);
@@ -174,21 +180,18 @@ export const rulesSet: TuiAction = {
       hint: FILE_HELP[name],
     })),
     {
-      kind: "text",
+      kind: "select",
       name: "unset",
-      label: "Remove these settings",
-      hint: "names, separated by commas",
+      label: "Remove a setting",
+      choices: UNSET_CHOICES,
+      initial: "",
+      hint: "goes back to having no value",
     },
   ],
   async run(context, values) {
     const date = parsedField(values, "assessmentDate", "Assessment date", parseDate);
     if (!date.ok) return showError(context, "Rule settings", date.error);
-    const unset = parsedField(values, "unset", "Remove", (value) =>
-      value
-        .split(/[\s,]+/)
-        .filter((name) => name !== "")
-        .map(parseSettingName),
-    );
+    const unset = parsedField(values, "unset", "Remove a setting", parseSettingName);
     if (!unset.ok) return showError(context, "Rule settings", unset.error);
     const given = Object.fromEntries(
       FILE_SETTINGS.map((name) => [name, textOf(values, name)]).filter(([, path]) => path !== ""),
@@ -199,7 +202,11 @@ export const rulesSet: TuiAction = {
       ...(date.value !== undefined && { assessmentDate: date.value }),
     });
     if (!changes.ok) return showError(context, "Rule settings", changes.error);
-    const result = await setSettings(opened(context), changes.value, unset.value ?? []);
+    const result = await setSettings(
+      opened(context),
+      changes.value,
+      unset.value === undefined ? [] : [unset.value],
+    );
     report(context, "Rule settings", result, renderSettingsText);
   },
 };

@@ -99,7 +99,13 @@ const event = <K extends string, S extends z.ZodRawShape>(kind: K, shape: S) =>
 
 export const GuiEvent = z.discriminatedUnion("event", [
   /** The first line: the sidecar is listening. The app checks the versions match. */
-  event("ready", { version: shortText, dataRoot: text, idleMinutes: z.int().min(1).max(1_440) }),
+  event("ready", {
+    version: shortText,
+    dataRoot: text,
+    idleMinutes: z.int().min(1).max(1_440),
+    /** The ISM releases the engine bundles, oldest first (#304). */
+    ismReleases: z.array(IsmVersion).max(1_000),
+  }),
   /** A request has ended; its results came before. */
   event("done", {}),
   /** A request was refused or failed: the CLI's code, exit code and fixed message. */

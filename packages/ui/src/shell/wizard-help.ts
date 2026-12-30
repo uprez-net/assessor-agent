@@ -1,4 +1,9 @@
-import { CLASSIFICATION_MARKING, Classification, type ModelProvider } from "@aa/core";
+import {
+  CLASSIFICATION_MARKING,
+  Classification,
+  type IsmVersion,
+  type ModelProvider,
+} from "@aa/core";
 
 /**
  * What each `aa init` question means, shown under it at a terminal, in the terminal app and in
@@ -29,6 +34,16 @@ export const CLASSIFICATION_CHOICES = Classification.options.map((value) => ({
 
 export const ISM_HELP =
   "The release of the Information Security Manual whose controls this engagement assesses. The newest is usually right. It is pinned: it cannot be changed later.";
+
+/**
+ * The ISM releases to choose from, newest first with the newest marked, wherever one is asked
+ * (#304). `releases` is in release order, as `bundledVersions` gives them.
+ */
+export const releaseChoices = (releases: readonly IsmVersion[]) =>
+  releases.toReversed().map((value, index) => ({
+    value,
+    label: index === 0 ? `${value} (newest)` : value,
+  }));
 
 /** What a local model server's address is, wherever it is asked. */
 const LOCAL_SERVER =

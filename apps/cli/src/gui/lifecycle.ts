@@ -51,6 +51,7 @@ const unlock = on<"unlock">(async (request, context) => {
       tone: "warning",
     });
   }
+  context.emitActions();
   context.emitHeader();
 });
 

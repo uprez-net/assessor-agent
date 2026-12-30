@@ -147,7 +147,7 @@ describe("the wizard asks only the address the provider needs (#256)", () => {
   });
   test("the form asks name, classification and provider before any address", () => {
     const html = renderToStaticMarkup(
-      <NewEngagement busy={false} onCreate={() => {}} onClose={() => {}} />,
+      <NewEngagement busy={false} releases={[]} onCreate={() => {}} onClose={() => {}} />,
     );
     const at = (text: string) => html.indexOf(text);
     expect(at("Engagement name")).toBeLessThan(at("System classification"));
@@ -156,6 +156,27 @@ describe("the wizard asks only the address the provider needs (#256)", () => {
     expect(html).toContain("More options");
     expect(html).not.toContain("Model server base URL");
     expect(html).not.toContain("Provider base URL");
+  });
+  test("the ISM release is a list of the bundled ones, the newest chosen and sent (#304)", () => {
+    const html = renderToStaticMarkup(
+      <NewEngagement
+        busy={false}
+        releases={["2000.01", "2000.06"]}
+        onCreate={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain('<option value="2000.06" selected="">2000.06 (newest)</option>');
+    expect(html).toContain('<option value="2000.01">2000.01</option>');
+    expect(html.indexOf("System classification")).toBeLessThan(html.indexOf("ISM release"));
+    expect(initOptionsOf({ ...READY, ism: "2000.06" }).ism).toBe("2000.06");
+  });
+  test("with no bundled release the form leaves it to the engine's question", () => {
+    const html = renderToStaticMarkup(
+      <NewEngagement busy={false} releases={[]} onCreate={() => {}} onClose={() => {}} />,
+    );
+    expect(html).not.toContain("ISM release");
+    expect(initOptionsOf(READY)).not.toHaveProperty("ism");
   });
   test("the created engagement's id and recovery code come from aa init's result", () => {
     const reply = {

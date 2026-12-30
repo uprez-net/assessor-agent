@@ -2,6 +2,7 @@ import {
   ApiKeyEnvVar,
   type Classification,
   type GuiInitOptions,
+  type IsmVersion,
   LOCAL_PROVIDERS,
   MIN_PASSPHRASE_LENGTH,
   ModelEndpointUrl,
@@ -40,6 +41,8 @@ const FIRST_PROVIDER: ModelProvider = "llama-cpp";
 export interface NewEngagementForm {
   readonly name: string;
   readonly classification: Classification;
+  /** The ISM release to pin; empty leaves it to the engine's question. */
+  readonly ism: IsmVersion | "";
   readonly provider: ModelProvider;
   /** A local server's address; prefilled with the provider's usual one. */
   readonly endpoint: string;
@@ -58,6 +61,7 @@ export interface NewEngagementForm {
 export const EMPTY_FORM: NewEngagementForm = {
   name: "",
   classification: "OS",
+  ism: "",
   provider: FIRST_PROVIDER,
   endpoint: providerBaseUrl(FIRST_PROVIDER) ?? "",
   insecureLan: false,
@@ -131,8 +135,8 @@ export function formProblems(
 /**
  * The `aa init` options the form sets: the provider, and only the address its kind needs (a
  * local server's endpoint, an OpenAI-compatible service's base URL, or nothing for a pinned
- * hosted provider). What it leaves open (the ISM release, the model unless named, the API key,
- * the hosted consent) the engine asks next, with `aa init`'s own questions.
+ * hosted provider). What it leaves open (the model unless named, the API key, the hosted
+ * consent, and the ISM release when the engine bundles none) the engine asks next, with `aa init`'s own questions.
  */
 export function initOptionsOf(form: NewEngagementForm): GuiInitOptions {
   const ask = providerAsk(form.provider);
@@ -141,6 +145,7 @@ export function initOptionsOf(form: NewEngagementForm): GuiInitOptions {
   return {
     name: form.name.trim(),
     class: form.classification,
+    ...(form.ism !== "" && { ism: form.ism }),
     provider: form.provider,
     ...(ask === "local" && { endpoint: form.endpoint.trim() }),
     ...(ask !== "pinned" && form.insecureLan && { insecureLan: true }),

@@ -7,7 +7,9 @@ import {
   type LockReason,
 } from "@aa/core";
 import { createShellStore, type ShellStore } from "@aa/ui";
+import { actionsWithChoices } from "#src/controls/releases.ts";
 import { bridgeStore } from "#src/gui/bridge.ts";
+import { guiActionSpec } from "#src/gui/catalog.ts";
 import { type Emit, errorEvent } from "#src/gui/channel.ts";
 import { guiReview } from "#src/gui/review.ts";
 import { secretPrompter } from "#src/gui/secrets.ts";
@@ -44,6 +46,8 @@ export interface RequestContext {
   target(actionId: string): ReportTarget;
   fail(error: AaError): void;
   emitHeader(): void;
+  /** Sends the actions, each form's choices filled in for the engagement open; `requestId` when asked. */
+  emitActions(requestId?: number): void;
   /** Locks the engagement once the work in hand has ended; `reason` is what the app is told. */
   lockLater(reason: GuiLockReason): void;
   /** Locks the engagement now (no work runs while a request that may call this is handled). */
@@ -131,6 +135,13 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     });
   };
 
+  const emitActions = (requestId?: number) =>
+    emit({
+      event: "actions",
+      ...(requestId !== undefined && { requestId }),
+      items: actionsWithChoices(options.actions, options.deps, session.opened()).map(guiActionSpec),
+    });
+
   const session: Session = createSession({
     store,
     deps,
@@ -145,6 +156,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
         if (!closed.ok) emit(errorEvent(closed.error));
         emit({ event: "locked", reason: reason === "idle" ? "idle" : lockReason });
         lockReason = "user";
+        emitActions();
         emitHeader();
       },
       onIdle: () => void lockAs("idle"),
@@ -218,6 +230,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     }),
     fail: (error) => emit(errorEvent(error, id)),
     emitHeader,
+    emitActions,
     lockLater,
     lock: lockAs,
     names,

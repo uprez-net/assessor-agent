@@ -68,4 +68,5 @@ export {
   PROVIDER_CARDS,
   PROVIDER_HELP,
   RECOVERY_HELP,
+  releaseChoices,
 } from "#src/shell/wizard-help.ts";
