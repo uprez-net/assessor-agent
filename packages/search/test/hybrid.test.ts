@@ -15,7 +15,12 @@ import { evidenceSearch } from "#src/evidence.ts";
 import { hybridSearch } from "#src/hybrid.ts";
 import { openKeywordIndex } from "#src/keyword-index.ts";
 import { parseQuery } from "#src/query.ts";
-import { prepareVectorLeg, type ReadyVectorLeg, rebuildVectorIndex } from "#src/vector-leg.ts";
+import {
+  prepareVectorLeg,
+  type ReadyVectorLeg,
+  rebuildVectorIndex,
+  syncVectorIndex,
+} from "#src/vector-leg.ts";
 
 /** Synthetic evidence only (guardrail 6). */
 const TEXTS = [
@@ -261,6 +266,26 @@ describe("hybrid search with a file filter", () => {
       await hybridSearch(e.store, e.keyword, vector, query, { fileIds: [other.id], limit: 3 }),
     );
     expect(kept.map((hit) => hit.chunk.id).sort()).toEqual(rows.map((row) => row.id).sort());
+  });
+});
+
+describe("a stop during the ingest's first model call", () => {
+  test.each([
+    ["USER_CANCELLED", null],
+    ["SECURITY_REFUSED", "SECURITY_REFUSED"],
+  ] as const)("%s gives the error %p", async (code, expected) => {
+    const e = await ready();
+    const stop = new AbortController();
+    const embedder: Embedder = {
+      embed: async () => {
+        stop.abort();
+        return err(aaError(code, "synthetic"));
+      },
+    };
+    const options = { signal: stop.signal };
+    const synced = await syncVectorIndex(e.store, e.session, embedder, MODEL, options);
+    expect(synced.ok ? null : synced.error.code).toBe(expected);
+    if (synced.ok) expect(synced.value).toEqual({ embedded: 0 });
   });
 });
 

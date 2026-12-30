@@ -13,7 +13,12 @@ import type { KeywordHit, KeywordIndex, KeywordSearchOptions } from "#src/keywor
 import type { KeywordQuery } from "#src/query.ts";
 import { fuseRanks } from "#src/rrf.ts";
 import { matchText } from "#src/spans.ts";
-import type { ReadyVectorLeg } from "#src/vector-leg.ts";
+import {
+  keywordInstead,
+  type NoVectorLeg,
+  type ReadyVectorLeg,
+  type VectorLeg,
+} from "#src/vector-leg.ts";
 
 const DEFAULT_LIMIT = 10;
 /** Vector candidates read when a file filter applies (the spec's prefilter top 1,000). */
@@ -71,6 +76,37 @@ export async function hybridSearch(
   return ok(hits);
 }
 
+/** What a search found, and the leg as it turned out: as given, or why it was not used. */
+export interface LegsFound<L> {
+  readonly hits: KeywordHit[];
+  readonly leg: L | NoVectorLeg;
+}
+
+/**
+ * Searches with the vector leg when `leg` is ready, else (null: no embedding
+ * model) with the keyword leg alone; also with
+ * the keyword leg alone when an ingest or a rebuild took the index over since `leg` was made
+ * ready (#302). The leg returned says which it was.
+ */
+export async function searchLegs<L extends VectorLeg | null>(
+  store: EngagementStore,
+  keyword: KeywordIndex,
+  leg: L,
+  query: KeywordQuery,
+  options: KeywordSearchOptions = {},
+): Promise<Result<LegsFound<L>>> {
+  let used: L | NoVectorLeg = leg;
+  if (leg?.ready) {
+    const hits = await hybridSearch(store, keyword, leg, query, options);
+    if (hits.ok) return ok({ hits: hits.value, leg });
+    const instead = keywordInstead(hits.error, leg.embedded);
+    if (!instead.ok) return instead;
+    used = instead.value;
+  }
+  const hits = await keyword.search(query, options);
+  return hits.ok ? ok({ hits: hits.value, leg: used }) : hits;
+}
+
 /**
  * The vector leg's top 100 chunk ids, nearest first; with `fileIds`, the top 100 of the 1,000
  * nearest that are in those files (only each chunk's file id is read, never its text).
@@ -81,7 +117,7 @@ async function vectorChunks(
   fileIds: readonly EvidenceFileId[] | undefined,
 ): Promise<Result<ChunkId[]>> {
   const limit = fileIds === undefined ? MAX_SEARCH_HITS : FILTERED_CANDIDATES;
-  const found = await vector.index.search(vector.embedding, { limit });
+  const found = await vector.index.search(vector.embedding, { limit, expected: vector.expected });
   if (!found.ok) return found;
   if (fileIds === undefined) return ok(found.value.map((hit) => hit.chunkId));
   const files = new Set<string>(fileIds);

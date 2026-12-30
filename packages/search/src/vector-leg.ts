@@ -16,6 +16,7 @@ import type { EngagementStore } from "@aa/store";
 import {
   headerFor,
   INDEX_MISMATCH,
+  INDEX_UPDATING,
   openVectorIndex,
   type SyncOptions,
   type VectorIndex,
@@ -26,6 +27,8 @@ export interface ReadyVectorLeg {
   readonly ready: true;
   readonly index: VectorIndex;
   readonly embedding: Float32Array;
+  /** The header the query's embedding goes with, checked again when the index is searched. */
+  readonly expected: VectorIndexHeader;
   /** Chunks embedded before the search. */
   readonly embedded: number;
 }
@@ -49,11 +52,18 @@ const UNAVAILABLE: ReadonlySet<AaErrorCode> = new Set([
   "USER_NOT_FOUND",
 ]);
 
-/** True for an error that means the embedding model is not there to use (see above). */
-export const modelUnavailable = (error: AaError): boolean => UNAVAILABLE.has(error.code);
+/** Why the keyword leg can run alone after `error`, or null when the search must fail. */
+export function keywordReason(error: AaError): KeywordOnlyReason | null {
+  if (error === INDEX_MISMATCH) return "index_mismatch";
+  if (error === INDEX_UPDATING) return "index_updating";
+  return UNAVAILABLE.has(error.code) ? "model_unavailable" : null;
+}
 
-const keywordOnly = (reason: KeywordOnlyReason, embedded = 0): Result<VectorLeg> =>
-  ok({ ready: false, reason, embedded });
+/** The keyword leg alone, saying why, after an `error` that allows it; the error otherwise. */
+export function keywordInstead(error: AaError, embedded = 0): Result<NoVectorLeg> {
+  const reason = keywordReason(error);
+  return reason === null ? err(error) : ok({ ready: false, reason, embedded });
+}
 
 /**
  * `text` embedded as a query, with the query prefix of the model's embedding profile (Qwen3's
@@ -64,20 +74,39 @@ export async function embedQuery(
   embedder: Embedder,
   model: ModelName,
   text: string,
+  signal?: AbortSignal,
 ): Promise<Result<{ embedding: Float32Array; expected: VectorIndexHeader }>> {
   const { queryPrefix } = embeddingProfileFor(model);
-  const reply = await embedder.embed({ texts: [`${queryPrefix}${text}`] });
+  const texts = [`${queryPrefix}${text}`];
+  const reply = await embedder.embed({ texts, ...(signal !== undefined && { signal }) });
   if (!reply.ok) return reply;
   const embedding = reply.value.vectors[0] ?? new Float32Array(0);
   const expected = headerFor(model, reply.value.serverModel, embedding.length);
   return expected.ok ? ok({ embedding, expected: expected.value }) : expected;
 }
 
+/** `index.sync`, and how many chunks it stored: a failure part-way keeps those before it. */
+async function countedSync(
+  index: VectorIndex,
+  embedder: Embedder,
+  expected: VectorIndexHeader,
+  options: SyncOptions,
+): Promise<{ synced: Result<number>; stored: number }> {
+  let stored = 0;
+  const onProgress = (done: number, total: number) => {
+    stored = done;
+    options.onProgress?.(done, total);
+  };
+  const synced = await index.sync(embedder, expected, { ...options, onProgress });
+  return { synced, stored };
+}
+
 /**
  * Gets the vector leg ready for `query`: embeds the query (with the instruction prefix), checks
  * the index was built with this model (`model` as configured, and the model name and size the
  * server reports now), then embeds every chunk not yet in the index. The query is embedded first,
- * so an unreachable model costs one call, and an index of another model none of its chunks.
+ * so an unreachable model costs one call, and an index of another model none of its chunks. Beside
+ * an ingest or a rebuild with chunks left to embed, the keyword leg runs alone (#302).
  */
 export async function prepareVectorLeg(
   store: EngagementStore,
@@ -89,19 +118,14 @@ export async function prepareVectorLeg(
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
   const embedded = await embedQuery(embedder, model, query);
-  if (!embedded.ok) {
-    return modelUnavailable(embedded.error) ? keywordOnly("model_unavailable") : embedded;
-  }
+  if (!embedded.ok) return keywordInstead(embedded.error);
   const { embedding, expected } = embedded.value;
-  const before = index.value.size;
-  const synced = await index.value.sync(embedder, expected);
-  if (!synced.ok) {
-    // The batches stored before the failure stay, and the report counts them.
-    const stored = index.value.size - before;
-    if (synced.error === INDEX_MISMATCH) return keywordOnly("index_mismatch", stored);
-    return modelUnavailable(synced.error) ? keywordOnly("model_unavailable", stored) : synced;
-  }
-  return ok({ ready: true, index: index.value, embedding, embedded: synced.value });
+  const { synced, stored } = await countedSync(index.value, embedder, expected, {
+    forSearch: true,
+  });
+  // The batches stored before a failure stay, and the report counts them.
+  if (!synced.ok) return keywordInstead(synced.error, stored);
+  return ok({ ready: true, index: index.value, embedding, expected, embedded: synced.value });
 }
 
 /** A fixed, synthetic query that tells the model's reply shape for a rebuild; no client text. */
@@ -131,18 +155,28 @@ export async function rebuildVectorIndex(
 ): Promise<Result<number>> {
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
-  const probed = await embedQuery(embedder, model, PROBE);
+  const probed = await embedQuery(embedder, model, PROBE, options.signal);
   if (!probed.ok) return probed;
-  const cleared = index.value.clear();
-  if (!cleared.ok) return cleared;
-  const synced = await index.value.sync(embedder, probed.value.expected, options);
-  return synced.ok ? synced : err(partial(synced.error, index.value.size));
+  const { synced, stored } = await countedSync(index.value, embedder, probed.value.expected, {
+    ...options,
+    fromEmpty: true,
+  });
+  if (synced.ok) return synced;
+  // Still holding a header with nothing embedded, the index was never emptied.
+  const emptied = index.value.header === null || stored > 0;
+  return emptied ? err(partial(synced.error, stored)) : synced;
 }
 
 /** What embedding the new chunks at ingest did: how many, and why it stopped short, if it did. */
 export interface EmbedOutcome {
   readonly embedded: number;
   readonly keywordOnly?: KeywordOnlyReason;
+}
+
+/** What an ingest reports when embedding stopped at `error`, or the error when it must fail. */
+function notEmbedded(error: AaError, embedded: number): Result<EmbedOutcome> {
+  const keywordOnly = keywordReason(error);
+  return keywordOnly === null ? err(error) : ok({ embedded, keywordOnly });
 }
 
 /**
@@ -161,18 +195,16 @@ export async function syncVectorIndex(
 ): Promise<Result<EmbedOutcome>> {
   const index = await openVectorIndex(store, session);
   if (!index.ok) return index;
-  const probed = await embedQuery(embedder, model, PROBE);
+  const probed = await embedQuery(embedder, model, PROBE, options.signal);
   if (!probed.ok) {
-    return modelUnavailable(probed.error)
-      ? ok({ embedded: 0, keywordOnly: "model_unavailable" })
-      : probed;
+    const stopped = probed.error.code === "USER_CANCELLED";
+    return stopped ? ok({ embedded: 0 }) : notEmbedded(probed.error, 0);
   }
-  const before = index.value.size;
-  const synced = await index.value.sync(embedder, probed.value.expected, options);
-  if (synced.ok) return ok({ embedded: synced.value });
-  const embedded = index.value.size - before;
-  if (synced.error === INDEX_MISMATCH) return ok({ embedded, keywordOnly: "index_mismatch" });
-  return modelUnavailable(synced.error)
-    ? ok({ embedded, keywordOnly: "model_unavailable" })
-    : synced;
+  const { synced, stored } = await countedSync(
+    index.value,
+    embedder,
+    probed.value.expected,
+    options,
+  );
+  return synced.ok ? ok({ embedded: synced.value }) : notEmbedded(synced.error, stored);
 }

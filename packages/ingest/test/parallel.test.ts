@@ -5,6 +5,7 @@ import { unwrap, verified } from "@aa/audit/testing";
 import { type AuditEvent, type IngestReport, MAX_INGEST_ATTEMPTS } from "@aa/core";
 import { evidenceParser, MAX_PARSE_WORKERS, parseWorkersOf } from "#src/index.ts";
 import {
+  copyOf,
   evidenceFolder,
   ingest,
   ingestEngagement,
@@ -75,6 +76,40 @@ describe("ingest with parallel parses", () => {
     expect(parallel.audited).toEqual(serial.audited);
     expect(parallel.stored.sort()).toEqual(serial.stored.sort());
     expect(await verified(parallel.engagement)).toMatchObject({ status: "intact" });
+  });
+
+  test("a second ingest at once waits, so it never sweeps away the first one's copies (#302)", async () => {
+    const { engagement, events } = recording(await ingestEngagement());
+    const { parse } = slowParser();
+    const texts = Object.entries(FILES).filter(([, text]) => !text.startsWith("FAIL"));
+    const folder = await evidenceFolder(Object.fromEntries(texts));
+    const run = () => ingest(engagement, folder, { parse, parseWorkers: 4 });
+    const [first, second] = (await Promise.all([run(), run()])).map(unwrap);
+    expect(first).toMatchObject({ discarded: 0, stored: texts.length, complete: true });
+    expect(second).toMatchObject({ discarded: 0, stored: 0, complete: true });
+    expect(events.map(({ event }) => event.action)).not.toContain("evidence.discarded");
+    for (const file of (await storedFiles(engagement)).values()) {
+      expect((await copyOf(engagement, file)).byteLength).toBeGreaterThan(0);
+    }
+  });
+
+  test("an ingest stopped while it waits ends at once, with nothing taken (#302)", async () => {
+    const { engagement, events } = recording(await ingestEngagement());
+    const folder = await evidenceFolder({ "a.txt": "Synthetic file" });
+    const gate = Promise.withResolvers<void>();
+    const { parse } = textParser();
+    const held = evidenceParser(async (job) => {
+      await gate.promise;
+      return parse(job);
+    }, parse.maxInputBytes);
+    const first = ingest(engagement, folder, { parse: held });
+    const stop = new AbortController();
+    const second = ingest(engagement, folder, { parse, signal: stop.signal });
+    stop.abort();
+    expect(unwrap(await second)).toMatchObject({ complete: false, found: 0, stored: 0 });
+    expect(events).toEqual([]);
+    gate.resolve();
+    expect(unwrap(await first)).toMatchObject({ complete: true, stored: 1 });
   });
 
   test("a parse that times out or crashes stops no other file", async () => {

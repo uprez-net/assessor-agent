@@ -11,14 +11,7 @@ import {
   type SearchMatch,
   type SearchMode,
 } from "@aa/core";
-import {
-  embedQuery,
-  fuseRanks,
-  INDEX_MISMATCH,
-  type KeywordQuery,
-  matchText,
-  modelUnavailable,
-} from "@aa/search";
+import { embedQuery, fuseRanks, type KeywordQuery, keywordReason, matchText } from "@aa/search";
 import type { EngagementStore } from "@aa/store";
 import { listMemory, type MemoryFilter } from "#src/items.ts";
 import { rankByKeyword } from "#src/keyword.ts";
@@ -85,13 +78,14 @@ export async function searchMemory(
   if ("reason" in embedding) return ok(keywordOnly(embedding.reason, top));
   const asked = await embedQuery(embedding.embedder, embedding.model, request.text);
   if (!asked.ok) {
-    return modelUnavailable(asked.error) ? ok(keywordOnly("model_unavailable", top)) : asked;
+    const reason = keywordReason(asked.error);
+    return reason === null ? asked : ok(keywordOnly(reason, top));
   }
   const { embedding: vector, expected } = asked.value;
   const synced = await syncMemoryVectors(store, embedding.embedder, expected, items.value);
   if (!synced.ok) {
-    if (synced.error === INDEX_MISMATCH) return ok(keywordOnly("index_mismatch", top));
-    return modelUnavailable(synced.error) ? ok(keywordOnly("model_unavailable", top)) : synced;
+    const reason = keywordReason(synced.error);
+    return reason === null ? synced : ok(keywordOnly(reason, top));
   }
   const byVector = rankByVector(items.value, synced.value.vectors, vector, expected.dimensions);
   const known = new Map(items.value.map((item) => [item.id, item]));

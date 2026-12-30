@@ -1,15 +1,18 @@
 import {
+  createLimiter,
   type Embedder,
+  type Limiter,
   MAX_EMBED_TEXTS,
   type MemoryItem,
   type MemoryItemId,
   type MemoryVector,
   ok,
   type Result,
+  sharedPer,
   type VectorIndexHeader,
 } from "@aa/core";
 import { embedDocuments, int8Similarity, sameHeader, unitVector } from "@aa/search";
-import { type EngagementStore, MEMORY_VECTORS_TABLE } from "@aa/store";
+import { type EngagementStore, MEMORY_ITEMS_TABLE, MEMORY_VECTORS_TABLE } from "@aa/store";
 
 /** Every item's int8 embedding, by item id, and how many were embedded just now. */
 export interface MemoryVectors {
@@ -30,13 +33,32 @@ async function store(target: EngagementStore, vector: MemoryVector): Promise<Res
   return inserted.ok ? ok(undefined) : inserted;
 }
 
+/** The `items` still stored at the revision they were listed at. */
+async function unchanged(
+  target: EngagementStore,
+  items: readonly MemoryItem[],
+): Promise<Result<MemoryItem[]>> {
+  const now = await target.listFields(MEMORY_ITEMS_TABLE, ["id", "revision"]);
+  if (!now.ok) return now;
+  const revisions = new Map(now.value.map(({ id, revision }) => [id, revision]));
+  return ok(items.filter((item) => revisions.get(item.id) === item.revision));
+}
+
+const syncTurns = sharedPer<EngagementStore, Limiter>(createLimiter);
+
 /**
  * The embedding of every item in `items`, made with the model `expected` describes. An item with
  * no stored embedding, or one of an older revision or another model, is embedded now (a batch
  * of up to 64 texts at a time; each call's audit entry names the items it sent) and its embedding
  * stored, sealed. So memory needs no rebuild when the model changes: each search heals it.
+ * One sync at a time per store, so searches side by side embed an item once (#302). An item
+ * edited or deleted since the search listed it gets no vector here: the next search embeds it.
  */
-export async function syncMemoryVectors(
+export const syncMemoryVectors = (
+  ...args: Parameters<typeof syncInTurn>
+): Promise<Result<MemoryVectors>> => syncTurns(args[0]).run(() => syncInTurn(...args));
+
+async function syncInTurn(
   target: EngagementStore,
   embedder: Embedder,
   expected: VectorIndexHeader,
@@ -54,23 +76,33 @@ export async function syncMemoryVectors(
     if (current) vectors.set(item.id, int8(found.vector));
     else stale.push(item);
   }
+  let embeddedCount = 0;
   for (let at = 0; at < stale.length; at += MAX_EMBED_TEXTS) {
-    const batch = stale.slice(at, at + MAX_EMBED_TEXTS);
+    const asListed = await unchanged(target, stale.slice(at, at + MAX_EMBED_TEXTS));
+    if (!asListed.ok) return asListed;
+    const batch = asListed.value;
+    if (batch.length === 0) continue;
     const memoryItemIds = batch.map((item) => item.id);
     const embedded = await embedDocuments(embedder, expected, {
       texts: batch.map((item) => item.text),
       context: { memoryItemIds },
     });
     if (!embedded.ok) return embedded;
+    // Checked again: the embedding call takes long enough for an edit or a delete.
+    const still = await unchanged(target, batch);
+    if (!still.ok) return still;
+    const kept = new Set(still.value);
     for (const [i, item] of batch.entries()) {
+      if (!kept.has(item)) continue;
       const vector = embedded.value[i] as Int8Array;
       const record = { id: item.id, revision: item.revision, header: expected };
       const written = await store(target, { ...record, vector: base64(vector) });
       if (!written.ok) return written;
       vectors.set(item.id, vector);
+      embeddedCount += 1;
     }
   }
-  return ok({ vectors, embedded: stale.length });
+  return ok({ vectors, embedded: embeddedCount });
 }
 
 /**
