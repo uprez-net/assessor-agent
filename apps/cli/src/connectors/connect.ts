@@ -102,6 +102,9 @@ const KEY_STILL_KEPT =
 const KEY_LEFT_BEHIND =
   "The connection could not be recorded, and its key could not be removed from this computer's keychain. Revoke the key with the provider, then connect again and disconnect to remove it here";
 
+const KEY_NOT_PUT_BACK =
+  "The connection could not be recorded, and the key it had before could not be put back in this computer's keychain. Connect again to give the key";
+
 /** Removes the key an engagement pasted, if it did; one that may still be there is an error. */
 async function removePastedKey(
   { manifest, log }: OpenEngagement,
@@ -145,6 +148,9 @@ export async function connect(
   const account = await accountOf(key.value);
   if (!account.ok) return account;
   const entry = connectorKeyEntryName(id, connector);
+  const found = await deps.keyStore.get(entry);
+  if (!found.ok && !isKeychainUnavailable(found.error)) return found;
+  const before = found.ok ? found.value : null;
   // A key pasted earlier is not kept beside a variable that replaces it.
   const kept =
     typed === null
@@ -159,9 +165,11 @@ export async function connect(
   };
   const recorded = await opened.log.append("assessor", { action: "connector.connected", payload });
   if (recorded.ok) return ok(payload);
-  if (typed === null) return recorded;
-  const removed = await deps.keyStore.delete(entry);
-  return removed.ok ? recorded : err(aaError(recorded.error.code, KEY_LEFT_BEHIND));
+  if (typed === null && before === null) return recorded;
+  const restored =
+    before === null ? await deps.keyStore.delete(entry) : await deps.keyStore.set(entry, before);
+  if (restored.ok) return recorded;
+  return err(aaError(recorded.error.code, before === null ? KEY_LEFT_BEHIND : KEY_NOT_PUT_BACK));
 }
 
 /**

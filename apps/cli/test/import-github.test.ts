@@ -94,7 +94,7 @@ describe("importing from GitHub", () => {
         "Top folder (1 document)",
         "docs/ (2 documents)",
         "Security profile of the code (1 document)",
-        "Other files, separated by commas",
+        "Other documents, separated by commas",
       ]);
       // Every file a switch stands for is named, not only counted.
       expect(dialog.fields[1]).toMatchObject({ items: ["docs/access.md", "docs/backup.md"] });

@@ -34,16 +34,17 @@ export function textAt(value: unknown, path: string): string | undefined {
  * an object, or an address without its path and query, which may hold a secret.
  */
 const FORMS: Readonly<Record<string, (value: unknown) => unknown>> = {
-  ms: (value) => instant(Number(value)),
-  s: (value) => instant(Number(value) * 1000),
+  ms: (value) => instant(value, 1),
+  s: (value) => instant(value, 1000),
   uri: (value) => decoded(String(value)),
   host: (value) => URL.parse(String(value))?.origin ?? "an address that could not be read",
   names: (value) => (typeof value === "object" && value !== null ? Object.keys(value) : value),
 };
 
-function instant(ms: number): string {
-  const at = new Date(ms);
-  return Number.isNaN(at.getTime()) ? String(ms) : at.toISOString();
+/** An epoch in units of `ms` as a time; anything else as the provider gave it. */
+function instant(value: unknown, ms: number): unknown {
+  const at = new Date(Number(value) * ms);
+  return Number.isNaN(at.getTime()) ? value : at.toISOString();
 }
 
 function decoded(text: string): string {

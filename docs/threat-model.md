@@ -304,10 +304,12 @@ escapes the kill, though not the data limit.
   `EventSource`, the node modules `net`, `http`, `https`, `tls`, `dgram`, `http2`, `dns` and
   `undici`, and Bun's network APIs anywhere outside `packages/llm`, tests included
   (`tools/checks/src/checks/network.ts`). No telemetry or crash upload exists (PRD SR-2).
-- The one request that is not to a model server is the update check (Amendment A7, decision 0014),
-  made only when the user asks or has opted in: `releases/fetch.ts` reaches only the project's
-  GitHub releases, follows one redirect to GitHub's storage host and no other, sends nothing about
-  the user or an engagement, and caps the size and silence of every reply.
+- Two kinds of request do not go to a model server. One is the update check (Amendment A7, decision
+  0014), made only when the user asks or has opted in: `releases/sites.ts` names the project's
+  GitHub releases and GitHub's storage host, the one redirect it may follow, and `guarded-get.ts`
+  refuses any other and caps the size and silence of every reply. It sends nothing about the user or
+  an engagement. The other is a connector's (Amendment A8), made only when the assessor connects a
+  provider or starts an import from it: section 5.13.
 - Before every request the allow-list checks scheme, host, port and base path against the
   engagement's configured endpoint (`allow-list.ts`). The transport is the last check before
   bytes leave: requests outside the endpoint are refused, redirects are refused and never
@@ -569,10 +571,11 @@ from memory in `packages/ingest/src/collected.ts`.
   stored. Neither is ever in config, logs, the audit log, crash reports or prompts, and only the
   provider can revoke it.
 - **Parsing.** Every document collected is parsed in the child of section 5.4, repository source read
-  for the security profile included, never in the process that holds the keys. A provider's own reply
-  is read there, to take out the fields that are kept: JSON by the runtime, and the XML of AWS's older
-  services by a small reader that refuses document types, comments and unknown entities and bounds
-  depth (`connectors/aws/xml.ts`). Only fields named in the code are kept, each on one line.
+  for the security profile included, never in the process that holds the keys. The one exception is a
+  provider's own API reply (decision 0015): the main process reads it, beside the keys, only to take
+  out the fields that are kept. The runtime reads JSON, and a small reader reads the XML of AWS's
+  older services: it refuses document types and comments, decodes no entity but XML's own five, and
+  bounds depth (`connectors/aws/xml.ts`). Only fields named in the code are kept, each on one line.
 - **What a key can still do.** Google takes no read-only token for IAM, Cloud SQL and Cloud KMS, and
   AWS, Azure and Vercel keys carry whatever rights the client gave. There the client's own roles and
   the fixed table are what stop a change, not the key.
@@ -587,10 +590,11 @@ from memory in `packages/ingest/src/collected.ts`.
   whole.
 
 Residual risk: a pasted key opens the client's system until it is revoked, and a program running as
-the assessor can read the keychain (section 4). A Vercel token cannot be made read-only, so a stolen
-one could write. Masking is by pattern and misses secrets with no known shape. A provider or client
-that wants to mislead can return false data over a genuine connection: a collection proves what the
-API said, not that it is true.
+the assessor can read the keychain (section 4). A fault in reading a provider's reply runs in the
+process that holds the keys. A Vercel token cannot be made read-only, so a stolen one could write.
+Masking is by pattern and misses secrets with no known shape. A provider or client that wants to
+mislead can return false data over a genuine connection: a collection proves what the API said, not
+that it is true.
 
 ## 6. How the claims are checked
 

@@ -26,10 +26,16 @@ export type {
   CloudReader,
   CloudReaderOptions,
   CloudScope,
+  CloudScopes,
   TimeRange,
 } from "#src/connectors/cloud/types.ts";
 export { codeFilesIn, MAX_PROFILED_FILES } from "#src/connectors/github/code-files.ts";
-export { type DocumentGroup, documentsIn, groupsOf } from "#src/connectors/github/documents.ts";
+export {
+  type DocumentGroup,
+  documentsIn,
+  groupsOf,
+  mayBeCollected,
+} from "#src/connectors/github/documents.ts";
 export {
   type GithubReader,
   type GithubReaderOptions,

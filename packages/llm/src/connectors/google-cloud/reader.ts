@@ -75,15 +75,15 @@ export function googleReader(options: CloudReaderOptions): CloudReader {
         next: token("nextPageToken", "pageToken"),
       });
       if (!projects.ok) return projects;
-      return ok(
-        projects.value.flatMap((item) => {
-          const project = textAt(item, "projectId");
-          if (project === undefined) return [];
-          const name = textAt(item, "displayName") ?? project;
-          const label = name === project ? project : `${name} (${project})`;
-          return [{ label, source: `google-cloud/${project}`, values: { project } }];
-        }),
-      );
+      const { items, cut } = projects.value;
+      const scopes = items.flatMap((item) => {
+        const project = textAt(item, "projectId");
+        if (project === undefined) return [];
+        const name = textAt(item, "displayName") ?? project;
+        const label = name === project ? project : `${name} (${project})`;
+        return [{ label, source: `google-cloud/${project}`, values: { project } }];
+      });
+      return ok({ scopes, cut });
     },
     document: (read, { values, source }, range) =>
       cloudDocument(ask, read, { ...range, scope: values }, { provider: "Google Cloud", source }),

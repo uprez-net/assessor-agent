@@ -1,4 +1,5 @@
 import { type AaError, aaError, err, ok, type Result } from "@aa/core";
+import { cancellableSleep } from "#src/call.ts";
 import { type CallValues, type ConnectorTable, NOT_SET } from "#src/connectors/calls.ts";
 import { fieldParts, fieldText, found, textAt } from "#src/connectors/cloud/fields.ts";
 import type {
@@ -8,7 +9,12 @@ import type {
   NextPage,
   ReadAt,
 } from "#src/connectors/cloud/types.ts";
-import { type Authorise, type ConnectorReply, connectorGet } from "#src/connectors/request.ts";
+import {
+  type Authorise,
+  COLLECTION_STOPPED,
+  type ConnectorReply,
+  connectorGet,
+} from "#src/connectors/request.ts";
 
 /** Asks one call of a provider and gives its reply, read as plain data. */
 export type Ask = (call: string, values: CallValues) => Promise<Result<unknown>>;
@@ -31,16 +37,6 @@ export function jsonOf(provider: string, { bytes }: ConnectorReply): Result<unkn
   } catch {
     return err(UNREADABLE(provider));
   }
-}
-
-function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
 }
 
 export interface AskOptions {
@@ -66,7 +62,8 @@ export function asker<Call extends string>(
       const reply = await connectorGet(table, { call, values, authorise, signal });
       if (reply.ok) return read(table.provider, reply.value);
       if (reply.error.code !== "INTERNAL_CONNECTOR_LIMITED" || wait === undefined) return reply;
-      await pause(wait, signal);
+      await cancellableSleep(wait, signal);
+      if (signal?.aborted === true) return err(COLLECTION_STOPPED);
     }
     return err(UNREADABLE(table.provider));
   };
@@ -127,20 +124,27 @@ async function pages(
   return ok(true);
 }
 
+/** The items of one listing, and whether the provider had more than was read. */
+export interface Listed {
+  readonly items: readonly unknown[];
+  readonly cut: boolean;
+}
+
 /** Every item of one listing, up to the most a document takes. */
 export async function listAll(
   ask: Ask,
   listing: Listing,
   scope: Readonly<Record<string, string>> = {},
-): Promise<Result<readonly unknown[]>> {
+): Promise<Result<Listed>> {
   const items: unknown[] = [];
   const epoch = Temporal.Instant.fromEpochMilliseconds(0);
   const at = { from: epoch, to: epoch, scope };
   const done = await pages(ask, listing, { at, values: {} }, async (item) => {
+    if (items.length >= MAX_ITEMS) return ok(false);
     items.push(item);
-    return ok(items.length < MAX_ITEMS);
+    return ok(true);
   });
-  return done.ok ? ok(items) : done;
+  return done.ok ? ok({ items, cut: !done.value }) : done;
 }
 
 /** Reads what one document lists, under each of its parents in turn. */

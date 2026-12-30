@@ -16,12 +16,15 @@ for that.
   notes and decisions, and the audit log's contents. There is no setting that turns this off.
 - **Each engagement has its own key**, unlocked by the OS keychain, your passphrase, or the
   recovery code. Nothing is shared between engagements.
-- **Nothing is sent anywhere** except the text chunks a command sends to the model server you
-  configured. `aa` has no telemetry and no crash upload. It asks the project's GitHub
-  releases for a newer version only when you run `aa update` (or press **Check for updates**), or
-  at start if you turn that on. That request holds nothing about an engagement, your version or
-  your computer, but GitHub sees your network address and which file is fetched, as it does for
-  any visitor. An update is installed only if the project's signature on it verifies.
+- **Nothing from an engagement is sent anywhere** except the text chunks a command sends to the
+  model server you configured. If you connect a client's service (GitHub, Vercel, AWS, Google Cloud
+  or Azure) and start an import, `aa` sends that service its key, the names of what to read and the
+  time range, and nothing else about the engagement. `aa` has no telemetry and no crash upload. It
+  asks the project's GitHub releases for a newer version only when you run `aa update` (or press
+  **Check for updates**), or at start if you turn that on. That request holds nothing about an
+  engagement, your version or your computer, but GitHub sees your network address and which file is
+  fetched, as it does for any visitor. An update is installed only if the project's signature on it
+  verifies.
 - **Evidence files are opened in a separate, limited process** with no network access and hard
   limits on time, memory and size, so a malicious or broken file cannot take over `aa`.
 - **Every action is recorded** in a tamper-evident audit log that you can check at any time with

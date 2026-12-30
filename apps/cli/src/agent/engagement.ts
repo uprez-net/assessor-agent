@@ -17,9 +17,10 @@ import {
   type Proposal,
   type Result,
 } from "@aa/core";
+import { recordProposal } from "@aa/memory";
 import { evidenceRegister, type ModelStep, type RuleOutput } from "@aa/rules";
 import { evidenceSearch, openKeywordIndex } from "@aa/search";
-import { EVIDENCE_FILES_TABLE, PROPOSALS_TABLE } from "@aa/store";
+import { EVIDENCE_FILES_TABLE } from "@aa/store";
 import { scopedControls } from "#src/controls/engagement.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { ModelClient } from "#src/model/client.ts";
@@ -137,7 +138,7 @@ export async function engagementAgent(
               llm: port,
               sources: sources(rules),
               log,
-              record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
+              record: (proposal) => recordProposal(store, proposal),
               clock: deps.clock,
               model: endpoint.model,
               ...(deps.parallel !== undefined && { parallel: deps.parallel }),

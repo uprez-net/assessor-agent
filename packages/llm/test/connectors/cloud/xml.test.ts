@@ -25,6 +25,13 @@ describe("the XML of AWS", () => {
     });
   });
 
+  test("only XML's own five entities are read; a name every object has is not one", () => {
+    const text = "&lt;&gt;&amp;&quot;&apos; &constructor; &toString; &__proto__; &other;";
+    expect(parseXml(`<a>${text}</a>`)).toEqual({
+      a: "<>&\"' &constructor; &toString; &__proto__; &other;",
+    });
+  });
+
   test("one member is still a list", () => {
     expect(parseXml("<R><member>1</member></R>")).toEqual({ R: ["1"] });
   });

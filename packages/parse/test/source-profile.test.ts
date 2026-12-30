@@ -61,6 +61,19 @@ describe("the security profile of source code", () => {
     expect(seen).toContain(shown);
   });
 
+  test.each([
+    ["process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';", true],
+    ['os.environ["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"', true],
+    ["NODE_TLS_REJECT_UNAUTHORIZED: 0", true],
+    ["ENV NODE_TLS_REJECT_UNAUTHORIZED 0", true],
+    ["NODE_TLS_REJECT_UNAUTHORIZED=1", false],
+    ["delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;", false],
+    ['if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") throw e;', false],
+  ])("%s switches certificate checks off: %p", async (text, off) => {
+    const [seen = ""] = (await profileOf([{ path: "a.ts", text }])).split("Looked for");
+    expect(seen.includes("checking of TLS certificates is switched off")).toBe(off);
+  });
+
   test("odd characters and other files' marks do not stop it", async () => {
     const text = "\u007f\u0000 %PDF-1.7 bcrypt";
     expect(await profileOf([{ path: "a\n.ts", text }])).toContain("a .ts, line 1:");
@@ -75,10 +88,18 @@ describe("the security profile of source code", () => {
   test("fast-check: any code gives a profile, and names no file it was not given", async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.array(fc.string({ unit: "grapheme" }), { maxLength: 5 }),
+        fc.array(
+          fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("bcrypt f9.ts", "USER f1.ts")),
+          { maxLength: 5 },
+        ),
         async (texts) => {
           const files = texts.map((text, n) => ({ path: `f${n}.ts`, text }));
-          expect(await profileOf(files)).not.toContain(`f${texts.length}.ts`);
+          // A quoted line may hold any text, a file's name too: only what a quote is cited to counts.
+          const cited = [...(await profileOf(files)).matchAll(/^ {2}(.+?), line \d+: /gm)];
+          const given = files.map(({ path }) => path);
+          expect(
+            cited.map(([, path]) => path).filter((path) => !given.includes(path ?? "")),
+          ).toEqual([]);
         },
       ),
     );

@@ -22,6 +22,13 @@ const ROOT_KEY = aaError(
   "This key belongs to the root user of the AWS account, which can do anything. Make one for an IAM user or role that may only read",
 );
 const NO_ACCOUNT = aaError("INTERNAL_CONNECTOR_FAILED", "AWS did not say whose key this is");
+const NOT_IN_REGION = (region: AwsRegion) =>
+  aaError(
+    "USER_ACCESS_REFUSED",
+    `AWS takes this key, but not in ${region}: the Region may not be switched on for the account`,
+  );
+/** Beside each Region when the key may not ask which ones are switched on. */
+const UNCONFIRMED = ", may not be switched on";
 const HOME: AwsRegion = "ap-southeast-2";
 const IDENTITY = "GetCallerIdentityResponse.GetCallerIdentityResult";
 /** The Regions the account has switched on: in any other, AWS says that the key itself is wrong. */
@@ -67,19 +74,26 @@ export function awsReader(options: CloudReaderOptions): CloudReader {
       if (!id.ok) return id;
       const listed = await listAll(askIn(HOME), ENABLED_REGIONS);
       if (!listed.ok && listed.error.code !== "USER_ACCESS_REFUSED") return listed;
-      const enabled = new Set(listed.ok ? listed.value : Object.keys(AWS_REGIONS));
-      return ok(
-        REGIONS.filter(([region]) => enabled.has(region)).map(([region, place]) => ({
-          label: `${place} (${region})`,
+      const enabled = listed.ok ? new Set(listed.value.items) : undefined;
+      const scopes = REGIONS.filter(([region]) => enabled?.has(region) ?? true).map(
+        ([region, place]) => ({
+          label: `${place} (${region})${enabled === undefined && region !== HOME ? UNCONFIRMED : ""}`,
           source: `aws/${id.value}/${region}`,
           values: { region },
-        })),
+        }),
       );
+      return ok({ scopes, cut: listed.ok && listed.value.cut });
     },
     async document(read, { values, source }, range) {
-      if (!isRegion(values.region)) return err(NOT_LISTED);
+      const { region } = values;
+      if (!isRegion(region)) return err(NOT_LISTED);
       const at = { ...range, scope: values };
-      return cloudDocument(askIn(values.region), read, at, { provider: "AWS", source });
+      const document = await cloudDocument(askIn(region), read, at, { provider: "AWS", source });
+      if (document.ok || document.error.code !== "USER_KEY_REFUSED" || region === HOME) {
+        return document;
+      }
+      // A Region that is off refuses every key as if it were wrong, so ask where none can be off.
+      return (await account()).ok ? err(NOT_IN_REGION(region)) : document;
     },
   };
 }

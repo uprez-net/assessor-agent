@@ -55,6 +55,21 @@ describe("the engine client", () => {
     expect(sent().at(-1)).toBe("evidence.list");
   });
 
+  test("a request that keeps coming does not overtake an older one that waits", () => {
+    const transport = fakeTransport();
+    const client = new EngineClient(transport);
+    const id = "01a296a5-65be-77f4-8108-b822e0599c1d" as EngagementId;
+    const sent = () => transport.sent.map((r) => r.request);
+    void client.request({ request: "evidence.list" });
+    void client.request({ request: "unlock", engagementId: id, method: "keychain" });
+    void client.request({ request: "listEngagements" });
+    expect(sent()).toEqual(["evidence.list"]);
+    transport.line({ event: "done", requestId: 1 });
+    expect(sent()).toEqual(["evidence.list", "unlock"]);
+    transport.line({ event: "done", requestId: 2 });
+    expect(sent()).toEqual(["evidence.list", "unlock", "listEngagements"]);
+  });
+
   test("what conflicts with a long job or the review is sent, for the engine to refuse", () => {
     for (const lasting of [{ lane: "background" }, { lane: "beside", turn: "review" }] as const) {
       const transport = fakeTransport();

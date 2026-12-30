@@ -43,7 +43,8 @@ describe("fields of a reply", () => {
   test("a value is drawn as its field asks", () => {
     expect(fieldText({ at: 0 }, "made=at@ms")).toBe("made: 1970-01-01T00:00:00.000Z");
     expect(fieldText({ at: 1.5 }, "at@s")).toBe("at: 1970-01-01T00:00:01.500Z");
-    expect(fieldText({ at: "soon" }, "at@ms")).toBe("at: NaN");
+    expect(fieldText({ at: "soon" }, "at@ms")).toBe("at: soon");
+    expect(fieldText({ at: "never" }, "at@s")).toBe("at: never");
     expect(fieldText({ p: "%7B%22a%22%7D" }, "p@uri")).toBe('p: {"a"}');
     expect(fieldText({ s: { log: 1, trace: 2 } }, "s@names")).toBe("s: log, trace");
     expect(fieldText({ on: false, list: [{ a: 1 }] }, "list")).toBe('list: {"a":1}');
@@ -159,7 +160,20 @@ describe("a document", () => {
   test("a whole listing can be had as items", async () => {
     const ask: Ask = async (_, { after }) =>
       ok(after === undefined ? { members: [1], after: "2" } : { members: [2] });
-    expect(unwrapped(await listAll(ask, READ, { team: "t" }))).toEqual([1, 2]);
+    expect(unwrapped(await listAll(ask, READ, { team: "t" }))).toEqual({
+      items: [1, 2],
+      cut: false,
+    });
+  });
+
+  test("a whole listing says when it was cut short, and not when it just fits", async () => {
+    const of = async (length: number) => {
+      const members = Array.from({ length }, (_, n) => n + 1);
+      const { items, cut } = unwrapped(await listAll(async () => ok({ members }), READ));
+      return [items.length, cut];
+    };
+    expect(await of(5_000)).toEqual([5_000, false]);
+    expect(await of(5_001)).toEqual([5_000, true]);
   });
 });
 
@@ -175,6 +189,18 @@ describe("asking a provider", () => {
     calls = -10;
     const refused = await ask("token", {});
     expect(refused.ok ? "" : refused.error.code).toBe("INTERNAL_CONNECTOR_LIMITED");
+  });
+
+  test("a stop while it waits ends it, and nothing more is asked", async () => {
+    const stop = new AbortController();
+    const requests = provider(() => {
+      stop.abort();
+      return new Response("", { status: 429 });
+    });
+    const ask = asker(VERCEL_CALLS, { waitsMs: [60_000, 60_000], signal: stop.signal });
+    const stopped = await ask("token", {});
+    expect(stopped.ok ? "" : stopped.error.code).toBe("USER_CANCELLED");
+    expect(requests).toHaveLength(1);
   });
 
   test("a call that the table does not have is never sent", async () => {

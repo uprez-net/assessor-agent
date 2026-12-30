@@ -38,6 +38,7 @@ let calls: string[];
 let ranges: TimeRange[];
 let accounts: Result<string>[];
 let scopes: CloudScope[];
+let scopesCut: boolean;
 beforeEach(async () => {
   server = mockModelServer();
   world = await newWorld();
@@ -50,6 +51,7 @@ beforeEach(async () => {
   calls = [];
   ranges = [];
   accounts = [];
+  scopesCut = false;
   scopes = [{ label: "Sydney (ap-southeast-2)", source: SOURCE, values: {} }];
 });
 afterEach(async () => {
@@ -63,7 +65,7 @@ const cloud = (connector: CloudConnector): CloudReader => ({
     calls.push(`${connector} account`);
     return accounts.shift() ?? ok("000000000000");
   },
-  scopes: async () => ok(scopes),
+  scopes: async () => ok({ scopes, cut: scopesCut }),
   document: async ({ path }, _, range) => {
     calls.push(path);
     ranges.push(range);
@@ -105,6 +107,20 @@ async function choose(a: Assessor, value: Record<string, string | boolean> = ALL
 }
 
 describe("importing from a cloud provider", () => {
+  test.each([
+    [true, "The list is not complete"],
+    [false, "before it starts."],
+  ])("a list of Regions cut short (%p) is said where one is picked", async (cut, ending) => {
+    scopesCut = cut;
+    await inApp(async (a) => {
+      await connect(a);
+      const dialog = await a.answer("Which Region", { ok: false });
+      const message = "message" in dialog ? (dialog.message ?? "") : "";
+      expect(message).toContain(ending);
+      expect(message.includes("not complete")).toBe(cut);
+    });
+  });
+
   test("shows everything it will read by category, then stores each as a document", async () => {
     const said = await inApp(async (a) => {
       await connect(a);

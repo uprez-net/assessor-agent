@@ -274,7 +274,8 @@ records your answer.
    is kept in this computer's keychain. You do this once for each engagement.
 3. **Pick the repository** from the list, or type it as `owner/name`.
 4. **Check the list of documents.** Each folder has a switch with the name of every file under it;
-   switch off what you do not need, and type the path of any other file you want.
+   switch off what you do not need, and type the path of any other document you want. Source code,
+   settings files and archives are refused there.
 5. **Keep or switch off the security profile of the code.** It reads up to 200 files of code and
    settings, and quotes the lines that show how the system signs people in, encrypts, logs, is built
    and is run, each with its file and line number. Fixed rules make it, not the model. A quoted line
@@ -320,6 +321,15 @@ and check this computer and network first, as for GitHub.
 | AWS | An IAM user or role with only the policy **SecurityAudit**. A root user's key is refused | `ID:SECRET`, or `ID:SECRET:SESSION` for a temporary key |
 | Google Cloud | A service account with only **Viewer**, **Security Reviewer** and **Private Logs Viewer** on the project | Its whole JSON key file |
 | Azure | An app registration with only **Reader** and **Security Reader** on the subscription | `TENANT:CLIENT:SECRET` |
+
+If a key may not read something, the import leaves that document out, says so in the collection record
+and goes on. Two cases to know:
+
+- **AWS Regions.** A key that may not list the account's Regions is shown all of them, marked "may not
+  be switched on". Nothing can be read from one that is not.
+- **Azure policy results.** If the collection record says the key had no access to
+  `configuration/policy-results.txt`, ask the client for an export of Policy compliance instead of a
+  wider role.
 
 What each category brings:
 

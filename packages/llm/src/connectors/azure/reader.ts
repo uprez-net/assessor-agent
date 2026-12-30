@@ -28,14 +28,14 @@ export function azureReader({ key: given, now, signal }: CloudReaderOptions): Cl
     async scopes() {
       const found = await listAll(ask, { call: "subscriptions", list: "value", next: nextPage });
       if (!found.ok) return found;
-      return ok(
-        found.value.flatMap((item) => {
-          const subscription = textAt(item, "subscriptionId");
-          if (subscription === undefined) return [];
-          const label = `${textAt(item, "displayName") ?? "Subscription"} (${subscription})`;
-          return [{ label, source: `azure/${subscription}`, values: { subscription } }];
-        }),
-      );
+      const { items, cut } = found.value;
+      const scopes = items.flatMap((item) => {
+        const subscription = textAt(item, "subscriptionId");
+        if (subscription === undefined) return [];
+        const label = `${textAt(item, "displayName") ?? "Subscription"} (${subscription})`;
+        return [{ label, source: `azure/${subscription}`, values: { subscription } }];
+      });
+      return ok({ scopes, cut });
     },
     document: (read, { values, source }, range) =>
       cloudDocument(ask, read, { ...range, scope: values }, { provider: "Azure", source }),

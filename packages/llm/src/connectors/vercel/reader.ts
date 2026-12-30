@@ -42,13 +42,15 @@ export function vercelReader({ key, signal }: CloudReaderOptions): CloudReader {
       const named = await teams();
       if (!named.ok) return named;
       const scopes: CloudScope[] = [];
+      let cut = false;
       for (const { id, slug } of named.value) {
         const source = `vercel.com/${slug}`;
         const values = { teamId: id };
         scopes.push({ label: `${slug}, every project`, source, values });
         const projects = await listAll(ask, VERCEL_PROJECTS, values);
         if (!projects.ok) return projects;
-        for (const project of projects.value) {
+        cut ||= projects.value.cut;
+        for (const project of projects.value.items) {
           const name = textAt(project, "name");
           const projectId = textAt(project, "id");
           if (name === undefined || projectId === undefined) continue;
@@ -59,7 +61,7 @@ export function vercelReader({ key, signal }: CloudReaderOptions): CloudReader {
           });
         }
       }
-      return ok(scopes);
+      return ok({ scopes, cut });
     },
     document: (read, { values, source }, range) =>
       cloudDocument(ask, read, { ...range, scope: values }, { provider: "Vercel", source }),

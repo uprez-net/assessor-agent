@@ -4,9 +4,9 @@ import type { Environment } from "#src/api-key-lookup.ts";
 const PROXY_VARIABLES = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] as const;
 const NO_PROXY = "NO_PROXY";
 
-/** The non-empty values of `name` and its lowercase twin. */
+/** The non-empty values of `name` and its lowercase twin, which Bun reads first. */
 const valuesOf = (env: Environment, name: string): string[] =>
-  [name, name.toLowerCase()]
+  [name.toLowerCase(), name]
     .map((key) => (Object.hasOwn(env, key) ? env[key] : undefined))
     .filter((value): value is string => value !== undefined && value.trim() !== "");
 
@@ -33,14 +33,19 @@ export function proxyApplies(address: string, env: Environment): boolean {
 /**
  * The proxy a connector's request to `host` may go through, as the assessor is told and the record
  * keeps (decision 0015): its host alone, never a user name or password, and whether extra
- * certificates are trusted, with which a proxy can read what passes. Undefined for no proxy.
+ * certificates are trusted, with which a proxy can read what passes. Undefined for no proxy. It
+ * reads the variables as Bun does: the lowercase name first, one `no_proxy` list, and an
+ * `ALL_PROXY` of another kind, such as `socks5://`, left alone.
  */
 export function connectorProxy(host: string, env: Environment): string | undefined {
-  const set = [...valuesOf(env, "HTTPS_PROXY"), ...valuesOf(env, "ALL_PROXY")][0];
+  const [forAll] = valuesOf(env, "ALL_PROXY");
+  const usable = forAll !== undefined && /^(?:https?:\/\/|(?!.*:\/\/))/i.test(forAll);
+  const set = valuesOf(env, "HTTPS_PROXY")[0] ?? (usable ? forAll : undefined);
   if (set === undefined) return undefined;
-  const lists = valuesOf(env, NO_PROXY).flatMap((list) => list.split(","));
-  const exempted = lists
-    .map((entry) => entry.trim().replace(/^\*?\./, ""))
+  const exempted = (valuesOf(env, NO_PROXY)[0] ?? "")
+    .toLowerCase()
+    .split(/[,\s]+/)
+    .map((entry) => entry.replace(/^\*?\./, "").replace(/:443$/, ""))
     .some(
       (entry) => entry === "*" || (entry !== "" && (entry === host || host.endsWith(`.${entry}`))),
     );

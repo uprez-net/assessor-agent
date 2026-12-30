@@ -29,8 +29,13 @@ export function EvidenceScreen() {
   const [detail, setDetail] = useState<GuiEventOf<"evidenceDetail"> | null>(null);
   const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
   const [now, setNow] = useState(Date.now());
+  const newest = useRef(0);
   const load = useCallback(async () => {
+    newest.current += 1;
+    const mine = newest.current;
     const reply = await app.request({ request: "evidence.list" });
+    // Work that starts or ends asks again: only the newest answer is the library as it is now.
+    if (mine !== newest.current) return;
     setErrors(reply.errors);
     const found = eventOf(reply, "evidence");
     if (found === undefined) return;
@@ -44,6 +49,12 @@ export function EvidenceScreen() {
   useEffect(() => {
     void load();
   }, [load, workId]);
+  useEffect(
+    () => () => {
+      newest.current += 1;
+    },
+    [],
+  );
   useEffect(() => {
     if (work === undefined) return;
     const timer = setInterval(() => setNow(Date.now()), 1_000);

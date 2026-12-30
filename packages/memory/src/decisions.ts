@@ -1,6 +1,7 @@
 import {
   type AssessmentOutcome,
   aaError,
+  createLimiter,
   currentProposals,
   Decision,
   type DecisionAction,
@@ -12,6 +13,7 @@ import {
   type Proposal,
   type ProposalId,
   type Result,
+  sharedPer,
 } from "@aa/core";
 import {
   DECISIONS_TABLE,
@@ -27,6 +29,16 @@ import { decisionMemory, type MemoryContext, memoryAdded, prepareMemoryItem } fr
  * control's outcome. Only the assessor's own actions call it (the review screen, through the CLI
  * wiring); the agent's tools are read-only and the loop records proposals, never decisions.
  */
+
+/**
+ * One turn at a time per engagement for storing a proposal and for recording a decision, so none
+ * is stored between the check that a proposal is current and the decision on it (#302).
+ */
+const proposalTurns = sharedPer<EngagementStore, ReturnType<typeof createLimiter>>(createLimiter);
+
+/** Stores a proposal the agent made; never while a decision is being recorded. */
+export const recordProposal = (store: EngagementStore, proposal: Proposal) =>
+  proposalTurns(store).run(() => store.insert(PROPOSALS_TABLE, proposal));
 
 /** What the assessor did on one control, as the review screen hands it over. */
 export interface AssessorAction {
@@ -116,7 +128,13 @@ function outcomeOf(
  * (FR-31). `decision.recorded` and `memory.added` are audited first, then both rows are stored in
  * one transaction: both or neither. Nothing is changed on a refusal.
  */
-export async function recordDecision(
+export const recordDecision = (
+  context: MemoryContext,
+  input: AssessorAction,
+): Promise<Result<RecordedDecision>> =>
+  proposalTurns(context.store).run(() => decide(context, input));
+
+async function decide(
   context: MemoryContext,
   input: AssessorAction,
 ): Promise<Result<RecordedDecision>> {

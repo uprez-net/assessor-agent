@@ -40,9 +40,9 @@ const REPLIES: Record<string, (asked: Asked) => object> = {
     ],
   }),
 };
-const play = () =>
+const play = (replaced: typeof REPLIES = {}) =>
   provider((asked) => {
-    const reply = REPLIES[asked.url.pathname];
+    const reply = { ...REPLIES, ...replaced }[asked.url.pathname];
     return reply === undefined ? undefined : Response.json(reply(asked));
   });
 const reader = () => azureReader(optionsFor(`${TENANT}:${APP}:${SECRET}`));
@@ -51,7 +51,7 @@ describe("the Azure reader", () => {
   test("signs in as the application, and offers its subscriptions", async () => {
     const requests = play();
     expect(unwrapped(await reader().account())).toBe(APP);
-    expect(unwrapped(await reader().scopes())).toEqual([SCOPE]);
+    expect(unwrapped(await reader().scopes())).toEqual({ scopes: [SCOPE], cut: false });
     const [signIn, , listing] = requests;
     expect(signIn?.url.host).toBe("login.microsoftonline.com");
     expect(Object.fromEntries(new URLSearchParams(signIn?.body))).toEqual({
@@ -80,6 +80,14 @@ describe("the Azure reader", () => {
     expect(nextPage({})).toBeUndefined();
     expect(nextPage({ nextLink: "https://management.azure.com/x?$skip=5" })).toBe("unreachable");
     expect(nextPage({ nextLink: "not an address" })).toBe("unreachable");
+  });
+
+  test("a list of subscriptions that cannot be read to its end says so", async () => {
+    const nextLink = "https://management.azure.com/subscriptions?$skip=5";
+    play({ "/subscriptions": () => ({ value: [{ subscriptionId: "sub-1" }], nextLink }) });
+    const { scopes, cut } = unwrapped(await reader().scopes());
+    expect(scopes).toHaveLength(1);
+    expect(cut).toBe(true);
   });
 
   test("the activity log is asked for by time", async () => {

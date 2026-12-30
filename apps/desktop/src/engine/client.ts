@@ -124,7 +124,10 @@ export class EngineClient {
     });
   }
 
-  /** Sends every waiting request that conflicts with no short job in hand, oldest first. */
+  /**
+   * Sends every waiting request that conflicts with no short job in hand, oldest first; one that
+   * conflicts with an older request still waiting stays behind it.
+   */
   #sendWaiting(): void {
     const waiting = this.#waiting;
     this.#waiting = [];
@@ -132,7 +135,8 @@ export class EngineClient {
       const held = [...this.#pending.values()].some(
         ({ job }) => job !== null && !openEnded(job) && jobsConflict(job, one.job),
       );
-      if (held) this.#waiting.push(one);
+      const behind = this.#waiting.some((older) => jobsConflict(older.job, one.job));
+      if (held || behind) this.#waiting.push(one);
       else void this.#send(one.request, one.job).then(one.resolve);
     }
   }

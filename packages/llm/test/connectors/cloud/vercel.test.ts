@@ -25,11 +25,11 @@ const REPLIES: Record<string, (asked: Asked) => unknown> = {
     ],
   }),
   "/v10/projects/prj_2/env": () => ({ envs: [] }),
-  // 150 events, of which those numbered 40 to 59 share one millisecond.
+  // 150 events, of which those numbered 90 to 109 share one millisecond, over the end of a page.
   "/v3/events": ({ url }) => ({
     events: Array.from({ length: 150 }, (_, n) => ({
       id: `e${n}`,
-      createdAt: n >= 40 && n < 60 ? 960 : 1_000 - n,
+      createdAt: n >= 90 && n < 110 ? 900 : 1_000 - n,
       type: "login",
       user: { username: "ana" },
     }))
@@ -54,7 +54,9 @@ describe("the Vercel reader", () => {
   test("offers the team and each of its projects", async () => {
     const requests = play();
     expect(unwrapped(await reader().account())).toBe("synthetic");
-    expect(unwrapped(await reader().scopes())).toEqual([
+    const { scopes, cut } = unwrapped(await reader().scopes());
+    expect(cut).toBe(false);
+    expect(scopes).toEqual([
       TEAM,
       {
         label: "synthetic, only api",

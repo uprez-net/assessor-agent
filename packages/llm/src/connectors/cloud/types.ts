@@ -19,6 +19,12 @@ export interface CloudScope {
   readonly values: Readonly<Record<string, string>>;
 }
 
+/** What a key can read from, and whether the provider had more than was listed. */
+export interface CloudScopes {
+  readonly scopes: readonly CloudScope[];
+  readonly cut: boolean;
+}
+
 /** What a read's values may depend on. */
 export interface ReadAt extends TimeRange {
   /** The values of the scope that was picked, such as its project id. */
@@ -73,7 +79,7 @@ export interface CloudDocument {
 export interface CloudReader {
   /** Whose key it is; a key known to reach further than it must is refused. */
   account(): Promise<Result<string>>;
-  scopes(): Promise<Result<readonly CloudScope[]>>;
+  scopes(): Promise<Result<CloudScopes>>;
   readonly reads: readonly CloudRead[];
   document(read: CloudRead, scope: CloudScope, range: TimeRange): Promise<Result<CloudDocument>>;
 }

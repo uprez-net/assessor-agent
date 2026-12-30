@@ -25,12 +25,27 @@ const TOPIC =
 export const NOT_OURS =
   /^(?:node_modules|vendor|third[-_]?party|dist|build|out|target|\.git|__tests__|tests?|fixtures|examples?|site-packages)$/i;
 
+/** Other files that are evidence rather than code: an email, a log, a picture of a screen. */
+const OTHER_EVIDENCE = /\.(?:eml|msg|log|png|jpe?g|gif|tiff?)$/i;
+
+const isKnownName = (name: string) =>
+  KNOWN_NAME.test(name) && (DOCUMENT.test(name) || !name.includes("."));
+
+/**
+ * Whether a file named by the assessor may be taken. Only kinds known to be documents are, so
+ * source code in any language, settings, and archives that may hold them are not.
+ */
+export function mayBeCollected(path: string): boolean {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return DOCUMENT.test(name) || OTHER_EVIDENCE.test(name) || isKnownName(name);
+}
+
 function isDocument({ path, sizeBytes }: RepositoryFile): boolean {
   if (sizeBytes === 0 || sizeBytes > MAX_DOCUMENT_BYTES) return false;
   const folders = path.split("/");
   const name = folders.pop() ?? "";
   if (folders.some((folder) => NOT_OURS.test(folder))) return false;
-  if (KNOWN_NAME.test(name) && (DOCUMENT.test(name) || !name.includes("."))) return true;
+  if (isKnownName(name)) return true;
   return DOCUMENT.test(name) && (folders.some((f) => DOCUMENT_FOLDER.test(f)) || TOPIC.test(name));
 }
 

@@ -181,8 +181,14 @@ describe("a connector's request", () => {
   test("a silent provider and a stop both end it", async () => {
     provider(() => new Promise<Response>(() => undefined));
     expect((await errorOf(get({ silenceMs: 50 }))).code).toBe("INTERNAL_CONNECTOR_FAILED");
+    const sent = Promise.withResolvers<void>();
+    provider(() => {
+      sent.resolve();
+      return new Promise<Response>(() => undefined);
+    });
     const stop = new AbortController();
     const running = errorOf(get({ signal: stop.signal }));
+    await sent.promise;
     stop.abort();
     expect((await running).code).toBe("USER_CANCELLED");
   });

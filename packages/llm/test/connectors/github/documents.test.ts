@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { documentsIn, groupsOf } from "#src/connectors/github/documents.ts";
+import { documentsIn, groupsOf, mayBeCollected } from "#src/connectors/github/documents.ts";
 import { MAX_DOCUMENT_BYTES } from "#src/connectors/github/table.ts";
 
 const file = (path: string, sizeBytes = 10) => ({ path, blob: "c".repeat(40), sizeBytes });
@@ -35,6 +35,16 @@ describe("which files of a repository are documents", () => {
       ".env",
     ];
     expect(suggested(...paths)).toEqual([]);
+  });
+
+  test("a path the assessor types is taken only for a document, whatever the language", () => {
+    const taken = ["infra/notes.txt", "a/LOGIN.PNG", "SECURITY", "mail/approval.eml", "x.docx"];
+    const refused = [
+      ...["src/auth.ts", "a.py", "a.zig", "a.unheardof", "Makefile", "Dockerfile", "readme.py"],
+      ...[".env", "settings.yaml", "package.json", "main.tf", "src.zip", "docs/", ""],
+    ];
+    expect(taken.filter(mayBeCollected)).toEqual(taken);
+    expect(refused.filter(mayBeCollected)).toEqual([]);
   });
 
   test("an empty file or one over the limit is not", () => {

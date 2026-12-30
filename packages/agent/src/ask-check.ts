@@ -2,7 +2,6 @@ import {
   type AnswerPart,
   type AnswerPartDraft,
   type AskWithheldReason,
-  type EvidenceFileId,
   evidenceLocation,
   ok,
   type PlainDate,
@@ -11,12 +10,13 @@ import {
 import { type GuardEvidence, screenText } from "@aa/guards";
 import { type AskSpan, checkSpanCitations } from "#src/ask-spans.ts";
 import { checkPolicyReview } from "#src/policy-review.ts";
+import type { FilePaths } from "#src/sources.ts";
 
 /** What checking needs besides the parts: the evidence, the spans sent, the question and cutoff. */
 export interface CheckContext {
   readonly evidence: GuardEvidence;
   readonly spans: ReadonlyMap<string, AskSpan>;
-  readonly paths: ReadonlyMap<EvidenceFileId, string>;
+  readonly paths: FilePaths;
   /** The question, with the one before it for a follow-up: what the review trigger reads. */
   readonly question: string;
   readonly asOf: PlainDate | undefined;

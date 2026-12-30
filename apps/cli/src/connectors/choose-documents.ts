@@ -4,6 +4,7 @@ import {
   type DocumentGroup,
   groupsOf,
   MAX_PROFILED_FILES,
+  mayBeCollected,
   type RepositoryFile,
 } from "@aa/llm";
 import { shown } from "#src/output.ts";
@@ -36,6 +37,8 @@ export interface ChosenDocuments {
  */
 export interface DocumentForm {
   readonly fields: readonly FieldSpec[];
+  /** How many of the suggested documents have no switch, because the form has no room for them. */
+  readonly unlisted: number;
   /** What the filled form asks for, or what is wrong with it, in words. */
   chosen(values: FieldValues): ChosenDocuments | string;
 }
@@ -53,7 +56,9 @@ export function documentForm(
   const code = codeFilesIn(files).length;
   // The security profile is a document too, so a folder's part leaves room for it.
   const most = MAX_COLLECTED_DOCUMENTS - (code === 0 ? 0 : 1);
-  const groups = groupsOf(suggested, MAX_GROUPS, most).slice(0, MAX_SWITCHES);
+  const all = groupsOf(suggested, MAX_GROUPS, most);
+  const groups = all.slice(0, MAX_SWITCHES);
+  const unlisted = all.slice(MAX_SWITCHES).reduce((sum, group) => sum + group.files.length, 0);
   let total = 0;
   const switches = groups.map((group, index): FieldSpec => {
     total += group.files.length;
@@ -70,7 +75,7 @@ export function documentForm(
   const other: FieldSpec = {
     kind: "text",
     name: OTHER_PATHS,
-    label: "Other files, separated by commas",
+    label: "Other documents, separated by commas",
     placeholder: "infra/README.md, ops/restore.txt",
     hint: "paths in the repository, for a document not listed here",
     ...(typeof typed === "string" && { initial: typed }),
@@ -85,6 +90,7 @@ export function documentForm(
     initial: before === undefined || before[PROFILE] === true,
   };
   return {
+    unlisted,
     fields: [...switches, ...(code === 0 ? [] : [profile]), other],
     chosen(values) {
       const picked = new Set(
@@ -94,6 +100,8 @@ export function documentForm(
       for (const path of typedPaths.map((text) => text.trim()).filter((text) => text !== "")) {
         const found = files.find((file) => file.path === path);
         if (found === undefined) return `The repository has no file ${cut(shown(path))}.`;
+        if (!mayBeCollected(path))
+          return `${cut(shown(path))} is not a document. Source code and settings are not collected.`;
         picked.add(found);
       }
       const withProfile = code > 0 && values[PROFILE] === true;

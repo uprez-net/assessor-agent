@@ -56,7 +56,7 @@ function previewText(
 ): string {
   return [
     suggested === 0
-      ? "No documents were found by name. Type the paths of the files you want."
+      ? "No documents were found by name. Type the paths of the documents you want."
       : `${suggested} of ${files.length} files look like documents. Switch off what you do not need.`,
     `Branch ${shown(branch)} at commit ${commit.slice(0, 12)}.`,
     truncated ? "GitHub listed only part of this repository: it has too many files." : "",
@@ -66,6 +66,11 @@ function previewText(
     .filter((line) => line !== "")
     .join(" ");
 }
+
+const unlistedText = (unlisted: number) =>
+  unlisted === 0
+    ? ""
+    : ` ${unlisted} more look like documents but do not fit in this list: type the paths of those you need.`;
 
 /** The documents to import, chosen from the list; asked again when the choice cannot be taken. */
 async function chooseDocuments(
@@ -82,7 +87,7 @@ async function chooseDocuments(
     const filled = await store.ask({
       kind: "form",
       title: `Documents in ${repository}`,
-      message: `${problem}${preview}`,
+      message: `${problem}${preview}${unlistedText(form.unlisted)}`,
       fields: form.fields,
       submitLabel: "Import",
     });
@@ -107,7 +112,7 @@ export async function importFromGithub(
   const proxy = connectorProxy(GITHUB_HOST, context.deps.env);
   const stop = (error: Parameters<typeof showError>[2]) =>
     error === CANCELLED ? undefined : showError(context, TITLE, error);
-  const signedIn = await signIn<GithubReader, GithubRepository>(
+  const signedIn = await signIn<GithubReader, readonly GithubRepository[]>(
     context,
     engagement,
     {

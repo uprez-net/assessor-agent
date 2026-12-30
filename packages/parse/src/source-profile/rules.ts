@@ -56,7 +56,7 @@ export const PROFILE_RULES: readonly ProfileRule[] = [
   {
     topic: "Encryption",
     shows: "checking of TLS certificates is switched off",
-    line: /(?:rejectUnauthorized\s*[:=]\s*false|verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED|curl\s+(?:-k|--insecure)\b)/,
+    line: /(?:rejectUnauthorized\s*[:=]\s*false|verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED["'\]]{0,2}\s{0,9}[:= ]\s{0,9}["']?0(?![\w.])|curl\s+(?:-k|--insecure)\b)/,
   },
   {
     topic: "Encryption",

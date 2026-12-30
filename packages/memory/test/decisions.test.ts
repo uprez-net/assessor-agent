@@ -11,7 +11,7 @@ import {
 } from "@aa/core";
 import { DECISIONS_TABLE, PROPOSALS_TABLE } from "@aa/store";
 import { errorCode, scanForCanaries, unwrap } from "@aa/store/testing";
-import { listDecisions, listMemory, recordDecision } from "#src/index.ts";
+import { listDecisions, listMemory, recordDecision, recordProposal } from "#src/index.ts";
 import { memoryWorld } from "./support.ts";
 
 /** Synthetic proposals and reasons only (guardrail 6). */
@@ -105,6 +105,27 @@ describe("recordDecision (P5-T5, FR-30, FR-31)", () => {
     expect(unwrap(await listDecisions(store))).toEqual([]);
     const { decision } = unwrap(await recordDecision(context, { ...accept, proposalId: newer.id }));
     expect(decision.outcome).toBe("Ineffective");
+  });
+
+  test("a proposal made while a decision is recorded is stored after it, not under it", async () => {
+    const { context, store, proposal: old } = await withProposal();
+    const newer = proposal({ outcome: "Ineffective" });
+    let made: ReturnType<typeof recordProposal> | undefined;
+    const during: string[] = [];
+    const audit: typeof context.audit = async (event) => {
+      made ??= recordProposal(store, newer);
+      await Promise.race([made, Bun.sleep(50)]);
+      during.push(...unwrap(await store.list(PROPOSALS_TABLE)).map(({ id }) => id));
+      return context.audit(event);
+    };
+    const accept = { ismId: old.ismId, assessor: ASSESSOR, action: "accept" } as const;
+    unwrap(await recordDecision({ ...context, audit }, { ...accept, proposalId: old.id }));
+    expect(new Set(during)).toEqual(new Set([old.id]));
+    expect((await made)?.ok).toBe(true);
+    expect(unwrap(await store.list(PROPOSALS_TABLE))).toHaveLength(2);
+    expect(errorCode(await recordDecision(context, { ...accept, proposalId: old.id }))).toBe(
+      "USER_CONFLICT",
+    );
   });
 
   test("a newer proposal with no outcome replaces the one before it, unless it failed", async () => {

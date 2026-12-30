@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { createLimiter } from "@aa/core";
-import { cancellableSleep } from "#src/call.ts";
+import { createLimiter, type Limiter } from "@aa/core";
 import { setup, USER } from "./client-fixture.ts";
 import { completion, localEndpoint, status } from "./mock-server.ts";
 
 /** Clients that share one queue of requests, as those of one engagement do (SR-9, #302). */
 const slow = () => Bun.sleep(60).then(() => completion("ok")(new Request("http://x")));
+
+/** Waits until `ready`, for five seconds at most. */
+async function until(ready: () => boolean): Promise<void> {
+  for (let tries = 0; !ready() && tries < 500; tries += 1) await Bun.sleep(10);
+  expect(ready()).toBe(true);
+}
 
 describe("clients sharing a queue", () => {
   test("the wait before a retry holds up no other client's call", async () => {
@@ -34,14 +39,26 @@ describe("clients sharing a queue", () => {
     const busy = setup({ limiter });
     busy.server.script((request) => gate.promise.then(() => completion("ok")(request)));
     const running = busy.client.chat({ messages: USER });
-    const other = setup({ limiter });
+    const queued = Promise.withResolvers<void>();
+    const seen: Limiter = {
+      run: (task, options) => {
+        queued.resolve();
+        return limiter.run(task, options);
+      },
+    };
+    const other = setup({ limiter: seen });
     const stop = new AbortController();
     const waiting = other.client.chat({ messages: USER, signal: stop.signal });
-    await cancellableSleep(20, undefined);
+    await queued.promise;
+    const waitedMs = 300;
+    await Bun.sleep(waitedMs);
     stop.abort();
     expect(await waiting).toMatchObject({ ok: false, error: { code: "USER_CANCELLED" } });
     expect(other.server.requests).toHaveLength(0);
-    expect(other.audit.events[0]?.payload).toMatchObject({ attempts: 0, outcome: "cancelled" });
+    const audited = other.audit.events[0]?.payload;
+    expect(audited).toMatchObject({ attempts: 0, outcome: "cancelled" });
+    // The wait for its turn is no part of how long the call took.
+    expect((audited as { durationMs: number }).durationMs).toBeLessThan(waitedMs);
     gate.resolve();
     expect((await running).ok).toBe(true);
   });
@@ -61,7 +78,7 @@ describe("clients sharing a queue", () => {
       stopped.client.embed({ texts: ["Synthetic text."] }),
     ];
     const running = other.client.chat({ messages: USER });
-    await cancellableSleep(20, undefined);
+    await until(() => stopped.server.requests.length === 2 && other.server.requests.length === 1);
     stop.abort();
     for (const reply of await Promise.all(cancelled)) {
       expect(reply).toMatchObject({ ok: false, error: { code: "USER_CANCELLED" } });

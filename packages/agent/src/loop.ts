@@ -24,7 +24,7 @@ import {
 import { PROPOSE_PROMPT } from "#src/prompts.ts";
 import { type Proposed, proposeAndVerify } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
-import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts";
+import { type AgentSources, findingsFor, pathsOf, placedSpanData } from "#src/sources.ts";
 import { memoryData, toolBox } from "#src/tools.ts";
 
 /**
@@ -140,7 +140,7 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
 
   const sent = sentTracker(PROPOSE_PROMPT.version);
   sent.add(chunks, memory.value);
-  const paths = new Map(sources.files.map((file) => [file.id, file.originalPath]));
+  const paths = pathsOf(sources);
   const tools =
     loop.tools === false ? undefined : toolBox({ sources, control, paths }, sent, audit);
   const proposed = await proposeAndVerify(

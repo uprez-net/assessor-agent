@@ -77,10 +77,10 @@ describe("the Google Cloud reader", () => {
     const [header, claims, signature = ""] = assertionIn(requests[0]?.body ?? "").split(".");
     const signed = Uint8Array.fromBase64(signature, { alphabet: "base64url" });
     expect(new TextDecoder().decode(signed)).toBe(`${header}.${claims}`);
-    expect(unwrapped(await reader().scopes())).toEqual([
-      SCOPE,
-      { label: "two", source: "google-cloud/two", values: { project: "two" } },
-    ]);
+    expect(unwrapped(await reader().scopes())).toEqual({
+      scopes: [SCOPE, { label: "two", source: "google-cloud/two", values: { project: "two" } }],
+      cut: false,
+    });
     // The private key itself is sent nowhere.
     expect(requests.map(({ body }) => body).join()).not.toContain("QUJD");
   });

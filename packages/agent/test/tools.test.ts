@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AgentToolName, MAX_TOOL_CALLS, PromptVersion } from "@aa/core";
-import { AGENT_TOOLS, sentTracker, toolBox } from "#src/index.ts";
+import { AGENT_TOOLS, type AgentSources, sentTracker, toolBox } from "#src/index.ts";
+import { pathsOf } from "#src/sources.ts";
 import {
   CONFIG,
   CONTROL,
@@ -50,6 +51,31 @@ describe("the read-only tool registry", () => {
       error: expect.any(String),
     });
     expect(sent.context().chunkIds).toEqual([CONFIG.id, POLICY.id]);
+  });
+
+  test("a file stored since the run began is named in the spans found in it (#302)", async () => {
+    const { sources } = fixtureSources();
+    let files: AgentSources["files"] = [];
+    const growing = {
+      evidence: sources.evidence,
+      search: sources.search,
+      control: sources.control,
+    };
+    const live: AgentSources = {
+      ...growing,
+      findings: sources.findings,
+      memory: sources.memory,
+      get files() {
+        return files;
+      },
+    };
+    const sent = sentTracker(PromptVersion.parse("propose@1"));
+    const { log } = memoryLog();
+    const scope = { sources: live, control: CONTROL, paths: pathsOf(live) };
+    const tools = toolBox(scope, sent, log.append.bind(null, "agent"));
+    files = [FILE];
+    const answer = await tools.call(toolCall("search_evidence", { query: "lock", limit: 1 }));
+    expect(answer.ok && JSON.parse(answer.value).spans[0].file).toBe(FILE.originalPath);
   });
 
   test("list_files, get_control, get_rule_results and get_memory read the sources", async () => {

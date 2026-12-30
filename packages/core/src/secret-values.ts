@@ -67,9 +67,16 @@ const PLACEHOLDER =
 /** A length or a period, such as `14-character`: what a policy says of passwords. */
 const MEASURE =
   /^\d{1,4}[-\s]?(?:digit|char|character|letter|word|bit|byte|second|minute|hour|day|week|month|year|factor|attempt|time)s?(?:[-\s][a-z]+)*$/i;
-/** Two words joined, such as `FIDO2/WebAuthn` or `hardware-backed`. */
-const WORD = String.raw`(?:[A-Z]?[a-z]+|[A-Z][a-z]+[A-Z][a-z]+|[A-Z]{2,6}\d?)`;
-const JOINED_WORDS = new RegExp(`^${WORD}[-/]${WORD}$`);
+/**
+ * Two words that say what kind of token or password it is, such as `FIDO2/WebAuthn` or
+ * `hardware-backed`. Only words of these lists: any other pair, such as `Correct-Horse`, may be
+ * the password itself.
+ */
+const METHOD =
+  "(?:FIDO2?|WebAuthn|U2F|TOTP|HOTP|OTP|SMS|MFA|SSO|SAML|OAuth2?|OIDC|JWT|PKI|PIV|HSM|TPM|YubiKey)";
+const JOINED_WORDS = new RegExp(
+  `^(?:${METHOD}[-/]${METHOD}|[A-Za-z]?[a-z]+-(?:backed|based|bound|resistant|protected|managed|generated|issued|specific|signed|encrypted|hashed|lived|only|enabled))$`,
+);
 /** A quoted sentence of five words or more. */
 const SENTENCE = /^(?:(?:[A-Za-z]+|\d{1,4})[,.]?\s+){4,}(?:[A-Za-z]+|\d{1,4})[,.]?$/;
 

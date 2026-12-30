@@ -65,8 +65,9 @@ describe("the AWS reader", () => {
   test("names the account, and offers its Regions with Australia's first", async () => {
     const requests = play();
     expect(unwrapped(await reader().account())).toBe("000000000000");
-    const scopes = unwrapped(await reader().scopes());
+    const { scopes, cut } = unwrapped(await reader().scopes());
     expect(scopes[0]).toEqual(SCOPE);
+    expect(cut).toBe(false);
     expect(requests[0]).toMatchObject({
       method: "POST",
       body: "Action=GetCallerIdentity&Version=2011-06-15",
@@ -81,11 +82,15 @@ describe("the AWS reader", () => {
 
   test("offers only the Regions the account has on, or all when it may not ask", async () => {
     play();
-    const named = async () =>
-      unwrapped(await reader().scopes()).map(({ values }) => values.region ?? "");
-    expect(await named()).toEqual(["ap-southeast-2", "us-east-1"]);
+    const labels = async () => unwrapped(await reader().scopes()).scopes.map(({ label }) => label);
+    const listed = await labels();
+    expect(listed).toHaveLength(2);
+    expect(listed.join()).not.toContain("may not be switched on");
     play({ DescribeRegions: () => new Response("UnauthorizedOperation", { status: 403 }) });
-    expect(await named()).toContain("ap-southeast-4");
+    const [home = "", ...others] = await labels();
+    expect(home).toBe(SCOPE.label);
+    expect(others.join()).toContain("(ap-southeast-4)");
+    for (const label of others) expect(label).toEndWith(", may not be switched on");
   });
 
   test("a database names the logs it sends", async () => {
@@ -158,6 +163,21 @@ describe("the AWS reader", () => {
     play({ GetCallerIdentity: () => new Response(JSON.stringify({ __type: code }), { status }) });
     const refused = await reader().account();
     expect(refused.ok ? "" : refused.error.code).toBe(expected as never);
+  });
+
+  test("a Region that is not switched on is no fault of the key, and a bad key still is", async () => {
+    const off = () => new Response("AuthFailure", { status: 401 });
+    const [read] = reader().reads.filter(({ path }) => path === "logging/changes.txt");
+    if (read === undefined) throw new Error("no such read");
+    const refusedIn = async (region: string) => {
+      const refused = await reader().document(read, { ...SCOPE, values: { region } }, RANGE);
+      return refused.ok ? "" : refused.error.code;
+    };
+    play({ LookupEvents: off });
+    expect(await refusedIn("ap-southeast-4")).toBe("USER_ACCESS_REFUSED");
+    expect(await refusedIn("ap-southeast-2")).toBe("USER_KEY_REFUSED");
+    play({ LookupEvents: off, GetCallerIdentity: off });
+    expect(await refusedIn("ap-southeast-4")).toBe("USER_KEY_REFUSED");
   });
 
   test("a Region that is not on the list is never asked", async () => {

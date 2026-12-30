@@ -169,6 +169,9 @@ describe("the idle lock", () => {
     const before = rearmed();
     const rebuild = start("index-rebuild");
     await driver.next("done", (event) => event.requestId === rebuild);
+    // It ran: a request that is refused starts no work.
+    const started = driver.events.filter(({ event }) => event === "work");
+    expect(started).toContainEqual(expect.objectContaining({ requestId: rebuild }));
     expect(rearmed()).toBe(before);
   });
 

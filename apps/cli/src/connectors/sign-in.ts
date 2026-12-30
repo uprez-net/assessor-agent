@@ -13,7 +13,7 @@ import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { ActionContext } from "#src/tui/action.ts";
 
 /** One provider an import can sign in to, and what it can be about there. */
-export interface Provider<Reader, Scope> {
+export interface Provider<Reader, Scopes> {
   readonly connector: Connector;
   /** Where its requests go, as the consent names it. */
   readonly host: string;
@@ -23,14 +23,14 @@ export interface Provider<Reader, Scope> {
   readonly listing: string;
   readonly open: (key: ApiKey) => Reader;
   readonly accountOf: (reader: Reader) => Promise<Result<string>>;
-  readonly scopesOf: (reader: Reader) => Promise<Result<readonly Scope[]>>;
+  readonly scopesOf: (reader: Reader) => Promise<Result<Scopes>>;
 }
 
 /** A provider signed in to. */
-export interface SignedIn<Reader, Scope> {
+export interface SignedIn<Reader, Scopes> {
   readonly account: string;
   readonly reader: Reader;
-  readonly scopes: readonly Scope[];
+  readonly scopes: Scopes;
 }
 
 /**
@@ -38,18 +38,18 @@ export interface SignedIn<Reader, Scope> {
  * later, the assessor confirms again that this network is authorised before anything is asked for.
  * A saved key that no longer works can be replaced on the spot. Null when the assessor said no.
  */
-export async function signIn<Reader, Scope>(
+export async function signIn<Reader, Scopes>(
   context: ActionContext,
   engagement: OpenEngagement,
-  provider: Provider<Reader, Scope>,
+  provider: Provider<Reader, Scopes>,
   proxy: string | undefined,
-): Promise<Result<SignedIn<Reader, Scope> | null>> {
+): Promise<Result<SignedIn<Reader, Scopes> | null>> {
   const { connector, host, keyHelp, listing, open, accountOf, scopesOf } = provider;
   const { name } = CONNECTOR_INFO[connector];
   const list = async (
     connection: ConnectorConnected,
     checked: boolean,
-  ): Promise<Result<SignedIn<Reader, Scope>>> => {
+  ): Promise<Result<SignedIn<Reader, Scopes>>> => {
     const key = await connectorKey(engagement, connection, context.deps);
     if (!key.ok) return key;
     const reader = open(key.value);

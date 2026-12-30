@@ -187,7 +187,10 @@ async function attemptAll<T>(
         cancel: { signal: spec.signal, result: () => cancelled },
       },
     );
-    if (!started) return { result, attempts: attempts - 1, waitedMs };
+    if (!started) {
+      const queuedMs = performance.now() - asked;
+      return { result, attempts: attempts - 1, waitedMs: waitedMs + queuedMs };
+    }
     const again = !result.ok && result.error.retryable && attempts < tries && !spec.signal?.aborted;
     if (!again) return { result, attempts, waitedMs };
     const backoff = random() * baseDelayMs * 2 ** (attempts - 1);

@@ -16,6 +16,7 @@ export {
   listDecisions,
   type RecordedDecision,
   recordDecision,
+  recordProposal,
 } from "#src/decisions.ts";
 export {
   addMemoryItem,

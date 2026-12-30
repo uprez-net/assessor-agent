@@ -51,5 +51,9 @@ describe("AWS Signature Version 4, by AWS's own examples", () => {
     expect(headers.authorization).toContain(
       "SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token",
     );
+    // AWS publishes no such example: worked out apart from this code, by its written steps.
+    expect(signatureOf(headers)).toBe(
+      "8666df53b14aa5f728532ab66eb50a33c26cbdde82334a6c687dea4da59b2a62",
+    );
   });
 });

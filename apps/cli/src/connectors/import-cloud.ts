@@ -14,6 +14,7 @@ import {
   type CloudRead,
   type CloudReader,
   type CloudScope,
+  type CloudScopes,
   connectorProxy,
 } from "@aa/llm";
 import type { IngestSteps } from "#src/commands/ingest.ts";
@@ -69,18 +70,20 @@ const NO_SCOPES = aaError(
 
 /** The most that a list offers; past it, one can be typed. */
 const MAX_LISTED = 500;
+const NOT_ALL =
+  "The list is not complete: the provider has more than could be read. If what you need is missing, ask for a key to that alone.";
 const NOT_LISTED = aaError("USER_NOT_FOUND", "The key can read nothing with that id");
 
 async function chooseScope(
   { store }: ActionContext,
   connector: CloudConnector,
-  scopes: readonly CloudScope[],
+  { scopes, cut }: CloudScopes,
 ): Promise<Result<CloudScope>> {
   if (scopes.length === 0) return err(NO_SCOPES);
   const picked = await store.ask({
     kind: "select",
     title: SCOPE_WORDS[connector].which,
-    message: "One import is about one of these. You see what will be read before it starts.",
+    message: `One import is about one of these. You see what will be read before it starts.${cut ? ` ${NOT_ALL}` : ""}`,
     choices: scopes
       .slice(0, MAX_LISTED)
       .map(({ source, label }) => ({ value: source, label: shown(label) })),
@@ -174,7 +177,7 @@ export async function importFromCloud(
   const proxy = connectorProxy(example, deps.env);
   const stop = (error: Parameters<typeof showError>[2]) =>
     error === CANCELLED ? undefined : showError(context, title, error);
-  const signedIn = await signIn<CloudReader, CloudScope>(
+  const signedIn = await signIn<CloudReader, CloudScopes>(
     context,
     engagement,
     {

@@ -144,6 +144,21 @@ describe("buttons while a map runs", () => {
     expect(panel).toContain(RUNNING);
   });
 
+  test("a question waits for the answer before it, and says so", () => {
+    const { work, html } = openApp();
+    work(4, { ...SEARCH, title: "Answering from the evidence", turn: "ask" });
+    expect(html(<Conversation />)).toContain(
+      "&quot;Answering from the evidence&quot; is still running",
+    );
+  });
+
+  test("a second search is held without a word: the first is over before it is read", () => {
+    const { app, work } = openApp();
+    work(4, SEARCH);
+    const search = { lane: "beside", turn: "search" } as const;
+    expect(blockedBy(app.state.get().jobs, search)).toEqual({ why: null });
+  });
+
   test("a quick read turns nothing off", () => {
     const { transport, app } = openApp();
     const read = { event: "work", requestId: 9, title: "Listing", cancellable: false };

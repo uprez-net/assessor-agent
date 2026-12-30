@@ -21,6 +21,8 @@ const isRateLimit = (status: number, headers: Headers, body: string) =>
       headers.get("x-ratelimit-remaining") === "0" ||
       /\brate limit/i.test(body)));
 
+export const COLLECTION_STOPPED = aaError("USER_CANCELLED", "The collection was stopped");
+
 const rateLimited = (provider: string) =>
   aaError(
     "INTERNAL_CONNECTOR_LIMITED",
@@ -43,7 +45,7 @@ function problemsOf(
       "SECURITY_LIMIT_EXCEEDED",
       `${provider} sent more data than one reply may hold`,
     ),
-    cancelled: aaError("USER_CANCELLED", "The collection was stopped"),
+    cancelled: COLLECTION_STOPPED,
     status: (status, headers, body) => {
       const known = statuses[status];
       if (known !== undefined) return known;

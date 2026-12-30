@@ -5,7 +5,6 @@ import {
   type Chunk,
   ChunkId,
   type Control,
-  type EvidenceFileId,
   IsmId,
   type LlmTool,
   type LlmToolCall,
@@ -17,7 +16,7 @@ import {
 } from "@aa/core";
 import { z } from "zod";
 import type { Sent } from "#src/sent.ts";
-import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts";
+import { type AgentSources, type FilePaths, findingsFor, placedSpanData } from "#src/sources.ts";
 
 /**
  * The read-only tool registry (BUILD-SPEC, Agent loop and Tool rules): six tools the model may
@@ -30,7 +29,7 @@ import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts"
 export interface ToolScope {
   readonly sources: AgentSources;
   readonly control: Control;
-  readonly paths: ReadonlyMap<EvidenceFileId, string>;
+  readonly paths: FilePaths;
 }
 
 /** What a tool gives the model, and the chunks and memory items whose text that carries. */
