@@ -107,25 +107,22 @@ describe("recordDecision (P5-T5, FR-30, FR-31)", () => {
     expect(decision.outcome).toBe("Ineffective");
   });
 
-  test.each(["failed", "needs-assessor"] as const)(
-    "a %s proposal with no outcome made since does not replace a usable one",
-    async (status) => {
-      const { context, store, proposal: p } = await withProposal();
-      const empty = proposal({
-        status,
-        outcome: undefined,
-        rationale: undefined,
-        evidenceQuality: undefined,
-        citations: [],
-      });
-      unwrap(await store.insert(PROPOSALS_TABLE, empty));
-      const on = { ismId: p.ismId, assessor: ASSESSOR, action: "accept" } as const;
-      expect(errorCode(await recordDecision(context, { ...on, proposalId: empty.id }))).toBe(
-        "USER_INVALID_ARGUMENT",
-      );
-      unwrap(await recordDecision(context, { ...on, proposalId: p.id }));
-    },
-  );
+  test("a newer proposal with no outcome replaces the one before it, unless it failed", async () => {
+    const { context, store, proposal: p } = await withProposal();
+    const accept = {
+      ismId: p.ismId,
+      proposalId: p.id,
+      assessor: ASSESSOR,
+      action: "accept",
+    } as const;
+    const none = { outcome: undefined, evidenceQuality: undefined };
+    const failed = proposal({ ...none, status: "failed", rationale: undefined, citations: [] });
+    unwrap(await store.insert(PROPOSALS_TABLE, failed));
+    unwrap(await recordDecision(context, accept));
+    // Its rationale says why the older one may no longer stand, so the assessor must see it.
+    unwrap(await store.insert(PROPOSALS_TABLE, proposal({ ...none, status: "needs-assessor" })));
+    expect(errorCode(await recordDecision(context, accept))).toBe("USER_CONFLICT");
+  });
 
   test("an edit or a reject sets the assessor's outcome; the newest decision counts", async () => {
     const { context, store, proposal: p } = await withProposal();

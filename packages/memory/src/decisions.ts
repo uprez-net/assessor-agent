@@ -90,7 +90,7 @@ async function actedOn(
  * proposal from the assessor.
  */
 async function onCurrent(context: MemoryContext, input: AssessorAction): Promise<Result<void>> {
-  const all = await context.store.listFields(PROPOSALS_TABLE, ["id", "ismId", "outcome"]);
+  const all = await context.store.listFields(PROPOSALS_TABLE, ["id", "ismId", "status"]);
   if (!all.ok) return all;
   const current = currentProposals(all.value).find(({ ismId }) => ismId === input.ismId);
   return current?.id === input.proposalId ? ok(undefined) : err(NOT_CURRENT);
