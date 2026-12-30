@@ -29,6 +29,7 @@ export {
   type EvidenceParser,
   evidenceParser,
   FILE_PEAK_BYTES,
+  failureOf,
   INGEST_MEMORY_BYTES,
   INGEST_OUTPUT_BYTES,
   MAX_PARSE_WORKERS,

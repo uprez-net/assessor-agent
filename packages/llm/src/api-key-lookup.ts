@@ -132,15 +132,19 @@ export async function readStoredApiKey(
   return andThen(stored, (value) => (value === null ? ok(null) : ApiKey.from(value)));
 }
 
-/** A key the assessor gave for something other than a model: from its keychain entry or variable. */
+/**
+ * A key the assessor gave for something other than a model: from its keychain entry or variable,
+ * read by `keyFrom`, since a provider may give a key in more than one form.
+ */
 export async function readApiKey(
   source: Exclude<ApiKeySource, { from: "none" }>,
   entry: KeyStoreEntryName,
   deps: { readonly keyStore: KeyStorePort; readonly env: Environment },
+  keyFrom: (text: string) => Result<ApiKey>,
 ): Promise<Result<ApiKey>> {
-  if (source.from === "env") return readEnvironment(deps.env, source.variable);
+  if (source.from === "env") return readEnvironment(deps.env, source.variable, keyFrom);
   const stored = mapErr(await deps.keyStore.get(entry), withEnvHint);
-  return andThen(stored, (value) => (value === null ? err(NO_ENTRY) : ApiKey.from(value)));
+  return andThen(stored, (value) => (value === null ? err(NO_ENTRY) : keyFrom(value)));
 }
 
 async function readKeychain(keyStore: KeyStorePort, binding: KeyBinding): Promise<Result<ApiKey>> {
@@ -148,9 +152,13 @@ async function readKeychain(keyStore: KeyStorePort, binding: KeyBinding): Promis
   return andThen(stored, (key) => (key === null ? err(NO_STORED_KEY) : ok(key)));
 }
 
-export function readEnvironment(env: Environment, variable: string): Result<ApiKey> {
+export function readEnvironment(
+  env: Environment,
+  variable: string,
+  keyFrom: (text: string) => Result<ApiKey> = ApiKey.from,
+): Result<ApiKey> {
   const value = Object.hasOwn(env, variable) ? env[variable] : undefined;
-  return value === undefined || value === "" ? err(NO_ENV_KEY) : ApiKey.from(value);
+  return value === undefined || value === "" ? err(NO_ENV_KEY) : keyFrom(value);
 }
 
 /**

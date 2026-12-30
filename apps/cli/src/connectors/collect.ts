@@ -3,20 +3,14 @@ import {
   type CollectionFinished,
   CollectionId,
   type CollectionStarted,
+  type Connector,
   errorJson,
   type ImportReport,
   isCancelled,
   ok,
   type Result,
 } from "@aa/core";
-import { ingestCollected, type LeftOut, sandboxParser } from "@aa/ingest";
-import {
-  type GithubReader,
-  isLfsPointer,
-  type RepositoryFile,
-  type RepositoryName,
-  type RepositorySnapshot,
-} from "@aa/llm";
+import { type CollectedDocument, ingestCollected, sandboxParser } from "@aa/ingest";
 import { mediaTypeForName } from "@aa/parse";
 import { type IngestSteps, indexAndEmbed } from "#src/commands/ingest.ts";
 import { authorisedAsked } from "#src/connectors/connect.ts";
@@ -24,36 +18,30 @@ import { collectionRecord } from "#src/connectors/record.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
 
-/** The documents chosen from one repository, at the commit the assessor was shown. */
-export interface RepositoryChoice {
-  readonly repository: RepositoryName;
-  readonly snapshot: RepositorySnapshot;
-  readonly files: readonly RepositoryFile[];
+/** One document to collect: its path under the source, and how to read it into memory. */
+export interface PlannedDocument extends CollectedDocument {
+  /** What the record says of it beside its path, asked once it has been read. */
+  readonly note: () => string;
 }
 
-export interface CollectRequest extends RepositoryChoice, IngestSteps {
-  readonly reader: GithubReader;
+/** What one import collects, whichever provider it comes from. */
+export interface CollectionPlan {
+  readonly connector: Connector;
+  /** Where the store keeps it, such as `github.com/owner/repo`: the same at every import. */
+  readonly source: string;
+  /** The exact version collected, such as a commit, or the time it was read. */
+  readonly version: string;
+  /** Who supplied the evidence, as the store says it. */
+  readonly suppliedBy: string;
+  /** What the record says was and was not collected, in a sentence. */
+  readonly about: string;
+  /** What else the record says, one line each. */
+  readonly facts: readonly string[];
+  readonly documents: readonly PlannedDocument[];
+}
+
+export interface CollectRequest extends CollectionPlan, IngestSteps {
   readonly proxy: string | undefined;
-}
-
-/** Where the store keeps what came from `repository`: the same path at every commit. */
-export const sourceOf = (repository: RepositoryName): string => `github.com/${repository}`;
-
-/**
- * Reads one document, or says why it alone is left out. Any other failure, such as a revoked key,
- * ends the run. So does a document that is not found because the key lost the whole repository,
- * which GitHub answers in the same way.
- */
-async function readDocument(
-  { reader, repository }: CollectRequest,
-  file: RepositoryFile,
-): Promise<Result<Uint8Array | LeftOut>> {
-  const read = await reader.document(repository, file);
-  if (read.ok) return isLfsPointer(read.value) ? ok({ leftOut: "in_git_lfs" }) : read;
-  if (read.error.code === "SECURITY_LIMIT_EXCEEDED") return ok({ leftOut: "input_too_large" });
-  if (read.error.code !== "USER_NOT_FOUND") return read;
-  const reached = await reader.reach(repository);
-  return reached.ok ? ok({ leftOut: "unreadable" }) : reached;
 }
 
 /**
@@ -67,14 +55,13 @@ export async function collectDocuments(
   deps: CommandDeps,
   request: CollectRequest,
 ): Promise<Result<ImportReport>> {
-  const { repository, snapshot, files, proxy } = request;
-  const source = sourceOf(repository);
+  const { connector, source, version, documents, suppliedBy, proxy } = request;
   const started: CollectionStarted = {
     collectionId: CollectionId.generate(),
-    connector: "github",
+    connector,
     source,
-    version: snapshot.commit,
-    documents: files.map(({ path }) => path),
+    version,
+    documents: documents.map(({ path }) => path),
     authorised: authorisedAsked(opened),
     ...(proxy !== undefined && { proxy }),
   };
@@ -92,16 +79,16 @@ export async function collectDocuments(
     parse: sandboxParser({ command: deps.parseCommand }),
     claimMediaType: mediaTypeForName,
     clock: deps.clock,
-    suppliedBy: `GitHub ${repository} at commit ${snapshot.commit.slice(0, 12)}`,
+    suppliedBy,
   };
   const collected = await ingestCollected({
     ...run,
     signal: request.signal,
     onProgress: ({ done, total }) => request.onProgress(done, total),
-    documents: files.map((file) => ({
-      path: `${source}/${file.path}`,
+    documents: documents.map((document) => ({
+      path: `${source}/${document.path}`,
       read: async () => {
-        const read = await readDocument(request, file);
+        const read = await document.read();
         if (!read.ok) failure = read.error;
         return read;
       },

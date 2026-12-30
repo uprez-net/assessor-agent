@@ -1,4 +1,5 @@
-import { aaError, type ConnectorConnected, err, ok, type Result } from "@aa/core";
+import { aaError, err, ok, type Result } from "@aa/core";
+import { sandboxParser } from "@aa/ingest";
 import {
   connectorProxy,
   documentsIn,
@@ -10,10 +11,10 @@ import {
 } from "@aa/llm";
 import type { IngestSteps } from "#src/commands/ingest.ts";
 import { documentForm } from "#src/connectors/choose-documents.ts";
-import { collectDocuments, type RepositoryChoice } from "#src/connectors/collect.ts";
-import { confirmAuthorised, connect, connectorKey } from "#src/connectors/connect.ts";
+import { collectDocuments } from "#src/connectors/collect.ts";
 import { renderImportText } from "#src/connectors/render.ts";
-import type { OpenEngagement } from "#src/engagement/session.ts";
+import { type RepositoryChoice, repositoryPlan } from "#src/connectors/repository-plan.ts";
+import { signIn } from "#src/connectors/sign-in.ts";
 import { shown } from "#src/output.ts";
 import { CANCELLED } from "#src/prompt/prompter.ts";
 import { type ActionContext, report, showError } from "#src/tui/action.ts";
@@ -24,72 +25,8 @@ const NOT_A_REPOSITORY = aaError(
   "USER_INVALID_ARGUMENT",
   "Give the repository as owner/name, such as example/widgets",
 );
-const OTHER_ACCOUNT = aaError(
-  "USER_KEY_REFUSED",
-  "The key now belongs to another GitHub account than the one connected",
-);
 const KEY_HELP =
   "Make a fine-grained token on GitHub: Settings, Developer settings, Personal access tokens. Choose only the repositories in scope, give Contents read-only access and set an expiry date. aa cannot see what a fine-grained token may do, so check it there.";
-
-/** Connects the engagement to GitHub, or null when the assessor said no. */
-const connectGithub = (context: ActionContext, engagement: OpenEngagement, proxy?: string) =>
-  connect(engagement, context.deps, {
-    connector: "github",
-    host: GITHUB_HOST,
-    proxy,
-    keyHelp: KEY_HELP,
-    accountOf: (key) => context.deps.github({ key, signal: context.work.signal }).account(),
-  });
-
-async function readerFor(
-  context: ActionContext,
-  engagement: OpenEngagement,
-  connection: ConnectorConnected,
-): Promise<Result<GithubReader>> {
-  const key = await connectorKey(engagement, connection, context.deps);
-  return key.ok ? ok(context.deps.github({ key: key.value, signal: context.work.signal })) : key;
-}
-
-/**
- * The repositories, and the reader that listed them. The first time, the engagement is connected;
- * later, the assessor confirms again that this network is authorised before anything is asked for.
- * A saved key that no longer works can be replaced on the spot. Null when the assessor said no.
- */
-async function signIn(context: ActionContext, engagement: OpenEngagement, proxy?: string) {
-  const list = async (connection: ConnectorConnected, checked: boolean) => {
-    const reader = await readerFor(context, engagement, connection);
-    if (!reader.ok) return reader;
-    // The key may have changed since it was connected, as one in a variable can.
-    const account = checked ? ok(connection.account) : await reader.value.account();
-    if (!account.ok) return account;
-    if (account.value !== connection.account) return err(OTHER_ACCOUNT);
-    context.work.stage("Listing the repositories the key can read");
-    const repositories = await reader.value.repositories();
-    return repositories.ok
-      ? ok({ reader: reader.value, repositories: repositories.value })
-      : repositories;
-  };
-  const connectAndList = async () => {
-    const connection = await connectGithub(context, engagement, proxy);
-    if (!connection.ok) return connection;
-    return connection.value === null ? ok(null) : list(connection.value, true);
-  };
-  const connection = engagement.log.connectors.connected.get("github");
-  if (connection === undefined) return connectAndList();
-  const authorised = await confirmAuthorised(engagement, context.deps, proxy);
-  if (!authorised.ok) return authorised;
-  if (!authorised.value) return ok(null);
-  const listed = await list(connection, false);
-  const keyFailed =
-    !listed.ok && ["USER_KEY_REFUSED", "USER_NOT_FOUND"].includes(listed.error.code);
-  if (!keyFailed) return listed;
-  const again = await context.deps.prompter.confirm({
-    message: "The saved GitHub key did not work. Connect again with a new one?",
-    help: listed.error.message,
-  });
-  if (!again.ok) return again;
-  return again.value ? connectAndList() : ok(null);
-}
 
 async function chooseRepository(
   { store }: ActionContext,
@@ -98,7 +35,7 @@ async function chooseRepository(
   const picked = await store.ask({
     kind: "select",
     title: "Which repository?",
-    message: "Only its documents are read, and you see the list first. The code is not collected.",
+    message: "You see the list of documents first. Source code is not kept.",
     choices: repositories.map(({ name, private: isPrivate }) => ({
       value: name,
       label: name,
@@ -150,9 +87,9 @@ async function chooseDocuments(
       submitLabel: "Import",
     });
     if (!filled.ok || typeof filled.value !== "object") return err(CANCELLED);
-    const files = form.chosen(filled.value);
-    if (typeof files !== "string") return ok({ repository, snapshot, files });
-    problem = `${files} `;
+    const chosen = form.chosen(filled.value);
+    if (typeof chosen !== "string") return ok({ repository, snapshot, ...chosen });
+    problem = `${chosen} `;
     form = documentForm(snapshot.files, suggested, filled.value);
   }
 }
@@ -170,10 +107,23 @@ export async function importFromGithub(
   const proxy = connectorProxy(GITHUB_HOST, context.deps.env);
   const stop = (error: Parameters<typeof showError>[2]) =>
     error === CANCELLED ? undefined : showError(context, TITLE, error);
-  const signedIn = await signIn(context, engagement, proxy);
+  const signedIn = await signIn<GithubReader, GithubRepository>(
+    context,
+    engagement,
+    {
+      connector: "github",
+      host: GITHUB_HOST,
+      keyHelp: KEY_HELP,
+      listing: "Listing the repositories the key can read",
+      open: (key) => context.deps.github({ key, signal: context.work.signal }),
+      accountOf: (reader) => reader.account(),
+      scopesOf: (reader) => reader.repositories(),
+    },
+    proxy,
+  );
   if (!signedIn.ok) return stop(signedIn.error);
   if (signedIn.value === null) return;
-  const { reader, repositories } = signedIn.value;
+  const { reader, scopes: repositories } = signedIn.value;
   const repository = await chooseRepository(context, repositories);
   if (!repository.ok) return stop(repository.error);
   context.work.stage("Listing the files at the newest commit");
@@ -182,8 +132,10 @@ export async function importFromGithub(
   const choice = await chooseDocuments(context, repository.value, snapshot.value, proxy);
   if (!choice.ok) return stop(choice.error);
   context.work.stage("Reading, checking and encrypting each document");
-  const { signal } = context.work;
-  const request = { ...steps, ...choice.value, signal, reader, proxy };
+  const { signal, stage } = context.work;
+  const parse = sandboxParser({ command: context.deps.parseCommand });
+  const plan = repositoryPlan(reader, choice.value, { parse, stage });
+  const request = { ...steps, ...plan, signal, proxy };
   const result = await collectDocuments(engagement, context.deps, request);
   report(context, TITLE, result, renderImportText);
 }

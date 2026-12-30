@@ -22,6 +22,8 @@ export interface GetProblems {
 
 export interface GuardedGet {
   readonly url: string;
+  /** The body of a read that a provider takes as a POST; a GET without one. */
+  readonly body?: string | undefined;
   readonly headers: Readonly<Record<string, string>>;
   /** Headers for `url` alone: never sent on to a redirect's target. */
   readonly secretHeaders?: Readonly<Record<string, string>> | undefined;
@@ -72,8 +74,8 @@ async function drain(
 }
 
 /**
- * One GET, sent with the given headers and nothing else about this computer; the answer's headers
- * come back. Certificates are always checked, a redirect is followed once, only to `redirectTo`
+ * One GET, or a read sent as a POST, with the given headers and nothing else about this computer;
+ * the answer's headers come back. Certificates are always checked, a redirect is followed once, only to `redirectTo`
  * and without `secretHeaders`, and a silent server or a body past `maxBytes` ends it.
  */
 export async function guardedGet(get: GuardedGet, problems: GetProblems): Promise<Result<Headers>> {
@@ -90,6 +92,7 @@ export async function guardedGet(get: GuardedGet, problems: GetProblems): Promis
   ]);
   const send = async (url: string, headers: Readonly<Record<string, string>>) => {
     const response = await fetch(url, {
+      ...(get.body !== undefined && { method: "POST", body: get.body }),
       headers,
       redirect: "manual",
       signal,

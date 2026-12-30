@@ -22,7 +22,7 @@ const TOPIC =
   /(?:security|policy|policies|runbook|playbook|incident|backup|recovery|continuity|access[-_ ]?control|architecture|threat|risk|hardening|patching|encryption|logging|monitoring|onboarding|offboarding|privacy|compliance)/i;
 
 /** Folders of other people's code, build output or test data: never the client's own documents. */
-const NOT_OURS =
+export const NOT_OURS =
   /^(?:node_modules|vendor|third[-_]?party|dist|build|out|target|\.git|__tests__|tests?|fixtures|examples?|site-packages)$/i;
 
 function isDocument({ path, sizeBytes }: RepositoryFile): boolean {

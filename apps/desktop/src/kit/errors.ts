@@ -50,6 +50,7 @@ const INTERNAL_NEXT: Partial<Record<AaErrorCode, string>> = {
     "This version still works as before. Try again later, or get the new version from the project's release page.",
   INTERNAL_CONNECTOR_FAILED:
     "Check the connection and the provider's status page, then collect again.",
+  INTERNAL_CONNECTOR_LIMITED: "Wait a few minutes, then collect again.",
 };
 
 const HEADINGS: Readonly<Record<ErrorKind, string>> = {

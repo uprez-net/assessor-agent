@@ -37,6 +37,16 @@ function fakeSecrets(fail?: () => never) {
 }
 
 describe("bunKeyStore", () => {
+  test("a key too long for Windows is refused with what to do, before the OS is asked", async () => {
+    const { secrets, calls } = fakeSecrets();
+    const long = "x".repeat(2561);
+    const refused = await bunKeyStore(undefined, secrets, "win32").set(NAME, long);
+    expect(!refused.ok && refused.error.message).toContain("environment variable");
+    expect(calls).toEqual([]);
+    unwrap(await bunKeyStore(undefined, secrets, "win32").set(NAME, long.slice(1)));
+    unwrap(await bunKeyStore(undefined, secrets, "darwin").set(NAME, long));
+  });
+
   test("round-trips a named secret under the app's service, kept local on Windows", async () => {
     const { secrets, calls } = fakeSecrets();
     const store = bunKeyStore(undefined, secrets);
