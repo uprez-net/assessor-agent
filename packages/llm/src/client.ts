@@ -3,10 +3,12 @@ import {
   aaError,
   type ChatReply,
   type ChatRequest,
+  createLimiter,
   type EmbedReply,
   type EmbedRequest,
   err,
   fromThrowable,
+  type Limiter,
   type LlmAuditSink,
   type LlmMessage,
   type LlmPort,
@@ -43,7 +45,6 @@ import {
   replyProblem,
   SCHEMA_REQUEST_REFUSED,
 } from "#src/failure.ts";
-import { createLimiter } from "#src/limiter.ts";
 import {
   checkEmbeddingsProvider,
   providerProfile,
@@ -68,7 +69,11 @@ export interface LlmClientOptions {
   readonly timeoutMs?: number;
   /** Model requests at once (`--parallel N`); 1 by default. */
   readonly parallel?: number;
+  /** The queue its calls wait in, shared by the engagement's clients (SR-9); its own by default. */
+  readonly limiter?: Limiter;
   readonly retry?: RetryPolicy;
+  /** Once aborted, every call of this client is cancelled, as by its request's own signal. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 interface Completion extends Observed {
@@ -179,14 +184,21 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     env: options.env ?? process.env,
     timeoutMs,
     retry,
-    limiter: createLimiter(options.parallel),
+    limiter: options.limiter ?? createLimiter(),
+    parallel: options.parallel,
   };
   /** The model's request shape: the provider's row with the model's own recorded facts. */
   const modelShape = requestShape(endpoint);
-  /** `request` with its context fixed by `fixContext`, once per `chat` or `stream`. */
+  /** What cancels a call: its request's own signal and the client's. */
+  const cancelledBy = (asked: AbortSignal | undefined): AbortSignal | undefined =>
+    asked === undefined || options.signal === undefined
+      ? (asked ?? options.signal)
+      : AbortSignal.any([asked, options.signal]);
+  /** `request` with its context fixed by `fixContext` and its signal, once per `chat` or `stream`. */
   const fixed = <R extends StreamRequest>(request: R): Result<R> => {
     const context = fixContext(request.context);
-    return context.ok ? ok({ ...request, context: context.value }) : context;
+    if (!context.ok) return context;
+    return ok({ ...request, context: context.value, signal: cancelledBy(request.signal) });
   };
   const specOf = (request: ChatRequest, operation: CallSpec["operation"], repair: boolean) => ({
     operation,
@@ -322,7 +334,8 @@ export function createLlmClient(options: LlmClientOptions): Result<LlmPort> {
     if (!context.ok) return context;
     const texts = Object.freeze([...request.texts]);
     const spec = { operation: "embed", repair: false, context: context.value } as const;
-    const done = await runCall(settings, { ...spec, signal: request.signal }, (client, signal) =>
+    const cancel = { signal: cancelledBy(request.signal) };
+    const done = await runCall(settings, { ...spec, ...cancel }, (client, signal) =>
       embedAttempt(client, settings.endpoint, texts, signal),
     );
     return done.ok ? ok(done.value.reply) : done;

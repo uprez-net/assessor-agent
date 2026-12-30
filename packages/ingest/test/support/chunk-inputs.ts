@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { ParsedSegment } from "@aa/core";
 
 /**
@@ -108,4 +109,4 @@ export const CHUNK_INPUTS: Readonly<Record<string, () => ParsedSegment[]>> = {
 };
 
 export const chunkGoldenPath = (name: string) =>
-  new URL(`../fixtures/${name}.chunks.golden.json`, import.meta.url).pathname;
+  join(import.meta.dir, "..", "fixtures", `${name}.chunks.golden.json`);

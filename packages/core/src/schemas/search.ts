@@ -28,7 +28,8 @@ export type SearchMode = z.infer<typeof SearchMode>;
  * Why a search ran the keyword leg alone: `--keyword-only` (`requested`), no model configuration
  * recorded with `aa model set` (`not_configured`), the embedding model could not be reached or
  * served no embeddings (`model_unavailable`), the vector index was built with another
- * embedding model or size (`index_mismatch`; `aa index rebuild` re-embeds), or the embedding
+ * embedding model or size (`index_mismatch`; `aa index rebuild` re-embeds), an ingest or a
+ * rebuild beside the search is still embedding chunks (`index_updating`, #302), or the embedding
  * model's setup failed before any call, such as no API key found or no OS keychain
  * (`model_setup_failed`). A security refusal is never a reason: it fails the search.
  */
@@ -37,6 +38,7 @@ export const KeywordOnlyReason = z.enum([
   "not_configured",
   "model_unavailable",
   "index_mismatch",
+  "index_updating",
   "model_setup_failed",
 ]);
 export type KeywordOnlyReason = z.infer<typeof KeywordOnlyReason>;
@@ -52,6 +54,8 @@ export const KEYWORD_ONLY: Readonly<Record<KeywordOnlyReason, string>> = {
   model_unavailable: "keyword search only, the embedding model could not be reached",
   index_mismatch:
     "keyword search only, the vector index was built with another embedding model or profile, or before v0.5.0: run aa index rebuild (in the app, Rebuild the search index) to search by meaning again",
+  index_updating:
+    "keyword search only, the vector index is being updated; search again once the ingest or rebuild has finished",
   model_setup_failed:
     "keyword search only, the embedding model could not be set up (its API key was not found; aa model test --role embeddings --engagement <id> says more)",
 };
@@ -168,5 +172,7 @@ export type SearchReport = z.infer<typeof SearchReport>;
 export const IndexRebuildReport = z.strictObject({
   engagementId: EngagementId,
   embedded: Count,
+  /** Chunks left to embed when the rebuild was stopped early; the next search embeds them. */
+  notEmbedded: Count.optional(),
 });
 export type IndexRebuildReport = z.infer<typeof IndexRebuildReport>;

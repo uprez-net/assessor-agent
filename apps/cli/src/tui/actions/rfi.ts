@@ -52,6 +52,7 @@ async function thenLog(
 
 const list: TuiAction = {
   id: "rfi-list",
+  lane: "beside",
   title: "Requests: log and chase list",
   group: GROUP,
   slash: "rfi",
@@ -72,6 +73,10 @@ const list: TuiAction = {
 
 const add: TuiAction = {
   id: "rfi-add",
+  // Requests from the gaps run the rules over every file, so not while an ingest adds some.
+  lane: "beside",
+  backgroundIf: "fromGaps",
+  turn: "rfi",
   title: "Requests: raise one, or those drafted from the gaps",
   group: GROUP,
   slash: "rfi-add",
@@ -117,6 +122,8 @@ const add: TuiAction = {
 
 const answer: TuiAction = {
   id: "rfi-answer",
+  lane: "beside",
+  turn: "rfi",
   title: "Requests: record an answer",
   group: GROUP,
   slash: "rfi-answer",
@@ -144,6 +151,8 @@ const answer: TuiAction = {
 
 const close: TuiAction = {
   id: "rfi-close",
+  lane: "beside",
+  turn: "rfi",
   title: "Requests: close one",
   group: GROUP,
   slash: "rfi-close",

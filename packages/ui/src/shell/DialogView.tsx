@@ -177,9 +177,36 @@ function ConfirmDialog({ dialog, width, color, onAnswer, onActivity }: Props<"co
   );
 }
 
+/** How many of a switch's items are drawn at once. */
+const ITEM_ROWS = 6;
+
+/** The items a focused switch stands for, a window at a time, from `top`. */
+function Items({ items, top, color }: { items: readonly string[]; top: number; color: boolean }) {
+  const end = Math.min(items.length, top + ITEM_ROWS);
+  return (
+    <Box flexDirection="column" paddingLeft={4}>
+      {items.slice(top, end).map((item) => (
+        <Text key={item} wrap="truncate-middle">
+          {item}
+        </Text>
+      ))}
+      {items.length > ITEM_ROWS && (
+        <Text {...styleOf(color, "muted")}>
+          {`${top + 1} to ${end} of ${items.length} · PgUp/PgDn shows more`}
+        </Text>
+      )}
+    </Box>
+  );
+}
+
+const itemsOf = (field: FieldSpec | undefined): readonly string[] =>
+  field?.kind === "toggle" ? (field.items ?? []) : [];
+
 function FieldRow(props: {
   readonly field: FieldSpec;
   readonly focused: boolean;
+  /** The first of a focused switch's items drawn. */
+  readonly top: number;
   readonly value: string | boolean | undefined;
   readonly editor: typeof EMPTY_EDITOR | undefined;
   readonly width: number;
@@ -218,18 +245,29 @@ function FieldRow(props: {
       {focused && field.hint !== undefined && (
         <Text {...styleOf(color, "muted")} wrap="truncate-end">{`  ${field.hint}`}</Text>
       )}
+      {focused && itemsOf(field).length > 0 && (
+        <Items items={itemsOf(field)} top={props.top} color={color} />
+      )}
     </Box>
   );
 }
 
 function FormDialog({ dialog, width, color, onAnswer, onActivity }: Props<"form">) {
   const [form, setForm] = useState(() => formState(dialog.fields));
+  const [top, setTop] = useState(0);
   usePaste((text) => setForm((f) => formPaste(f, text)));
   useInput((input, ink) => {
     onActivity?.();
+    if (ink.pageUp || ink.pageDown) {
+      const last = Math.max(0, itemsOf(form.fields[form.focus]).length - ITEM_ROWS);
+      return setTop((t) =>
+        Math.min(last, Math.max(0, t + (ink.pageDown ? ITEM_ROWS : -ITEM_ROWS))),
+      );
+    }
     const step = formKey(form, appKeyOf(input, ink));
     if (step.kind === "cancel") return onAnswer(CANCEL);
     if (step.kind === "submit") return onAnswer({ ok: true, value: step.values });
+    if (step.state.focus !== form.focus) setTop(0);
     setForm(step.state);
   });
   const keys = `Tab/↑↓ field · ←→ or Space change · Enter ${dialog.submitLabel ?? "run"} · Esc cancel`;
@@ -241,6 +279,7 @@ function FormDialog({ dialog, width, color, onAnswer, onActivity }: Props<"form"
           key={field.name}
           field={field}
           focused={i === form.focus}
+          top={top}
           value={form.picks[field.name]}
           editor={form.texts[field.name]}
           width={width - 4}

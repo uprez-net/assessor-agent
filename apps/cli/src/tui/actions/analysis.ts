@@ -30,11 +30,13 @@ const GROUP = "Analysis";
 /** The session's memory of the assessor's name, so each review does not ask again. */
 const map: TuiAction = {
   id: "map",
+  lane: "background",
   title: "Map evidence to controls",
   group: GROUP,
   slash: "map",
   keywords: "aa map propose outcomes proposals",
   restField: "controls",
+  cancellable: true,
   fields: [controlsField("Controls", "leave empty for every control in scope"), parallelField],
   async run(context, values) {
     const engagement = opened(context);
@@ -43,16 +45,19 @@ const map: TuiAction = {
     const deps = withParallel(context.deps, values);
     if (!deps.ok) return showError(context, "Map", deps.error);
     context.work.stage("Running the deterministic rules");
-    report(context, "Map", await mapControls(engagement, deps.value, wanted.value), renderMapText);
+    const mapped = await mapControls(engagement, deps.value, wanted.value, context.work.progress);
+    report(context, "Map", mapped, renderMapText);
   },
 };
 
 const gaps: TuiAction = {
   id: "gaps",
+  lane: "background",
   title: "Find gaps and draft requests",
   group: GROUP,
   slash: "gaps",
   keywords: "aa gaps rfi requests rules",
+  cancellable: true,
   fields: [
     {
       kind: "toggle",
@@ -92,6 +97,7 @@ const gaps: TuiAction = {
       asOf: asOf.value ?? today(context.deps.clock),
       out: out.value,
       limit: flagOf(values, "rulesOnly") ? undefined : (limit.value ?? GAP_CONTROLS),
+      onProgress: context.work.progress,
     });
     report(context, "Gaps", result, renderGapsText);
   },
@@ -117,6 +123,7 @@ async function nameFor(context: ActionContext): Promise<string | null> {
  */
 const review: TuiAction = {
   id: "review",
+  lane: "beside",
   title: "Review the proposals",
   group: GROUP,
   slash: "review",
@@ -132,7 +139,7 @@ const review: TuiAction = {
     context.work.stage("Reviewing: q goes back to the conversation");
     const result = await runReview(engagement, context.deps, {
       assessor,
-      idleMinutes: minutes.value,
+      idleMinutes: context.app.idleLocksReview ? null : minutes.value,
     });
     report(context, "Review", result, renderReviewText);
     if (result.ok && result.value.idleLockedAfter !== null) context.app.lock("idle");
@@ -142,6 +149,7 @@ const review: TuiAction = {
 /** `/ask` with a form, for a question with a slash in front; plain text in the input box asks too. */
 const ask: TuiAction = {
   id: "ask",
+  lane: "beside",
   title: "Ask a question",
   group: GROUP,
   slash: "ask",

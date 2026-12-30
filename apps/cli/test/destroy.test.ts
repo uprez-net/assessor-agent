@@ -121,7 +121,9 @@ describe("aa destroy (SR-13)", () => {
     const publicKey = ["--public-key", report.auditPublicKey];
     const again = await destroy(["--yes", ...publicKey], { env: {} });
     expect(again.code).toBe(0);
-    expect(DestroyReport.parse(JSON.parse(again.stdout))).toEqual(first);
+    // The re-run cannot know which connectors' keys the first run removed.
+    const finished = { ...first, connectorsUnsure: true };
+    expect(DestroyReport.parse(JSON.parse(again.stdout))).toEqual(finished);
     expect(await engagementFolders(world.dataRoot)).toEqual([]);
     expect(await world.keyStore.get(kekEntryName(id))).toEqual({ ok: true, value: null });
     expect(await world.keyStore.get(auditKeyPinEntryName(id))).toEqual({ ok: true, value: null });

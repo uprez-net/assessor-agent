@@ -39,6 +39,8 @@ const SECURITY_RULES: Partial<Record<AaErrorCode, string>> = {
   SECURITY_LIMIT_EXCEEDED: "A file passed a safety limit (size, entries or ratio) and was refused.",
   SECURITY_UPDATE_REFUSED:
     "Only a release signed with the project's own key is installed. The download was deleted and nothing was changed.",
+  SECURITY_CONNECTOR_REFUSED:
+    "A connector only reads, and only from its provider's own address. Anything else is refused before it is sent.",
   SECURITY_REFUSED: "Assessor Agent refused this to keep the engagement's data safe.",
 };
 
@@ -46,6 +48,9 @@ const SECURITY_RULES: Partial<Record<AaErrorCode, string>> = {
 const INTERNAL_NEXT: Partial<Record<AaErrorCode, string>> = {
   INTERNAL_UPDATE_FAILED:
     "This version still works as before. Try again later, or get the new version from the project's release page.",
+  INTERNAL_CONNECTOR_FAILED:
+    "Check the connection and the provider's status page, then collect again.",
+  INTERNAL_CONNECTOR_LIMITED: "Wait a few minutes, then collect again.",
 };
 
 const HEADINGS: Readonly<Record<ErrorKind, string>> = {

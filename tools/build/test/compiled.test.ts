@@ -10,6 +10,8 @@ const ROOT = join(import.meta.dir, "..", "..", "..");
 const FIXTURE = join(import.meta.dir, "fixtures", "ink-entry.tsx");
 const OUT_DIR = `dist/test-build-${Bun.randomUUIDv7()}`;
 const BINARY = join(ROOT, outfile("host", OUT_DIR));
+/** Bun names it after the binary, without the `.exe` of Windows. */
+const SOURCE_MAP = `${BINARY.replace(/\.exe$/, "")}.map`;
 const COMPILE_TIMEOUT = 120_000;
 /** Ink's optional DevTools peer, never installed, and the address Ink's DevTools hook dials. */
 const DEVTOOLS_PEER = "react-devtools-core";
@@ -81,7 +83,7 @@ describe("the product build compiles an Ink entry (#77 items 1 and 2)", () => {
       const run = Bun.spawnSync([BINARY], { env: {}, stderr: "pipe" });
       expect(new TextDecoder().decode(run.stdout)).toBe("ink rendered\n");
       expect(run.exitCode).toBe(0);
-      const { sources } = (await Bun.file(`${BINARY}.map`).json()) as { sources: string[] };
+      const { sources } = (await Bun.file(SOURCE_MAP).json()) as { sources: string[] };
       expect(sources.some((source) => source.endsWith("ink/build/reconciler.js"))).toBe(true);
       for (const file of [...INK_DEVTOOLS_FILES, `/${DEVTOOLS_PEER}/`])
         expect(sources.filter((source) => source.includes(file))).toEqual([]);

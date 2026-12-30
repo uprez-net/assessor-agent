@@ -1,14 +1,18 @@
 import {
   type AuditEvent,
+  createLimiter,
   type KeyStorePort,
+  type Limiter,
   type LlmPort,
   type ModelEndpoint,
   type ModelRole,
   map,
   parallelOf,
   type Result,
+  sharedPer,
 } from "@aa/core";
 import { createLlmClient, type Environment, type RetryPolicy, resolveApiKey } from "@aa/llm";
+import type { EngagementStore } from "@aa/store";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import { activeConfig, checkConfig, endpointPolicy, engagementPolicy } from "#src/model/config.ts";
 
@@ -17,6 +21,8 @@ export interface ModelClientDeps {
   readonly env: Environment;
   /** Model requests at once for this run (`--parallel N`, BUILD-SPEC Concurrency); 1 by default. */
   readonly parallel?: number | undefined;
+  /** Set for work that can be stopped: once aborted, its model calls are cancelled (#302). */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface ModelClientOptions {
@@ -30,6 +36,12 @@ export interface ModelClient {
   readonly port: LlmPort;
   readonly endpoint: ModelEndpoint;
 }
+
+/**
+ * One queue of model requests per open engagement, chat and embeddings together, so jobs side by
+ * side keep to one request at a time unless `--parallel` allows more (SR-9, #302).
+ */
+const engagementQueue = sharedPer<EngagementStore, Limiter>(createLimiter);
 
 /**
  * A client for the engagement's configured model of `role` (`activeConfig`, which `aa model
@@ -60,8 +72,10 @@ export async function modelClient(
       return engagement.log.append("assessor", event);
     },
     env: deps.env,
-    // Never more at once than the local server has slots for, when its list said (#265).
-    parallel: parallelOf(deps.parallel, endpoint.facts?.serverSlots),
+    // The client keeps to the local server's own slots too, when its list said (#265).
+    parallel: parallelOf(deps.parallel),
+    limiter: engagementQueue(engagement.store),
+    signal: deps.signal,
     ...(options.retry !== undefined && { retry: options.retry }),
   });
   return map(client, (port) => ({ port, endpoint }));

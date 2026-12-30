@@ -19,6 +19,7 @@ import type { OcrEngine } from "#src/ocr/engine.ts";
 import { imageLeafParsers } from "#src/ocr/image-parser.ts";
 import { pdfLeafParser, pdfParser } from "#src/pdf.ts";
 import { resolveMediaType } from "#src/sniff.ts";
+import { sourceProfileParser } from "#src/source-profile/profile.ts";
 import { textPlainParser } from "#src/text-plain.ts";
 import { ExpansionBudget } from "#src/tree/budget.ts";
 import type { ContainerParser } from "#src/tree/context.ts";
@@ -39,6 +40,7 @@ export const LEAF_PARSERS: readonly LeafParser[] = [
   pdfParser,
   docxParser,
   xlsxParser,
+  sourceProfileParser,
 ];
 
 /**

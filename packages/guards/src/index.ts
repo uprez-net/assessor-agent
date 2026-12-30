@@ -8,7 +8,7 @@
  * chunk's text after whitespace normalisation.
  */
 export { type CitationCheck, checkCitations, supporting } from "#src/citations.ts";
-export { type GuardEvidence, storeEvidence } from "#src/evidence.ts";
+export { type FileKinds, type GuardEvidence, storeEvidence } from "#src/evidence.ts";
 export { type GuardReport, guardFeedback, runGuards } from "#src/guards.ts";
 export { overlapsFlag, screenChunk, screenText } from "#src/injection.ts";
 export { findQuote, findQuotes, normaliseWithOrigin } from "#src/quote.ts";

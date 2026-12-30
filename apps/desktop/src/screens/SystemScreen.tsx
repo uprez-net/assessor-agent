@@ -9,7 +9,7 @@ import { Button } from "#src/ui/button.tsx";
 
 /**
  * System (P14-T15): updates (decision 0014), the installation checks of `aa doctor`, the issue report of `aa support` (no
- * client data; nothing is sent from the app), help (the glossary and setup again, #258), the keys
+ * client data; nothing is sent from the app), help (the steps of an assessment, #304, the glossary and setup again, #258), the keys
  * and commands, and the versions. The kit's
  * gallery is here too, for checking the look in each theme.
  */
@@ -33,10 +33,15 @@ export function SystemScreen() {
       <section className="panel" aria-label="Help">
         <h2 className="panel-title">Help</h2>
         <p className="panel-intro">
-          The glossary says what each term in the app means. Setup checks the model server, the
-          models and this computer again.
+          The steps take you through an assessment, from setup to a sealed pack. The glossary says
+          what each term in the app means. Setup checks the model server, the models and this
+          computer again.
         </p>
         <div className="form-actions">
+          <Button variant="secondary" onClick={() => app.openDialog({ kind: "walkthrough" })}>
+            <Icon name="help" />
+            An assessment, step by step
+          </Button>
           <Button variant="secondary" onClick={() => app.openDialog({ kind: "glossary" })}>
             <Icon name="glossary" />
             Open the glossary

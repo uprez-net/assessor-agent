@@ -26,7 +26,7 @@ import { assessmentCutoff } from "#src/policy-review.ts";
 import { ASK_PROMPT, answersInParts, type VersionedPrompt } from "#src/prompts.ts";
 import { MAX_REPLY_TOKENS } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
-import { type AgentSources, placedSpanData, spanData } from "#src/sources.ts";
+import { type AgentSources, pathsOf, placedSpanData, spanData } from "#src/sources.ts";
 
 /**
  * `aa ask` (P5-T4, FR-26): a free-form question over the engagement's evidence. The evidence
@@ -193,7 +193,7 @@ export async function answerQuestion(input: AskInput, question: string): Promise
 
   const members = spans.value.flatMap((span) => span.members);
   input.onSent?.(members);
-  const paths = new Map(sources.files.map((file) => [file.id, file.originalPath]));
+  const paths = pathsOf(sources);
   const sent = sentTracker(prompt.version);
   sent.add(members);
   const evidence = spans.value.map((span) =>

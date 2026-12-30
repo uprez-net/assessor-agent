@@ -15,7 +15,12 @@ import { evidenceSearch } from "#src/evidence.ts";
 import { hybridSearch } from "#src/hybrid.ts";
 import { openKeywordIndex } from "#src/keyword-index.ts";
 import { parseQuery } from "#src/query.ts";
-import { prepareVectorLeg, type ReadyVectorLeg, rebuildVectorIndex } from "#src/vector-leg.ts";
+import {
+  prepareVectorLeg,
+  type ReadyVectorLeg,
+  rebuildVectorIndex,
+  syncVectorIndex,
+} from "#src/vector-leg.ts";
 
 /** Synthetic evidence only (guardrail 6). */
 const TEXTS = [
@@ -264,6 +269,26 @@ describe("hybrid search with a file filter", () => {
   });
 });
 
+describe("a stop during the ingest's first model call", () => {
+  test.each([
+    ["USER_CANCELLED", null],
+    ["SECURITY_REFUSED", "SECURITY_REFUSED"],
+  ] as const)("%s gives the error %p", async (code, expected) => {
+    const e = await ready();
+    const stop = new AbortController();
+    const embedder: Embedder = {
+      embed: async () => {
+        stop.abort();
+        return err(aaError(code, "synthetic"));
+      },
+    };
+    const options = { signal: stop.signal };
+    const synced = await syncVectorIndex(e.store, e.session, embedder, MODEL, options);
+    expect(synced.ok ? null : synced.error.code).toBe(expected);
+    if (synced.ok) expect(synced.value).toEqual({ embedded: 0 });
+  });
+});
+
 describe("rebuilding the vector index", () => {
   test("embeds every chunk again under the model's new header", async () => {
     const e = await ready();
@@ -281,6 +306,32 @@ describe("rebuilding the vector index", () => {
     const failed = await rebuildVectorIndex(e.store, e.session, down, MODEL);
     expect(errorCode(failed)).toBe("INTERNAL_MODEL_UNAVAILABLE");
     expect(await leg(e, "backups")).toMatchObject({ ready: true, embedded: 0 });
+  });
+
+  test("a stop keeps the index as it was before it is emptied, and what was embedded after", async () => {
+    const texts = Array.from({ length: 70 }, (_, i) => `Synthetic evidence chunk number ${i}.`);
+    const e = await ready(texts);
+    await leg(e, "evidence");
+    /** Stops the rebuild at embedding call `at` (the probe is the first), cancelling it or not. */
+    const stoppedAt = (at: number, answered = false) => {
+      const stop = new AbortController();
+      let calls = 0;
+      const embedder: Embedder = {
+        async embed(request) {
+          calls += 1;
+          if (calls < at) return e.embedder.embed(request);
+          stop.abort();
+          return answered ? e.embedder.embed(request) : err(aaError("USER_CANCELLED", "synthetic"));
+        },
+      };
+      return rebuildVectorIndex(e.store, e.session, embedder, MODEL, { signal: stop.signal });
+    };
+    expect(errorCode(await stoppedAt(1))).toBe("USER_CANCELLED");
+    // Stopped as the probe's answer came in: the index is not emptied for nothing.
+    expect(errorCode(await stoppedAt(1, true))).toBe("USER_CANCELLED");
+    expect(await leg(e, "evidence")).toMatchObject({ ready: true, embedded: 0 });
+    expect(unwrap(await stoppedAt(3))).toBe(64);
+    expect(await leg(e, "evidence")).toMatchObject({ ready: true, embedded: 6 });
   });
 
   test("says the index is partial, with the count, when the model fails part way", async () => {

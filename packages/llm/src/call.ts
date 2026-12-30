@@ -5,6 +5,7 @@ import {
   aaError,
   checkAuditEvent,
   err,
+  type Limiter,
   type LlmAuditSink,
   type LlmCallContext,
   LlmCallContextSnapshot,
@@ -20,7 +21,6 @@ import { z } from "zod";
 import { type AllowedEndpoint, allowEndpoint, type EndpointPolicy } from "#src/allow-list.ts";
 import type { Environment } from "#src/api-key-lookup.ts";
 import { CANCELLED, type CallFailure, classify, failure } from "#src/failure.ts";
-import type { Limiter } from "#src/limiter.ts";
 import type { ProviderProfile } from "#src/provider-registry.ts";
 import { type CallMeter, guardedFetch, newMeter } from "#src/transport.ts";
 import type { ServerReport } from "#src/wire.ts";
@@ -75,7 +75,9 @@ export interface CallSettings {
   readonly env: Environment;
   readonly timeoutMs: number;
   readonly retry: RetryPolicy;
+  /** The queue this client's calls wait in, and how many may run at once when one starts. */
   readonly limiter: Limiter;
+  readonly parallel: number | undefined;
 }
 
 /** One model call as its audit entry describes it. */
@@ -103,6 +105,8 @@ export type Attempt<T> = (client: OpenAI, signal: AbortSignal, progress: Progres
 interface Settled<T> {
   readonly result: Result<T, CallFailure>;
   readonly attempts: number;
+  /** Time spent waiting for a turn, which is no part of the call's duration. */
+  readonly waitedMs: number;
 }
 
 /** The key the openai client is given. It is never sent: the transport sets the real header. */
@@ -148,6 +152,10 @@ async function once<T>(
   }
 }
 
+/**
+ * The call's attempts, each in its own turn in the limiter (SR-9): the wait before a retry holds
+ * up no other call, and a call cancelled while it waits for its turn ends at once.
+ */
 async function attemptAll<T>(
   settings: CallSettings,
   spec: CallSpec,
@@ -156,16 +164,38 @@ async function attemptAll<T>(
 ): Promise<Settled<T>> {
   const carriesKey = settings.apiKey !== null;
   const allowed = allowEndpoint(settings.policy, settings.endpoint, settings.env, carriesKey);
-  if (!allowed.ok) return { result: err(failure(allowed.error, "refused")), attempts: 0 };
+  if (!allowed.ok)
+    return { result: err(failure(allowed.error, "refused")), attempts: 0, waitedMs: 0 };
   const client = openaiClient(allowed.value, settings, meter);
   const { tries, baseDelayMs, sleep, random } = settings.retry;
+  const cancelled = err(failure(CANCELLED, "cancelled"));
+  const { baseUrl, facts } = settings.endpoint;
+  let waitedMs = 0;
   for (let attempts = 1; ; attempts += 1) {
-    const result = await once(client, settings, spec.signal, meter, attempt);
+    const asked = performance.now();
+    let started = false;
+    const result = await settings.limiter.run<Result<T, CallFailure>>(
+      () => {
+        started = true;
+        waitedMs += performance.now() - asked;
+        return once(client, settings, spec.signal, meter, attempt);
+      },
+      {
+        limit: settings.parallel,
+        // Never more at once than the local server has slots for, when its list said (#265).
+        group: { key: baseUrl, limit: facts?.serverSlots ?? Number.POSITIVE_INFINITY },
+        cancel: { signal: spec.signal, result: () => cancelled },
+      },
+    );
+    if (!started) {
+      const queuedMs = performance.now() - asked;
+      return { result, attempts: attempts - 1, waitedMs: waitedMs + queuedMs };
+    }
     const again = !result.ok && result.error.retryable && attempts < tries && !spec.signal?.aborted;
-    if (!again) return { result, attempts };
+    if (!again) return { result, attempts, waitedMs };
     const backoff = random() * baseDelayMs * 2 ** (attempts - 1);
     await sleep(Math.max(backoff, result.error.retryAfterMs ?? 0), spec.signal);
-    if (spec.signal?.aborted) return { result: err(failure(CANCELLED, "cancelled")), attempts };
+    if (spec.signal?.aborted) return { result: cancelled, attempts, waitedMs };
   }
 }
 
@@ -240,7 +270,8 @@ export function fixContext(
  * the log, whose redaction falls between the two, accepts the entry.
  */
 function auditable(settings: CallSettings, spec: CallSpec): boolean {
-  const settled = { result: err(failure(UNAUDITABLE, "refused")), attempts: settings.retry.tries };
+  const refused = err(failure(UNAUDITABLE, "refused"));
+  const settled = { result: refused, attempts: settings.retry.tries, waitedMs: 0 };
   const event = callEvent(settings, spec, newMeter(), settled, 0);
   return AuditEvent.safeParse(event).success && checkAuditEvent(event).ok;
 }
@@ -269,8 +300,7 @@ async function record(settings: CallSettings, event: AuditEvent): Promise<Result
  * Runs one model call: the audit pre-check, the allow-list, then up to `tries` attempts, then
  * its audit entry (by size, chunk ids and token counts, never content). A call whose entry could
  * not be written is refused before it is sent. The entry is written whatever the outcome,
- * refusals included, and a failed append fails the call. Calls wait their turn in the limiter
- * (SR-9).
+ * refusals included, and a failed append fails the call.
  */
 export async function runCall<T extends Observed>(
   settings: CallSettings,
@@ -278,13 +308,11 @@ export async function runCall<T extends Observed>(
   attempt: Attempt<T>,
 ): Promise<Result<T>> {
   if (!auditable(settings, spec)) return err(UNAUDITABLE);
-  return settings.limiter.run(async () => {
-    const started = performance.now();
-    const meter = newMeter();
-    const settled = await attemptAll(settings, spec, meter, attempt);
-    const durationMs = Math.round(performance.now() - started);
-    const recorded = await record(settings, callEvent(settings, spec, meter, settled, durationMs));
-    if (!recorded.ok) return recorded;
-    return settled.result.ok ? ok(settled.result.value) : err(settled.result.error.error);
-  });
+  const asked = performance.now();
+  const meter = newMeter();
+  const settled = await attemptAll(settings, spec, meter, attempt);
+  const durationMs = Math.round(performance.now() - asked - settled.waitedMs);
+  const recorded = await record(settings, callEvent(settings, spec, meter, settled, durationMs));
+  if (!recorded.ok) return recorded;
+  return settled.result.ok ? ok(settled.result.value) : err(settled.result.error.error);
 }

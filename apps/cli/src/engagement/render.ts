@@ -48,6 +48,24 @@ export function renderUnlockText(report: UnlockReport): string {
 export const renderLockText = (report: LockReport): string =>
   `Engagement ${report.engagementId} is locked: no aa process holds its keys once its command ends.\n`;
 
+/** What is left to do about the connectors' keys: removing one here does not end its access. */
+function connectorKeyLines(report: DestroyReport): string[] {
+  const lines: string[] = [];
+  if (report.connectorKeysRemoved.length > 0) {
+    lines.push(
+      `  Removed from the keychain: the keys for ${report.connectorKeysRemoved.join(", ")}. Each still\n`,
+      "  works until it is revoked at its provider: revoke it there too.\n",
+    );
+  }
+  if (report.connectorsUnsure) {
+    lines.push(
+      "  aa could not tell whether every connector's key is gone. If you connected a provider, such\n",
+      "  as GitHub, revoke its key there and remove any that is left in the OS keychain.\n",
+    );
+  }
+  return lines;
+}
+
 /**
  * `aa destroy`: what was erased, and what it cannot reach. The wraps of the data key lived in
  * `engagement.toml`, so a copy of that file elsewhere still opens copies of the data.
@@ -59,4 +77,5 @@ export const renderDestroyText = (report: DestroyReport): string =>
     row("audit log", `${report.record.auditStatus}, ${report.record.auditEntries} entries`),
     "  Copies of engagement.toml in backups, snapshots or sync folders, or left on an SSD, can\n",
     "  still open copies of its data with the passphrase or the recovery code: remove those too.\n",
+    ...connectorKeyLines(report),
   ].join("");

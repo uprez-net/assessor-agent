@@ -1,7 +1,7 @@
 import { aaError, err, type IsmId, type MapReport, ok, type Result } from "@aa/core";
 import { RULES } from "@aa/rules";
 import type { Command } from "@commander-js/extra-typings";
-import { engagementAgent } from "#src/agent/engagement.ts";
+import { engagementAgent, proposedBy } from "#src/agent/engagement.ts";
 import { renderMapText } from "#src/agent/render.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { type OpenEngagement, withEngagement } from "#src/engagement/session.ts";
@@ -25,6 +25,7 @@ export async function mapControls(
   opened: OpenEngagement,
   deps: CommandDeps,
   wanted: readonly IsmId[] | undefined,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<Result<MapReport>> {
   const agent = await engagementAgent(opened, deps);
   if (!agent.ok) return agent;
@@ -33,14 +34,14 @@ export async function mapControls(
   const ismIds = [...new Set(wanted ?? inScope)];
   const context = ruleContext(opened, deps, today(deps.clock));
   if (!context.ok) return context;
-  const step = agent.value.step("Control proposals", () => ismIds);
+  const step = agent.value.step("Control proposals", () => ismIds, onProgress);
   const run = await runRulesTask(opened, "map", RULES, context.value, step);
   if (!run.ok) return run;
   const proposals = run.value.model ?? ok([]);
   if (!proposals.ok) return proposals;
   return ok({
     engagementId: opened.store.engagementId,
-    proposals: proposals.value,
+    ...proposedBy(step, proposals.value),
     engineRecord: [...run.value.engineRecord.rows],
   });
 }

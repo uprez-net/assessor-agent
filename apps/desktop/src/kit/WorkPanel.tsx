@@ -14,43 +14,70 @@ export interface WorkPanelProps {
   readonly onStop: () => void;
 }
 
+/** How far work has got: a bar that moves without a count until the engine gives one. */
+export function WorkProgress({ work, className }: { work: WorkView; className?: string }) {
+  const { progress, title } = work;
+  const counted = progress !== undefined && progress.total > 0;
+  return (
+    <progress
+      className={className}
+      aria-label={`Progress: ${title}`}
+      {...(counted && { max: progress.total, value: progress.done })}
+    />
+  );
+}
+
 /**
- * The work in hand (P14-T4): each stage with a tick when done and its time, a progress bar once
- * progress arrives, Stop while it can stop, and the CLI's note once Stop was pressed.
+ * The work in hand (P14-T4), kept small: its title, the stage it is at, a progress bar and Stop.
+ * Every stage so far, each with its time, is folded under Steps, since long work has hundreds.
  */
 export function WorkPanel({ work, now, onStop }: WorkPanelProps) {
-  const { progress } = work;
+  const { progress, stages } = work;
   return (
     <section className="work-panel" aria-label={`Work in hand: ${work.title}`}>
-      <h2 className="work-title">{work.title}</h2>
-      <ol className="stages">
-        {work.stages.map((stage) => {
-          const done = stage.endedAt !== undefined;
-          return (
-            <li
-              key={`${stage.startedAt}-${stage.label}`}
-              className={done ? "stage-done" : "stage-active"}
-            >
-              <span aria-hidden="true">{done ? "✓" : "…"}</span> <span>{stage.label}</span>{" "}
-              <span className="stage-state">{done ? "done" : "in progress"}</span>{" "}
-              <span className="stage-time">{took((stage.endedAt ?? now) - stage.startedAt)}</span>
-            </li>
-          );
-        })}
-      </ol>
-      {progress !== undefined && (
-        <p>
-          <progress max={Math.max(progress.total, 1)} value={progress.done} aria-label="Progress" />{" "}
-          {progress.done} of {progress.total}
-        </p>
-      )}
+      <div className="work-head">
+        <h2 className="work-title">{work.title}</h2>
+        <span className="work-stage">{stages.at(-1)?.label ?? "Starting"}</span>
+        <span className="stage-time">{took(now - work.startedAt)}</span>
+        {work.cancellable && !work.stopping && (
+          <Button variant="destructive" size="sm" onClick={onStop}>
+            Stop
+          </Button>
+        )}
+      </div>
+      <div className="work-progress">
+        <WorkProgress work={work} />
+        {progress !== undefined && (
+          <span>
+            {progress.done} of {progress.total}
+          </span>
+        )}
+      </div>
       {work.stopping && (
         <p role="status">Stopping after the step in hand; what is already done is kept.</p>
       )}
-      {work.cancellable && !work.stopping && (
-        <Button variant="destructive" onClick={onStop}>
-          Stop
-        </Button>
+      {stages.length > 0 && (
+        <details className="help">
+          <summary>Steps ({stages.length})</summary>
+          <ol className="stages">
+            {stages.map((stage, index) => {
+              const done = stage.endedAt !== undefined;
+              return (
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: stages are only ever added at the end
+                  key={index}
+                  className={done ? "stage-done" : "stage-active"}
+                >
+                  <span aria-hidden="true">{done ? "✓" : "…"}</span> <span>{stage.label}</span>{" "}
+                  <span className="stage-state">{done ? "done" : "in progress"}</span>{" "}
+                  <span className="stage-time">
+                    {took((stage.endedAt ?? now) - stage.startedAt)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </details>
       )}
     </section>
   );

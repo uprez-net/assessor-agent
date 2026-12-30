@@ -29,6 +29,7 @@ const LABELS = [
 /** `aa ingest`: Esc stops it after the file in hand, which is left for the next run. */
 const ingest: TuiAction = {
   id: "ingest",
+  lane: "background",
   title: "Ingest evidence",
   group: GROUP,
   slash: "ingest",
@@ -110,7 +111,7 @@ const ingest: TuiAction = {
 };
 
 /** Shows the embedding step and its chunk count in the work panel, once it starts. */
-function embeddingProgress(context: ActionContext) {
+export function embeddingProgress(context: ActionContext) {
   let started = false;
   return (done: number, total: number) => {
     if (!started) context.work.stage("Embedding the chunks for search by meaning");
@@ -121,6 +122,7 @@ function embeddingProgress(context: ActionContext) {
 
 const search: TuiAction = {
   id: "search",
+  lane: "beside",
   title: "Search the evidence",
   group: GROUP,
   slash: "search",
@@ -180,10 +182,12 @@ const search: TuiAction = {
 
 const indexRebuild: TuiAction = {
   id: "index-rebuild",
+  lane: "background",
   title: "Rebuild the search index",
   group: GROUP,
   slash: "reindex",
   keywords: "aa index rebuild embeddings vectors",
+  cancellable: true,
   fields: [parallelField],
   async run(context, values) {
     const engagement = opened(context);

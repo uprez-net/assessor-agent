@@ -1,5 +1,12 @@
 import type { AssetReader } from "@aa/assets";
 import type { ClockPort, DigestPort, KeyStorePort, Result, TimerPort } from "@aa/core";
+import type {
+  CloudConnector,
+  CloudReader,
+  CloudReaderOptions,
+  GithubReader,
+  GithubReaderOptions,
+} from "@aa/llm";
 import { Command } from "@commander-js/extra-typings";
 import { registerAsk } from "#src/commands/ask.ts";
 import { registerAudit } from "#src/commands/audit.ts";
@@ -61,6 +68,13 @@ export interface ProgramDeps {
   readonly reviewTerminal: ReviewTerminal;
   /** Where `aa tui` draws the app; tests drive its controller themselves. */
   readonly appTerminal: AppTerminal;
+  /** Reads a repository's documents from GitHub (Amendment A8); tests swap in synthetic ones. */
+  readonly github: (options: GithubReaderOptions) => GithubReader;
+  /** Reads a cloud provider's settings and logs (Amendment A8); tests swap in synthetic ones. */
+  readonly cloud: (
+    connector: CloudConnector,
+    options: Pick<CloudReaderOptions, "key" | "signal">,
+  ) => CloudReader;
   /** The project's releases, this install and the system's installer (`aa update`). */
   readonly updates: UpdateHost;
   /** The desktop sidecar's channel (`aa __gui`): request lines in on stdin, events out on stdout. */
@@ -75,6 +89,8 @@ export interface CommandDeps extends ProgramDeps {
   readonly warn: (line: string) => void;
   /** `--parallel N` of the command running (BUILD-SPEC, Concurrency); unset is 1. */
   readonly parallel?: number | undefined;
+  /** Stops the work running (Esc or Stop in the apps); unset for a command, which Ctrl-C ends. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const warn = (line: string): void => void process.stderr.write(line);

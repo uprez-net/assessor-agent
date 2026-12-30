@@ -118,6 +118,9 @@ describe("the layout (#255)", () => {
       main: [text("a"), toggle("b")],
       more: [],
     });
+    // A form whose switches list what they stand for is there to be read, so it is never folded.
+    const listed = [toggle("a"), { ...toggle("b"), items: ["docs/a.md"] }, toggle("c"), text("d")];
+    expect(splitFields(listed as FieldSpec[]).more).toEqual([]);
     const split = splitFields([text("a"), text("b", true), toggle("c"), text("d")]);
     expect(split.main.map((field) => field.name)).toEqual(["a", "b"]);
     expect(split.more.map((field) => field.name)).toEqual(["c", "d"]);

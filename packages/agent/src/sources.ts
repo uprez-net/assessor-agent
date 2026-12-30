@@ -3,13 +3,12 @@ import type {
   Control,
   EvidenceFile,
   EvidenceFileId,
-  EvidenceKind,
   IsmId,
   MemoryItem,
   Result,
   RuleFinding,
 } from "@aa/core";
-import { type GuardEvidence, storeEvidence } from "@aa/guards";
+import { type FileKinds, type GuardEvidence, storeEvidence } from "@aa/guards";
 import { type MemoryEmbedding, memoryForControl } from "@aa/memory";
 import type { SearchEvidence } from "@aa/search";
 
@@ -23,7 +22,7 @@ export interface AgentSources {
   readonly evidence: GuardEvidence;
   /** The best evidence chunks for some text: hybrid search, or keyword alone. */
   readonly search: SearchEvidence;
-  /** Every evidence file, in ingest order. */
+  /** Every evidence file, in ingest order; after a search, with the file of every hit. */
   readonly files: readonly EvidenceFile[];
   /** The control of the engagement's pinned release, or undefined for an id it does not hold. */
   control(ismId: IsmId): Control | undefined;
@@ -41,11 +40,12 @@ export interface EngagementSourcesInput {
   readonly store: Store;
   readonly search: SearchEvidence;
   readonly embedding: MemoryEmbedding;
-  readonly files: readonly EvidenceFile[];
+  /** The files as last read: a search may find one an ingest has just stored (#302). */
+  files(): readonly EvidenceFile[];
   readonly controls: readonly Control[];
   readonly findings: readonly RuleFinding[];
-  /** Each file's kind, from the evidence register, for the evidence-quality caps (FR-23). */
-  readonly kinds: ReadonlyMap<EvidenceFileId, EvidenceKind>;
+  /** Each file's kind, as the evidence register gives it, for the evidence-quality caps (FR-23). */
+  readonly kinds: FileKinds;
 }
 
 /** The agent's sources over one unlocked engagement. */
@@ -54,7 +54,9 @@ export function engagementSources(input: EngagementSourcesInput): AgentSources {
   return {
     evidence: storeEvidence(input.store, input.kinds),
     search: input.search,
-    files: input.files,
+    get files() {
+      return input.files();
+    },
     control: (ismId) => controls.get(ismId),
     findings: input.findings,
     memory: ({ ismId, statement }) =>
@@ -66,8 +68,18 @@ export function engagementSources(input: EngagementSourcesInput): AgentSources {
 export const findingsFor = (findings: readonly RuleFinding[], ismId: IsmId): RuleFinding[] =>
   findings.filter((finding) => finding.subject === ismId || finding.detail.includes(ismId));
 
+/** Each evidence file's path by its id. */
+export type FilePaths = Pick<ReadonlyMap<EvidenceFileId, string>, "get">;
+
+/** The paths of `sources`' files as they are when asked: an ingest may add one mid-run (#302). */
+export const pathsOf = (sources: {
+  readonly files: readonly Pick<EvidenceFile, "id" | "originalPath">[];
+}): FilePaths => ({
+  get: (id) => sources.files.find((file) => file.id === id)?.originalPath,
+});
+
 /** A chunk as the model sees it: quoted data, its span id first. */
-export const spanData = (chunk: Chunk, files: ReadonlyMap<EvidenceFileId, string>) => ({
+export const spanData = (chunk: Chunk, files: FilePaths) => ({
   spanId: chunk.id,
   file: files.get(chunk.fileId) ?? "unknown",
   text: chunk.text,
@@ -81,7 +93,7 @@ export const spanData = (chunk: Chunk, files: ReadonlyMap<EvidenceFileId, string
  */
 export const placedSpanData = (
   hit: { readonly chunk: Chunk; readonly context?: string | undefined },
-  files: ReadonlyMap<EvidenceFileId, string>,
+  files: FilePaths,
 ) => {
   const { spanId, file, text } = spanData(hit.chunk, files);
   return {

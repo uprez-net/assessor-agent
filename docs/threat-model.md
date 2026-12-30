@@ -77,6 +77,9 @@ it meets any ISM control. It describes design intent and the checks that test it
 | T8 | Someone with write access to the data root editing or deleting the record | Hash-chained, Ed25519-signed audit log; public key pinned outside the folder | 5.3 |
 | T9 | A tampered or substituted release binary | Signed checksums; reproducible builds; SBOM; bundle check in `aa doctor` | 5.8 |
 | T10 | Classified material sent to a hosted AI service | Hosted providers refused for OS, P, S and TS engagements (exit 2), checked before every call | 5.6 |
+| T11 | A connector's key leaking, or reaching further than reading | Keychain only; removed on disconnect and destroy; a fixed table of read calls; over-wide keys refused where they can be told | 5.13 |
+| T12 | A connector collecting more than was agreed, or traffic going elsewhere | Off until an audited consent; a person starts each collection after a preview; named hosts and calls only; time and size caps; a record of each collection | 5.13 |
+| T13 | Secrets or hostile content arriving in what a connector collects | Secrets masked, or the document left out, before storage; the same sandbox, screening and quoting as any evidence | 5.4, 5.7, 5.13 |
 
 ## 4. Out of scope
 
@@ -301,10 +304,12 @@ escapes the kill, though not the data limit.
   `EventSource`, the node modules `net`, `http`, `https`, `tls`, `dgram`, `http2`, `dns` and
   `undici`, and Bun's network APIs anywhere outside `packages/llm`, tests included
   (`tools/checks/src/checks/network.ts`). No telemetry or crash upload exists (PRD SR-2).
-- The one request that is not to a model server is the update check (Amendment A7, decision 0014),
-  made only when the user asks or has opted in: `releases/fetch.ts` reaches only the project's
-  GitHub releases, follows one redirect to GitHub's storage host and no other, sends nothing about
-  the user or an engagement, and caps the size and silence of every reply.
+- Two kinds of request do not go to a model server. One is the update check (Amendment A7, decision
+  0014), made only when the user asks or has opted in: `releases/sites.ts` names the project's
+  GitHub releases and GitHub's storage host, the one redirect it may follow, and `guarded-get.ts`
+  refuses any other and caps the size and silence of every reply. It sends nothing about the user or
+  an engagement. The other is a connector's (Amendment A8), made only when the assessor connects a
+  provider or starts an import from it: section 5.13.
 - Before every request the allow-list checks scheme, host, port and base path against the
   engagement's configured endpoint (`allow-list.ts`). The transport is the last check before
   bytes leave: requests outside the endpoint are refused, redirects are refused and never
@@ -317,7 +322,8 @@ escapes the kill, though not the data limit.
 - TLS is required for any host that is not loopback unless `--insecure-lan` was given at
   `aa init`; that choice is sealed in the `engagement.created` entry, and an endpoint edited in
   `engagement.toml` is refused at unlock as tampering.
-- One model request at a time per engagement by default (`limiter.ts`, SR-9).
+- One model request at a time per engagement by default (`limiter.ts`, SR-9), also when several
+  jobs run on it at once: its chat and embeddings clients share one queue (#302).
 
 - The egress suite for hosted providers (A1-T5, #69) runs the evaluation matrix with every
   request routed to a local mock server: each hosted entry's traffic goes only to its own
@@ -537,6 +543,58 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
 - **Limits.** The webview engine is the operating system's (WebView2, WebKit, WebKitGTK), kept up
   to date by the OS, not by this project. Whoever can act as the logged-in user can drive the app
   as they can drive `aa`; the OS login and screen lock protect it, as in section 5.1.
+
+### 5.13 Connectors (Amendment A8, decision 0015)
+
+The calls and the readers are in `packages/llm/src/connectors`, consent, keys and the import in
+`apps/cli/src/connectors`, request signing in `packages/crypto/src/request-signing.ts`, and storage
+from memory in `packages/ingest/src/collected.ts`.
+
+- **Egress.** Connector requests are made only by `packages/llm`, to the calls in that connector's
+  fixed table, over https with checked certificates. An entry is a host, a method, a path and, where
+  the provider names the operation in a header or a parameter (AWS), that operation: there, a read
+  and a delete can share the first three. A call that is not in the table is refused before it is
+  signed or sent. No table holds a call that changes the client's system. A redirect is
+  refused unless the table names its target, and the key never goes to that target. A proxy set in the environment is
+  allowed, named in the preview and recorded, since one with its own trusted certificate can read
+  what passes.
+- **Consent.** An engagement has no connector until the assessor agrees to one. For OS, P, S and TS
+  they also confirm that this computer and network are authorised for the data, when they connect and
+  at the start of every later import, before anything is asked of the provider, and the answer is
+  recorded with each collection. `aa` cannot check that claim.
+- **Who starts it.** Only the assessor, after a preview. The model's tools read the local store
+  alone, so text planted in evidence cannot make `aa` contact a provider.
+- **What the provider learns.** The key, what was asked for and when, and this computer's network
+  address. Nothing about the engagement's name, evidence, questions or findings.
+- **Keys.** A pasted key has one keychain entry for each engagement and connector, removed on
+  disconnect and on destroy. One in a named environment variable is read when needed and never
+  stored. Neither is ever in config, logs, the audit log, crash reports or prompts, and only the
+  provider can revoke it.
+- **Parsing.** Every document collected is parsed in the child of section 5.4, repository source read
+  for the security profile included, never in the process that holds the keys. The one exception is a
+  provider's own API reply (decision 0015): the main process reads it, beside the keys, only to take
+  out the fields that are kept. The runtime reads JSON, and a small reader reads the XML of AWS's
+  older services: it refuses document types and comments, decodes no entity but XML's own five, and
+  bounds depth (`connectors/aws/xml.ts`). Only fields named in the code are kept, each on one line.
+- **What a key can still do.** Google takes no read-only token for IAM, Cloud SQL and Cloud KMS, and
+  AWS, Azure and Vercel keys carry whatever rights the client gave. There the client's own roles and
+  the fixed table are what stop a change, not the key.
+- **What is stored.** Bytes stay in memory until ingest seals them. Values that look like secrets
+  are masked in text first. A document that cannot be masked is checked by its extracted text, and
+  left out and named if it holds one, or if not all of its text could be read. Values an assessment does not need are dropped as the reply is read. The
+  account and scope are client data, so they are kept only in sealed audit entries and in the
+  collection record, which is evidence like any other.
+- **Truthfulness.** A sealed audit entry says a collection started before its first document is asked
+  for, and another how it ended. Its record is stored as evidence at the end, with what was asked for, returned, refused, cut short, masked and left out.
+  One that a crash cut off is reported at the next unlock, so partial evidence is not taken for the
+  whole.
+
+Residual risk: a pasted key opens the client's system until it is revoked, and a program running as
+the assessor can read the keychain (section 4). A fault in reading a provider's reply runs in the
+process that holds the keys. A Vercel token cannot be made read-only, so a stolen one could write.
+Masking is by pattern and misses secrets with no known shape. A provider or client that wants to
+mislead can return false data over a genuine connection: a collection proves what the API said, not
+that it is true.
 
 ## 6. How the claims are checked
 

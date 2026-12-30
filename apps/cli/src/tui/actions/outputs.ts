@@ -84,6 +84,7 @@ const sealCreate: TuiAction = {
 
 const sealVerify: TuiAction = {
   id: "seal-verify",
+  lane: "beside",
   title: "Check a sealed pack offline",
   group: GROUP,
   slash: "seal-verify",

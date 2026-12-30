@@ -5,7 +5,7 @@ import type { EvidenceLibraryItem, InjectionFlag } from "@aa/core";
  * a chunk cut at its flags so each possible prompt injection is marked in place (FR-15).
  */
 
-/** The ids in `after` that `before` did not have: the items the last ingest stored. */
+/** The ids in `after` that `before` did not have: what was stored in between. */
 export function addedIds(
   before: readonly EvidenceLibraryItem[],
   after: readonly EvidenceLibraryItem[],
@@ -36,8 +36,8 @@ const TYPE_WORDS: Readonly<Record<string, string>> = {
 /** A file's type in words; a type with none keeps its media type. */
 export const typeWords = (mediaType: string): string => TYPE_WORDS[mediaType] ?? mediaType;
 
-/** Why a file needs a look, in words, or undefined when it parsed. */
-export function lookReason(item: EvidenceLibraryItem): string | undefined {
+/** Why a file gave no text, or undefined when it did. */
+function parseReason(item: EvidenceLibraryItem): string | undefined {
   switch (item.parseStatus) {
     case "failed":
       return `Parse failed${item.parseFailure === undefined ? "" : `: ${item.parseFailure}`}`;
@@ -48,6 +48,12 @@ export function lookReason(item: EvidenceLibraryItem): string | undefined {
     default:
       return item.chunks === 0 ? "No text found" : undefined;
   }
+}
+
+/** Why a file needs a look, in words, or undefined when nothing is amiss. */
+export function lookReason(item: EvidenceLibraryItem): string | undefined {
+  const reasons = [parseReason(item), item.partial && "Partial: its import did not finish"];
+  return reasons.filter(Boolean).join("; ") || undefined;
 }
 
 export interface Piece {

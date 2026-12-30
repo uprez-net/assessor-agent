@@ -2,6 +2,7 @@ import type {
   GuiActionSpec,
   GuiEvent,
   GuiEventOf,
+  GuiJob,
   GuiLockReason,
   GuiPrompt,
   GuiTone,
@@ -21,7 +22,7 @@ export interface Stage {
   readonly endedAt?: number | undefined;
 }
 
-/** The work in hand, as the work strip and panel show it. */
+/** One job's work, as the work strip and panel show it. */
 export interface WorkView {
   readonly title: string;
   readonly cancellable: boolean;
@@ -32,9 +33,19 @@ export interface WorkView {
   readonly stopping: boolean;
 }
 
+/** A job in hand (#302). */
+export interface JobView extends WorkView {
+  /** The id of the request that started it, which Stop names; 0 when the engine gave none. */
+  readonly id: number;
+  /** What it may run beside. */
+  readonly job: GuiJob;
+}
+
 /** One block of output: the CLI's text for a result, or a notice. */
 export interface LogEntry {
   readonly id: number;
+  /** The id of the request that caused it. */
+  readonly from?: number | undefined;
   readonly title?: string | undefined;
   readonly text: string;
   readonly tone: GuiTone;
@@ -63,6 +74,8 @@ export interface AppState {
     readonly detail?: string | undefined;
   };
   readonly dataRoot: string | null;
+  /** The ISM releases the engine bundles, oldest first (#304). */
+  readonly ismReleases: GuiEventOf<"ready">["ismReleases"];
   readonly engagement: Engagement | null;
   readonly segments: GuiEventOf<"header">["segments"];
   /** When the idle lock fires, in milliseconds since the epoch; null with none open. */
@@ -70,9 +83,8 @@ export interface AppState {
   /** Why the engagement last locked, until another opens. */
   readonly locked: GuiLockReason | null;
   readonly prompts: readonly GuiPrompt[];
-  readonly work: WorkView | null;
-  /** The last work's end: whether it failed. */
-  readonly lastWorkFailed: boolean;
+  /** The jobs in hand, oldest first. */
+  readonly jobs: readonly JobView[];
   readonly log: readonly LogEntry[];
   readonly review: { readonly title: string; readonly items: readonly unknown[] } | null;
   readonly actions: readonly GuiActionSpec[];
@@ -86,13 +98,13 @@ export const MAX_LOG = 400;
 export const initialState: AppState = {
   engine: { state: "starting", restarted: false },
   dataRoot: null,
+  ismReleases: [],
   engagement: null,
   segments: [],
   lockAt: null,
   locked: null,
   prompts: [],
-  work: null,
-  lastWorkFailed: false,
+  jobs: [],
   log: [],
   review: null,
   actions: [],
@@ -109,11 +121,21 @@ const logged = (state: AppState, entry: Omit<LogEntry, "id">): AppState => ({
 const settle = (stages: readonly Stage[], now: number): Stage[] =>
   stages.map((stage) => (stage.endedAt === undefined ? { ...stage, endedAt: now } : stage));
 
+/** The state with `change` made to the job of request `id`, if it is in hand. */
+const inJob = (
+  state: AppState,
+  id: number | undefined,
+  change: (job: JobView) => Partial<WorkView>,
+): AppState => ({
+  ...state,
+  jobs: state.jobs.map((job) => (job.id === (id ?? 0) ? { ...job, ...change(job) } : job)),
+});
+
 /** The state after one event from the sidecar, received at `now` (milliseconds). */
 export function applyEvent(state: AppState, event: GuiEvent, now: number): AppState {
   switch (event.event) {
     case "ready":
-      return { ...state, dataRoot: event.dataRoot };
+      return { ...state, dataRoot: event.dataRoot, ismReleases: event.ismReleases };
     case "header":
       return {
         ...state,
@@ -144,34 +166,38 @@ export function applyEvent(state: AppState, event: GuiEvent, now: number): AppSt
     case "work":
       return {
         ...state,
-        work: {
-          title: event.title,
-          cancellable: event.cancellable,
-          startedAt: now,
-          stages: [],
-          stopping: false,
-        },
+        jobs: [
+          ...state.jobs,
+          {
+            id: event.requestId ?? 0,
+            job: event.job ?? { lane: "alone" },
+            title: event.title,
+            cancellable: event.cancellable,
+            startedAt: now,
+            stages: [],
+            stopping: false,
+          },
+        ],
       };
     case "stage":
-      return state.work === null
-        ? state
-        : {
-            ...state,
-            work: {
-              ...state.work,
-              stages: [...settle(state.work.stages, now), { label: event.label, startedAt: now }],
-            },
-          };
+      return inJob(state, event.requestId, ({ stages }) => ({
+        stages: [...settle(stages, now), { label: event.label, startedAt: now }],
+      }));
     case "progress":
-      return state.work === null
-        ? state
-        : { ...state, work: { ...state.work, progress: { done: event.done, total: event.total } } };
+      return inJob(state, event.requestId, () => ({
+        progress: { done: event.done, total: event.total },
+      }));
     case "workEnded":
-      return { ...state, work: null, lastWorkFailed: event.failed };
+      return { ...state, jobs: state.jobs.filter((job) => job.id !== (event.requestId ?? 0)) };
     case "output":
-      return logged(state, { title: event.title, text: event.text, tone: event.tone, at: now });
     case "notice":
-      return logged(state, { text: event.text, tone: event.tone, at: now });
+      return logged(state, {
+        from: event.requestId,
+        ...(event.event === "output" && { title: event.title }),
+        text: event.text,
+        tone: event.tone,
+        at: now,
+      });
     case "review":
       return { ...state, review: { title: event.title, items: event.items } };
     case "reviewClosed":
@@ -183,6 +209,6 @@ export function applyEvent(state: AppState, event: GuiEvent, now: number): AppSt
   }
 }
 
-/** Stop was pressed on cancellable work. */
-export const stopping = (state: AppState): AppState =>
-  state.work?.cancellable === true ? { ...state, work: { ...state.work, stopping: true } } : state;
+/** Stop was pressed on the job of request `id`. */
+export const stopping = (state: AppState, id: number): AppState =>
+  inJob(state, id, ({ cancellable }) => (cancellable ? { stopping: true } : {}));

@@ -27,7 +27,7 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 describe("the OCR thread's script", () => {
   test("is the source file beside the thread module, or the one compiled into the binary", () => {
     expect(ocrWorkerPath(dirname(OCR_WORKER_SOURCE))).toBe(OCR_WORKER_SOURCE);
-    expect(ocrWorkerPath("/$bunfs/root")).toBe(`/$bunfs/root/${OCR_WORKER_BUNDLED}`);
+    expect(ocrWorkerPath("/$bunfs/root")).toBe(join("/$bunfs/root", OCR_WORKER_BUNDLED));
     expect(ocrWorkerPath("B:\\~BUN\\root")).toMatch(/^B:\\~BUN\\root[\\/]ocr-worker\.js$/);
   });
 

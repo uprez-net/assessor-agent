@@ -17,6 +17,8 @@ export const AaErrorCode = z.enum([
   "USER_ENGAGEMENT_LOCKED",
   "USER_CONFLICT",
   "USER_CANCELLED",
+  "USER_ACCESS_REFUSED",
+  "USER_KEY_REFUSED",
   "SECURITY_REFUSED",
   "SECURITY_ENDPOINT_NOT_ALLOWED",
   "SECURITY_HOSTED_PROVIDER_REFUSED",
@@ -24,6 +26,7 @@ export const AaErrorCode = z.enum([
   "SECURITY_DECRYPT_FAILED",
   "SECURITY_LIMIT_EXCEEDED",
   "SECURITY_UPDATE_REFUSED",
+  "SECURITY_CONNECTOR_REFUSED",
   "INTERNAL_UNEXPECTED",
   "INTERNAL_PARSE_FAILED",
   "INTERNAL_IO",
@@ -31,6 +34,8 @@ export const AaErrorCode = z.enum([
   "INTERNAL_MODEL_UNAVAILABLE",
   "INTERNAL_MODEL_REPLY_INVALID",
   "INTERNAL_UPDATE_FAILED",
+  "INTERNAL_CONNECTOR_FAILED",
+  "INTERNAL_CONNECTOR_LIMITED",
 ] as const satisfies readonly `${ErrorGroup}_${string}`[]);
 export type AaErrorCode = z.infer<typeof AaErrorCode>;
 
@@ -72,6 +77,10 @@ export function aaError(code: AaErrorCode, message: string, cause?: unknown): Aa
 /** A security refusal (a hosted provider refused, say): it ends the run and exits 2. */
 export const isSecurity = (error: Pick<AaError, "code">): boolean =>
   error.code.startsWith("SECURITY_");
+
+/** A call ended because the assessor stopped the work: no failure of what was called. */
+export const isCancelled = (error: Pick<AaError, "code">): boolean =>
+  error.code === "USER_CANCELLED";
 
 export function exitCodeFor(code: AaErrorCode): ExitCode {
   if (code.startsWith("USER_")) return EXIT_CODE.user;

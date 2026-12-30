@@ -1,6 +1,8 @@
 import {
   type AssessmentOutcome,
   aaError,
+  createLimiter,
+  currentProposals,
   Decision,
   type DecisionAction,
   DecisionId,
@@ -11,6 +13,7 @@ import {
   type Proposal,
   type ProposalId,
   type Result,
+  sharedPer,
 } from "@aa/core";
 import {
   DECISIONS_TABLE,
@@ -26,6 +29,16 @@ import { decisionMemory, type MemoryContext, memoryAdded, prepareMemoryItem } fr
  * control's outcome. Only the assessor's own actions call it (the review screen, through the CLI
  * wiring); the agent's tools are read-only and the loop records proposals, never decisions.
  */
+
+/**
+ * One turn at a time per engagement for storing a proposal and for recording a decision, so none
+ * is stored between the check that a proposal is current and the decision on it (#302).
+ */
+const proposalTurns = sharedPer<EngagementStore, ReturnType<typeof createLimiter>>(createLimiter);
+
+/** Stores a proposal the agent made; never while a decision is being recorded. */
+export const recordProposal = (store: EngagementStore, proposal: Proposal) =>
+  proposalTurns(store).run(() => store.insert(PROPOSALS_TABLE, proposal));
 
 /** What the assessor did on one control, as the review screen hands it over. */
 export interface AssessorAction {
@@ -61,6 +74,10 @@ const NOT_ITS_OUTCOME = aaError(
   "USER_INVALID_ARGUMENT",
   "An accept keeps the proposal's outcome; edit it to set another",
 );
+const NOT_CURRENT = aaError(
+  "USER_CONFLICT",
+  "Not recorded: a newer proposal for this control was made since. Close the review and open it again to see it",
+);
 const NO_OUTCOME = aaError("USER_INVALID_ARGUMENT", "An edit or a reject sets an outcome");
 const NO_REASON = aaError(
   "USER_INVALID_ARGUMENT",
@@ -77,6 +94,18 @@ async function actedOn(
   if (!proposal.ok) return proposal;
   if (proposal.value === null) return err(NO_PROPOSAL);
   return proposal.value.ismId === input.ismId ? ok(proposal.value) : err(OTHER_CONTROL);
+}
+
+/**
+ * Refuses an action on anything but the control's current proposal, or on none when it has one: a
+ * map may run beside the review (#302), and a decision on what it replaced would hide the new
+ * proposal from the assessor.
+ */
+async function onCurrent(context: MemoryContext, input: AssessorAction): Promise<Result<void>> {
+  const all = await context.store.listFields(PROPOSALS_TABLE, ["id", "ismId", "status"]);
+  if (!all.ok) return all;
+  const current = currentProposals(all.value).find(({ ismId }) => ismId === input.ismId);
+  return current?.id === input.proposalId ? ok(undefined) : err(NOT_CURRENT);
 }
 
 /** The outcome the action sets: an accept's is the proposal's, any other is the assessor's. */
@@ -99,7 +128,13 @@ function outcomeOf(
  * (FR-31). `decision.recorded` and `memory.added` are audited first, then both rows are stored in
  * one transaction: both or neither. Nothing is changed on a refusal.
  */
-export async function recordDecision(
+export const recordDecision = (
+  context: MemoryContext,
+  input: AssessorAction,
+): Promise<Result<RecordedDecision>> =>
+  proposalTurns(context.store).run(() => decide(context, input));
+
+async function decide(
   context: MemoryContext,
   input: AssessorAction,
 ): Promise<Result<RecordedDecision>> {
@@ -123,6 +158,8 @@ export async function recordDecision(
     at: context.clock.now().toString(),
   });
   if (!parsed.success) return err(INVALID);
+  const current = await onCurrent(context, input);
+  if (!current.ok) return current;
   const decision = parsed.data;
   const item = await prepareMemoryItem(
     context,

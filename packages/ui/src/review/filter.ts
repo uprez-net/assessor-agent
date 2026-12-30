@@ -23,14 +23,15 @@ export interface ReviewFilter {
 export const NO_FILTER: ReviewFilter = { status: "all", outcome: "any" };
 
 /**
- * FR-31: the newest proposal came after the current decision (ids are UUIDv7, so creation order),
- * so it is shown beside the decision as a suggestion; the decision still counts.
+ * FR-31: the proposal is newer than the one the decision was made on (ids are UUIDv7, so creation
+ * order), or the decision was made with none, so it is shown beside the decision as a suggestion;
+ * the decision still counts. The decision's own id does not say: a map beside the review may have
+ * made the proposal's id before the decision and stored it after (#302).
  */
 export const hasNewSuggestion = ({ proposal, decision }: ReviewItem): boolean =>
   proposal !== undefined &&
   decision !== undefined &&
-  proposal.id !== decision.proposalId &&
-  (proposal.id as string) > (decision.id as string);
+  (decision.proposalId === undefined || proposal.id > decision.proposalId);
 
 /** Undecided, and the agent had nothing it could stand behind: no proposal, or one not proposed. */
 export const needsAssessor = ({ proposal, decision }: ReviewItem): boolean =>

@@ -43,6 +43,8 @@ const idField = {
 
 const add: TuiAction = {
   id: "memory-add",
+  lane: "beside",
+  turn: "memory",
   title: "Memory: add a note, style rule or RFI answer",
   group: GROUP,
   slash: "remember",
@@ -81,6 +83,7 @@ const add: TuiAction = {
 
 const list: TuiAction = {
   id: "memory-list",
+  lane: "beside",
   title: "Memory: list the items",
   group: GROUP,
   slash: "memory",
@@ -111,6 +114,7 @@ const list: TuiAction = {
 
 const search: TuiAction = {
   id: "memory-search",
+  lane: "beside",
   title: "Memory: search",
   group: GROUP,
   slash: "recall",
@@ -175,6 +179,8 @@ const search: TuiAction = {
 
 const edit: TuiAction = {
   id: "memory-edit",
+  lane: "beside",
+  turn: "memory",
   title: "Memory: edit an item",
   group: GROUP,
   slash: "memory-edit",
@@ -202,6 +208,8 @@ const edit: TuiAction = {
 
 const remove: TuiAction = {
   id: "memory-delete",
+  lane: "beside",
+  turn: "memory",
   title: "Memory: delete an item",
   group: GROUP,
   slash: "forget",

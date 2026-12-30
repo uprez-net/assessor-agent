@@ -3,7 +3,13 @@ import { AaErrorCode } from "#src/errors.ts";
 import { EngagementId, EvidenceFileId } from "#src/ids.ts";
 import { UnlockMethod } from "#src/schemas/audit.ts";
 import { EVIDENCE_PATHS_MAX, EvidencePathCheck } from "#src/schemas/evidence-path.ts";
-import { ActionId, FieldChoice, FieldSpec, GuiActionSpec } from "#src/schemas/gui-actions.ts";
+import {
+  ActionId,
+  FieldChoice,
+  FieldSpec,
+  GuiActionSpec,
+  GuiJob,
+} from "#src/schemas/gui-actions.ts";
 import { GuiRequestId } from "#src/schemas/gui-requests.ts";
 import { Classification, IsmVersion } from "#src/schemas/ism.ts";
 import { InjectionFlag } from "#src/schemas/proposal.ts";
@@ -15,6 +21,8 @@ import { UpdateReport } from "#src/schemas/update.ts";
  * its stdout. Text in them was made safe for display by the sidecar, as the CLI does for a
  * terminal. No event ever carries a passphrase, an API key or a data key; the one secret that
  * goes the other way is the recovery code of a new engagement, inside `init`'s result, shown once.
+ * Jobs run side by side (#302): `requestId` on work, its stages and progress, its prompts, output
+ * and notices names the request whose job they belong to.
  */
 
 /** How a line reads: plain, or marked for its meaning (never by colour alone). */
@@ -83,6 +91,8 @@ export const EvidenceLibraryItem = z.strictObject({
   parseStatus: z.enum(["pending", "parsed", "failed", "needs_ocr"]),
   parseFailure: shortText.optional(),
   chunks: Count,
+  /** It came from an import that did not finish (Amendment A8). */
+  partial: z.literal(true).optional(),
 });
 export type EvidenceLibraryItem = z.infer<typeof EvidenceLibraryItem>;
 
@@ -99,7 +109,13 @@ const event = <K extends string, S extends z.ZodRawShape>(kind: K, shape: S) =>
 
 export const GuiEvent = z.discriminatedUnion("event", [
   /** The first line: the sidecar is listening. The app checks the versions match. */
-  event("ready", { version: shortText, dataRoot: text, idleMinutes: z.int().min(1).max(1_440) }),
+  event("ready", {
+    version: shortText,
+    dataRoot: text,
+    idleMinutes: z.int().min(1).max(1_440),
+    /** The ISM releases the engine bundles, oldest first (#304). */
+    ismReleases: z.array(IsmVersion).max(1_000),
+  }),
   /** A request has ended; its results came before. */
   event("done", {}),
   /** A request was refused or failed: the CLI's code, exit code and fixed message. */
@@ -127,8 +143,11 @@ export const GuiEvent = z.discriminatedUnion("event", [
   event("idleTick", { secondsLeft: Count }),
   event("prompt", { prompt: GuiPrompt }),
   event("promptClosed", { promptId: z.int().positive() }),
-  /** Work started: a title, and whether Stop ends it after the step in hand. */
-  event("work", { title: shortText, cancellable: z.boolean() }),
+  /**
+   * Work started: a title, whether Stop ends it after the step in hand, and what it may run
+   * beside (alone when not said).
+   */
+  event("work", { title: shortText, cancellable: z.boolean(), job: GuiJob.optional() }),
   event("stage", { label: shortText }),
   event("progress", { done: Count, total: Count }),
   event("stopping", { message: shortText }),

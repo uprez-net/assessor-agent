@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { MAX_LISTED_RELEASES } from "@aa/core";
-import { GITHUB, type GithubSites } from "#src/releases/fetch.ts";
 import { githubReleases, releasesOf } from "#src/releases/github.ts";
+import { GITHUB, type GithubSites } from "#src/releases/sites.ts";
 
 /** GitHub played by two servers on 127.0.0.1: the site, and the storage its downloads go to. */
 const servers: Bun.Server<undefined>[] = [];

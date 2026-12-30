@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Connector } from "#src/constants.ts";
 import { AaErrorJson } from "#src/errors.ts";
 import { EngagementId } from "#src/ids.ts";
 import { EngagementKeyWraps } from "#src/key-wraps.ts";
@@ -98,9 +99,15 @@ export const LockReport = z.strictObject({
 });
 export type LockReport = z.infer<typeof LockReport>;
 
-/** `aa destroy --json`: where the record was kept, and the record. */
+/**
+ * `aa destroy --json`: where the record was kept, the record, and the connectors whose key this run
+ * removed from the OS keychain (Amendment A8). `connectorsUnsure`: the keychain could not be
+ * reached, or an earlier run did part of the work, so there may be a key this list lacks.
+ */
 export const DestroyReport = z.strictObject({
   recordPath: z.string(),
   record: DestructionRecord,
+  connectorKeysRemoved: z.array(Connector),
+  connectorsUnsure: z.boolean(),
 });
 export type DestroyReport = z.infer<typeof DestroyReport>;

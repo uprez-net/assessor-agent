@@ -41,6 +41,21 @@ export const ModelProvider = z.enum([
 ]);
 export type ModelProvider = z.infer<typeof ModelProvider>;
 
+/** Where evidence can be collected from (Amendment A8; decision 0015), in the order they ship. */
+export const Connector = z.enum(["github", "vercel", "aws", "google-cloud", "azure"]);
+export type Connector = z.infer<typeof Connector>;
+
+/** What a cloud provider's evidence is about, in the order the assessor is offered it (#303). */
+export const CloudCategory = z.enum([
+  "identity",
+  "logging",
+  "network",
+  "data",
+  "compute",
+  "configuration",
+]);
+export type CloudCategory = z.infer<typeof CloudCategory>;
+
 /** `process.platform` and `process.arch` values of the six release targets. */
 export const Platform = z.enum(["linux", "darwin", "win32"]);
 export type Platform = z.infer<typeof Platform>;

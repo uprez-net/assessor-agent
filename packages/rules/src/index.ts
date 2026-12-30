@@ -17,7 +17,7 @@ export {
   type RuleInput,
   type RuleSettingsInput,
 } from "#src/input.ts";
-export { loadRuleInput } from "#src/load.ts";
+export { kindsOfFiles, loadRuleInput } from "#src/load.ts";
 export {
   type DocumentMetadata,
   documentMetadata,

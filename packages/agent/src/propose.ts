@@ -2,6 +2,7 @@ import {
   type AaError,
   aaError,
   type GuardCheck,
+  isCancelled,
   isSecurity,
   type LlmCallContext,
   type LlmMessage,
@@ -70,8 +71,8 @@ const draftIn = (content: string | null) =>
 
 /**
  * One draft: tool turns (added to `messages`) while the model asks for tools and the budget
- * lasts, then the structured call. The model's error when it failed; a security refusal is an
- * error of the result, as is a tool whose sources failed.
+ * lasts, then the structured call. The model's error when it failed; a security refusal or a stop
+ * is an error of the result, as is a tool whose sources failed.
  */
 async function draftOf(
   step: ProposeStep,
@@ -79,7 +80,9 @@ async function draftOf(
 ): Promise<Result<ProposalDraft | ModelFailure>> {
   const maxTokens = step.maxTokens ?? MAX_REPLY_TOKENS;
   const failed = (error: AaError) =>
-    isSecurity(error) ? { ok: false as const, error } : ok({ modelError: error });
+    isSecurity(error) || isCancelled(error)
+      ? { ok: false as const, error }
+      : ok({ modelError: error });
   while (step.tools !== undefined && step.tools.remaining() > 0) {
     const reply = await step.llm.chat({
       messages,
@@ -124,7 +127,7 @@ const retryTurn = (draft: ProposalDraft, report: GuardReport): LlmMessage[] => [
 /**
  * Proposes from the conversation `prompt` and verifies the draft, retrying once on a guard
  * failure. A model error ends proposing: `failed` with no draft, else `needs-assessor` with the
- * last one. Errors on a security refusal or when the evidence cannot be read.
+ * last one. Errors on a security refusal, on a stop or when the evidence cannot be read.
  */
 export async function proposeAndVerify(
   step: ProposeStep,

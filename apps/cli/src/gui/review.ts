@@ -27,6 +27,8 @@ export const NO_REVIEW = aaError("USER_CONFLICT", "The review screen is not open
 export interface ReviewSinks {
   opened(title: string, items: readonly unknown[]): void;
   closed(): void;
+  /** True once the engagement is to lock: a review still loading then never opens. */
+  locking(): boolean;
 }
 
 /** A value as JSON carries it: what `--json` would print for it. */
@@ -42,6 +44,8 @@ const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 export function guiReview(sinks: ReviewSinks): GuiReview {
   let props: ReviewScreenProps | null = null;
   let done: (() => void) | null = null;
+  /** The decisions and details being recorded: the screen has not ended until they have. */
+  const recording = new Set<Promise<unknown>>();
 
   const end = () => {
     if (props === null) return;
@@ -49,12 +53,23 @@ export function guiReview(sinks: ReviewSinks): GuiReview {
     const resolve = done;
     done = null;
     sinks.closed();
-    resolve?.();
+    void Promise.allSettled(recording).then(() => resolve?.());
   };
+
+  async function record<T>(write: Promise<Result<T>>): Promise<Result<unknown>> {
+    recording.add(write);
+    try {
+      const recorded = await write;
+      return recorded.ok ? ok(asJson(recorded.value)) : recorded;
+    } finally {
+      recording.delete(write);
+    }
+  }
 
   return {
     interactive: true,
     show(screen) {
+      if (sinks.locking()) return Promise.resolve();
       props = screen;
       sinks.opened(screen.title, asJson(screen.items) as unknown[]);
       return new Promise<void>((resolve) => {
@@ -65,13 +80,11 @@ export function guiReview(sinks: ReviewSinks): GuiReview {
     open: () => props !== null,
     async decide(request) {
       if (props === null) return err(NO_REVIEW);
-      const recorded = await props.onDecide(request);
-      return recorded.ok ? ok(asJson(recorded.value)) : recorded;
+      return record(props.onDecide(request));
     },
     async details(request) {
       if (props === null) return err(NO_REVIEW);
-      const recorded = await props.onDetails(request);
-      return recorded.ok ? ok(asJson(recorded.value)) : recorded;
+      return record(props.onDetails(request));
     },
     activity: () => props?.onActivity?.(),
     close: end,

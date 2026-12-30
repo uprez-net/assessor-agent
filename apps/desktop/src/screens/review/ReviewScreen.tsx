@@ -20,12 +20,13 @@ import {
 } from "@aa/ui/pure";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { ControlList, LIST_ROWS } from "#src/screens/review/ControlList.tsx";
 import { ControlPane } from "#src/screens/review/ControlPane.tsx";
 import { DecisionPanel } from "#src/screens/review/DecisionPanel.tsx";
 import { keyPressOf, typedIntoField } from "#src/screens/review/review-keys.ts";
-import { useApp, useAppState } from "#src/shell/context.ts";
+import { useApp, useAppState, useBlocked } from "#src/shell/context.ts";
 import type { AppController } from "#src/state/controller.ts";
 import { Button } from "#src/ui/button.tsx";
 import { NativeSelect } from "#src/ui/input.tsx";
@@ -214,7 +215,7 @@ function Review({ items }: { items: readonly ReviewItem[] }) {
 export function ReviewScreen() {
   const app = useApp();
   const review = useAppState((state) => state.review);
-  const busy = useAppState((state) => state.work !== null);
+  const blocked = useBlocked({ request: "runAction", actionId: "review" });
   useEffect(
     () => () => void (app.state.get().review !== null && app.request({ request: "review.close" })),
     [app],
@@ -224,9 +225,15 @@ export function ReviewScreen() {
       <EmptyState
         title="Review the proposals"
         action={
-          <Button disabled={busy} onClick={() => void app.run("review", {}, "Review")}>
-            Open the review queue
-          </Button>
+          <>
+            <Button
+              disabled={blocked !== null}
+              onClick={() => void app.run("review", {}, "Review")}
+            >
+              Open the review queue
+            </Button>
+            <BlockedNote blocked={blocked} />
+          </>
         }
       >
         Every control with a proposal or a decision. Accept, edit or reject each; the model only

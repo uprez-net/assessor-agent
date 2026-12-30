@@ -42,18 +42,23 @@ describe("the passphrase (AA_PASSPHRASE_FILE, or the terminal)", () => {
     }
   });
 
+  const codeOf = async (path: string) => {
+    const { result } = await read(path);
+    return !result.ok && result.error.code;
+  };
+
   test("an empty, oversized, missing or non-regular file is refused", async () => {
     const folder = await tempDataRoot();
-    const codeOf = async (path: string) => {
-      const { result } = await read(path);
-      return !result.ok && result.error.code;
-    };
     expect(await codeOf(await privateFile(folder, "\n"))).toBe("USER_INVALID_ARGUMENT");
     expect(await codeOf(await privateFile(folder, "x".repeat(4097)))).toBe("USER_INVALID_ARGUMENT");
     expect(await codeOf(join(folder, "absent"))).toBe("USER_NOT_FOUND");
     const directory = join(folder, "a-folder");
     await mkdir(directory, { mode: 0o700 });
     expect(await codeOf(directory)).toBe("USER_INVALID_ARGUMENT");
+  });
+
+  test.skipIf(process.env.AA_NO_FILE_LINKS === "1")("a link to a file is refused", async () => {
+    const folder = await tempDataRoot();
     const target = await privateFile(folder, PASSPHRASE);
     const link = join(folder, "a-link");
     await symlink(target, link);

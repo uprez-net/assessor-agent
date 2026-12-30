@@ -29,6 +29,7 @@ const NO_STORED_KEY = aaError(
   "USER_NOT_FOUND",
   "No API key is stored in the OS keychain for this provider and endpoint",
 );
+const NO_ENTRY = aaError("USER_NOT_FOUND", "The OS keychain no longer holds the key");
 const NO_ENV_KEY = aaError("USER_NOT_FOUND", "The named environment variable holds no API key");
 const BAD_REQUEST = aaError("INTERNAL_UNEXPECTED", "The API key provider or source is invalid");
 const WRONG_HOST = aaError(
@@ -131,14 +132,33 @@ export async function readStoredApiKey(
   return andThen(stored, (value) => (value === null ? ok(null) : ApiKey.from(value)));
 }
 
+/**
+ * A key the assessor gave for something other than a model: from its keychain entry or variable,
+ * read by `keyFrom`, since a provider may give a key in more than one form.
+ */
+export async function readApiKey(
+  source: Exclude<ApiKeySource, { from: "none" }>,
+  entry: KeyStoreEntryName,
+  deps: { readonly keyStore: KeyStorePort; readonly env: Environment },
+  keyFrom: (text: string) => Result<ApiKey>,
+): Promise<Result<ApiKey>> {
+  if (source.from === "env") return readEnvironment(deps.env, source.variable, keyFrom);
+  const stored = mapErr(await deps.keyStore.get(entry), withEnvHint);
+  return andThen(stored, (value) => (value === null ? err(NO_ENTRY) : keyFrom(value)));
+}
+
 async function readKeychain(keyStore: KeyStorePort, binding: KeyBinding): Promise<Result<ApiKey>> {
   const stored = await readStoredApiKey(keyStore, binding);
   return andThen(stored, (key) => (key === null ? err(NO_STORED_KEY) : ok(key)));
 }
 
-export function readEnvironment(env: Environment, variable: string): Result<ApiKey> {
+export function readEnvironment(
+  env: Environment,
+  variable: string,
+  keyFrom: (text: string) => Result<ApiKey> = ApiKey.from,
+): Result<ApiKey> {
   const value = Object.hasOwn(env, variable) ? env[variable] : undefined;
-  return value === undefined || value === "" ? err(NO_ENV_KEY) : ApiKey.from(value);
+  return value === undefined || value === "" ? err(NO_ENV_KEY) : keyFrom(value);
 }
 
 /**

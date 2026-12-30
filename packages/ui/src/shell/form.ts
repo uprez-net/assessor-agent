@@ -31,7 +31,7 @@ export type FormStep =
   | { readonly kind: "cancel" };
 
 /** The longest text a field takes. */
-export const MAX_FIELD_CHARS = 2000;
+export const MAX_FIELD_CHARS = 8000;
 
 /** A form over `fields`, with `values` (such as the words after a slash command) filled in. */
 export function formState(fields: readonly FieldSpec[], values: FieldValues = {}): FormState {

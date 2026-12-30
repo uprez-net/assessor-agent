@@ -118,7 +118,28 @@
   overflow-wrap: anywhere;
 }
 /* Work in hand, and the CLI's own text. */
+.work-head,
+.work-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+.work-stage {
+  flex: 1;
+  min-width: 10rem;
+  color: var(--text-muted);
+}
+.work-progress {
+  margin: 0.5rem 0;
+}
+.work-progress progress {
+  flex: 1;
+  height: 0.6rem;
+}
 .stages {
+  max-height: 14rem;
+  overflow-y: auto;
   list-style: decimal;
   margin: 0.5rem 0;
   padding-left: 1.25rem;
@@ -256,4 +277,17 @@
   height: 1.5rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
+}
+
+/* The steps of an assessment (issue 304), numbered, each apart from the next. */
+.walkthrough {
+  margin: 0 0 1rem;
+  padding-left: 1.6rem;
+  list-style: decimal;
+}
+.walkthrough > li {
+  margin-bottom: 1.25rem;
+}
+.walkthrough p {
+  margin: 0.35rem 0;
 }

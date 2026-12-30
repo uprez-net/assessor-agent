@@ -21,7 +21,7 @@ export function stoppedEmbedding(opened: OpenEngagement): Result<EmbedFields> {
 /**
  * Embeds the chunks not yet in the vector index with the configured embeddings model (`aa ingest`
  * and its TUI and desktop actions, #269), up to `--parallel` batches at once, reporting progress;
- * once `options.signal` is aborted no new batches start, and the report says `stopped` if chunks
+ * once `options.signal` is aborted the calls in hand end and none starts, and the report says `stopped` if chunks
  * are left. The evidence is already stored and stays
  * stored whatever happens here. A missing model, an unreachable one, an index of another model or
  * any other ordinary error is said in the report, and the next search embeds what is missing. A

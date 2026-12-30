@@ -1,9 +1,10 @@
 import { aaError, type GuiUnlockMethod } from "@aa/core";
+import { partialNotice } from "#src/connectors/partial.ts";
 import { parsePublicKey } from "#src/engagement/pin.ts";
 import type { UnlockWith } from "#src/engagement/session.ts";
 import { RECOVERY_PROMPT } from "#src/engagement/wizard.ts";
 import { type Handler, on } from "#src/gui/session.ts";
-import { createWith, destroyWith, unlockInto } from "#src/tui/lifecycle.ts";
+import { createWith, destroyWith, type Unlocked, unlockInto } from "#src/tui/lifecycle.ts";
 
 const UNLOCK_WITH: Readonly<Record<GuiUnlockMethod, UnlockWith>> = {
   keychain: "any",
@@ -19,39 +20,48 @@ export const NOT_CONFIRMED = aaError(
 /**
  * `unlock`: as `aa unlock` does (the keychain, else the passphrase; or the passphrase or recovery
  * code the app sent once), then the engagement held open behind the idle lock. Another engagement
- * open is locked first, as a switch.
+ * open is locked first, as a switch. Both are part of the unlock's work, so a lock or a shutdown
+ * asked for meanwhile comes after it and locks what it opened.
  */
 const unlock = on<"unlock">(async (request, context) => {
   const { session, deps } = context;
-  if (session.opened() !== null) await context.lock("switch");
   deps.prompter.hold(request.method === "recovery" ? "recovery" : "passphrase", request.secret);
-  const method = UNLOCK_WITH[request.method];
+  const hold = ({ opened, name }: Unlocked) => {
+    session.enter(opened, name);
+    context.names.set(opened.manifest.id, name);
+    context.options.emit({
+      event: "unlocked",
+      requestId: context.id,
+      engagementId: opened.manifest.id,
+      name,
+      via: opened.via,
+    });
+    if (opened.keychainError !== null) {
+      context.options.emit({
+        event: "notice",
+        text: `The OS keychain did not unlock it: ${opened.keychainError.message}`,
+        tone: "warning",
+      });
+    }
+    const partial = partialNotice(opened.log);
+    if (partial !== null) context.options.emit({ event: "notice", text: partial, tone: "warning" });
+    context.emitActions();
+    context.emitHeader();
+  };
   const unlocked = await unlockInto(
-    session.runner,
+    context.runner,
     context.options.dataRoot,
     request.engagementId,
-    method,
+    UNLOCK_WITH[request.method],
     deps,
+    {
+      before: async () => {
+        if (session.opened() !== null) await context.lock("switch");
+      },
+      hold,
+    },
   );
-  if (!unlocked.ok) return context.fail(unlocked.error);
-  const { opened, name } = unlocked.value;
-  session.enter(opened, name);
-  context.names.set(opened.manifest.id, name);
-  context.options.emit({
-    event: "unlocked",
-    requestId: context.id,
-    engagementId: opened.manifest.id,
-    name,
-    via: opened.via,
-  });
-  if (opened.keychainError !== null) {
-    context.options.emit({
-      event: "notice",
-      text: `The OS keychain did not unlock it: ${opened.keychainError.message}`,
-      tone: "warning",
-    });
-  }
-  context.emitHeader();
+  if (!unlocked.ok) context.fail(unlocked.error);
 });
 
 /** `lock`: once the work in hand ends, audited, the keys dropped; `switching` tells the app why. */
@@ -73,7 +83,7 @@ const create = on<"createEngagement">(async (request, context) => {
   const { options } = request;
   await createWith(
     context.target("init"),
-    context.session.runner,
+    context.runner,
     context.options.dataRoot,
     { ...options, recovery: options.recovery },
     context.deps,
@@ -100,7 +110,7 @@ const destroy = on<"destroyEngagement">(async (request, context) => {
   const how = { recovery: request.recovery, publicKey: publicKey.value };
   const done = await destroyWith(
     context.target("destroy"),
-    context.session.runner,
+    context.runner,
     context.options.dataRoot,
     id,
     how,

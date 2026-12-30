@@ -3,13 +3,16 @@ import {
   type Chunk,
   type ChunkId,
   contextualText,
+  createLimiter,
   type EvidenceFileId,
   err,
+  type Limiter,
   MAX_SEARCH_HITS,
   ok,
   type Result,
   type SearchBackend,
   type SearchMatch,
+  sharedPer,
   type TextSpan,
 } from "@aa/core";
 import {
@@ -90,6 +93,9 @@ const BAD_LIMIT = aaError(
   `The number of hits must be 1 to ${MAX_SEARCH_HITS}`,
 );
 const BAD_BATCH = aaError("USER_INVALID_ARGUMENT", "The batch size must be a positive integer");
+
+/** One sync at a time per store: two would both index the same new chunks (#302). */
+const syncTurns = sharedPer<EngagementStore, Limiter>(createLimiter);
 
 /** Blinds tokens with `key`, remembering each word's blinded form. */
 function blinder(key: IndexKey) {
@@ -216,10 +222,11 @@ export async function openKeywordIndex(
   const indexKey = heldUntilLock(session, derived.value);
   return ok({
     backend: store.searchIndex.backend,
-    async sync(options) {
-      const key = indexKey();
-      return key.ok ? sync(store, key.value, options) : key;
-    },
+    sync: (options) =>
+      syncTurns(store).run(async () => {
+        const key = indexKey();
+        return key.ok ? sync(store, key.value, options) : key;
+      }),
     async search(query, options) {
       const key = indexKey();
       return key.ok ? search(store, key.value, query, options) : key;

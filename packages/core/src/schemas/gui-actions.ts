@@ -10,8 +10,12 @@ import { z } from "zod";
 const LABEL_MAX = 300;
 /** The most choices a field or dialog offers: every ISM release or model a server lists. */
 const CHOICES_MAX = 2_000;
+/** The longest text a field holds, typed or filled in again. */
+const TEXT_MAX = 100_000;
 /** The most fields one form holds (rule settings has the most, eleven). */
 const FIELDS_MAX = 40;
+/** The most things one switch stands for. */
+const ITEMS_MAX = 1_000;
 
 const label = z.string().max(LABEL_MAX);
 
@@ -45,7 +49,7 @@ export const FieldSpec = z.discriminatedUnion("kind", [
       ...fieldBase,
       required: z.boolean().optional(),
       placeholder: label.optional(),
-      initial: z.string().max(LABEL_MAX).optional(),
+      initial: z.string().max(TEXT_MAX).optional(),
     })
     .readonly(),
   z
@@ -61,13 +65,15 @@ export const FieldSpec = z.discriminatedUnion("kind", [
       kind: z.literal("toggle"),
       ...fieldBase,
       initial: z.boolean().optional(),
+      /** Everything the switch stands for, such as the files of a folder: always shown in full. */
+      items: z.array(z.string().max(TEXT_MAX)).max(ITEMS_MAX).readonly().optional(),
     })
     .readonly(),
 ]);
 export type FieldSpec = z.infer<typeof FieldSpec>;
 
 /** One field's value: text, or a switch's state. */
-export const FieldValue = z.union([z.string().max(100_000), z.boolean()]);
+export const FieldValue = z.union([z.string().max(TEXT_MAX), z.boolean()]);
 export type FieldValue = z.infer<typeof FieldValue>;
 
 /** A filled form, by field name. */
@@ -103,10 +109,31 @@ export const ActionSpec = z
   .readonly();
 export type ActionSpec = z.infer<typeof ActionSpec>;
 
-/** An action as the desktop sidecar lists it: with whether it needs an engagement and can stop. */
+/**
+ * What a job may run beside in the desktop app (#302):
+ *
+ * - `background`: long work (ingest, map, gaps, an index rebuild), one at a time.
+ * - `beside`: reading, asking, deciding and noting, beside background work and each other.
+ * - `alone`: work that changes what the rest relies on, or needs the engagement still (settings,
+ *   an export, a seal, an unlock).
+ */
+export const JobLane = z.enum(["background", "beside", "alone"]);
+export type JobLane = z.infer<typeof JobLane>;
+
+/** Jobs that share a `turn` never run together, such as two questions of one conversation. */
+export const GuiJob = z.strictObject({ lane: JobLane, turn: ActionId.optional() }).readonly();
+export type GuiJob = z.infer<typeof GuiJob>;
+
+/** An action as the desktop sidecar lists it: what it needs, what it runs beside, if it can stop. */
 export const GuiActionSpec = z
   .strictObject({
     ...ActionSpec.unwrap().shape,
+    /** `alone` when not said. */
+    lane: JobLane.optional(),
+    /** Its own id when not said. */
+    turn: ActionId.optional(),
+    /** The switch that makes it background work when on. */
+    backgroundIf: FieldName.optional(),
     /** False when the action needs no engagement open (doctor, controls list). */
     engagement: z.boolean(),
     /** True when Stop ends it after the step in hand (ingest). */

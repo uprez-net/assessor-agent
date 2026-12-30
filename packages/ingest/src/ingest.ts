@@ -3,12 +3,16 @@ import {
   aaError,
   Classification,
   type ClockPort,
+  createLimiter,
   err,
   type IngestReport,
+  type Limiter,
+  map,
   ok,
   pipeInOrder,
   type Result,
   SuppliedBy,
+  sharedPer,
   systemClock,
 } from "@aa/core";
 import {
@@ -28,7 +32,14 @@ import {
 } from "#src/ingest-file.ts";
 import { type EvidenceParser, type MediaTypeClaim, parseWorkersOf } from "#src/parser.ts";
 import { reportBuilder } from "#src/report.ts";
-import { type FoundFile, isExact, type WalkTesting, walkEvidence } from "#src/walk.ts";
+import {
+  type FoundFile,
+  isExact,
+  NONE_SKIPPED,
+  type WalkResult,
+  type WalkTesting,
+  walkEvidence,
+} from "#src/walk.ts";
 
 /** Where one run of ingest has got to, after each file. */
 export interface IngestProgress {
@@ -36,17 +47,15 @@ export interface IngestProgress {
   readonly total: number;
 }
 
-export interface IngestInput extends IngestOptions {
+/** What every run of ingest is given, wherever its files come from. */
+export interface IngestRun extends IngestOptions {
   /** The unlocked engagement's store and audit log. */
   readonly store: EngagementStore;
   readonly log: AuditLog;
-  /** A folder or one file. */
-  readonly path: string;
   /** Parses one file: `sandboxParser` in the product. */
   readonly parse: EvidenceParser;
   /** The media type a file name claims, sent with its bytes; without it no file claims any. */
   readonly claimMediaType?: MediaTypeClaim | undefined;
-  readonly includeHidden?: boolean | undefined;
   readonly clock?: ClockPort | undefined;
   /**
    * Stops the run: before its next file, or with the file in hand if its parse then fails (the
@@ -61,6 +70,12 @@ export interface IngestInput extends IngestOptions {
    * audited one at a time, in the walk's order.
    */
   readonly parseWorkers?: number | undefined;
+}
+
+export interface IngestInput extends IngestRun {
+  /** A folder or one file. */
+  readonly path: string;
+  readonly includeHidden?: boolean | undefined;
   /** Tests only: change the tree during the walk, or walk as with no `/proc` (walk.ts). */
   readonly walkTesting?: WalkTesting | undefined;
 }
@@ -160,6 +175,8 @@ async function attemptsSoFar(store: EngagementStore): Promise<Result<Map<string,
   return ok(counts);
 }
 
+const ingestTurns = sharedPer<EngagementStore, Limiter>(createLimiter);
+
 /**
  * `aa ingest` (P2-T6; FR-10, FR-12, FR-13): walks `path`, and for each file reads it once,
  * hashes it (SHA-256), skips it if a file with the same path and hash is stored, else writes its
@@ -170,18 +187,65 @@ async function attemptsSoFar(store: EngagementStore): Promise<Result<Map<string,
  * run goes on; a failure of the store or the audit log stops the run. A file that was not stored
  * (it could not be read, or its parse failed for a reason of the machine's) is taken again by the
  * next run, up to `MAX_INGEST_ATTEMPTS` runs for a parse failure; a file the parser failed on is
- * stored as failed and is not.
+ * stored as failed and is not. A second run on the same open engagement waits for the first: its
+ * sweep would remove the copy the first is about to record (#302).
  */
-export async function ingestEvidence(input: IngestInput): Promise<Result<IngestReport>> {
+export const ingestEvidence = (input: IngestInput): Promise<Result<IngestReport>> =>
+  ingestBatch<FoundFile>(input, async () => {
+    const walked = await walkEvidence(input.path, {
+      includeHidden: input.includeHidden,
+      testing: input.walkTesting,
+    });
+    return map(walked, (found) => ({
+      ...found,
+      pathOf: (file) => file.storedPath,
+      take: takeFile,
+      exact: isExact(input.walkTesting),
+    }));
+  });
+
+/** The files of one run, where the store keeps each, and how each is taken. */
+export interface IngestBatch<F> extends Pick<WalkResult, "skipped" | "folderProblems"> {
+  readonly files: readonly F[];
+  readonly pathOf: (file: F) => string;
+  readonly take: (ctx: IngestContext, file: F) => Promise<Result<Taken | FileOutcome>>;
+  readonly exact: boolean;
+}
+
+/** Runs one batch, found by `batchOf` once its options are checked, when the store is its turn. */
+export const ingestBatch = <F>(
+  input: IngestRun,
+  batchOf: () => Promise<Result<IngestBatch<F>>>,
+): Promise<Result<IngestReport>> =>
+  ingestTurns(input.store).run(() => ingestInTurn(input, batchOf), {
+    cancel: { signal: input.signal, result: () => stoppedInQueue(input) },
+  });
+
+/** The report of a run stopped while it waited: nothing was read, and nothing changed. */
+async function stoppedInQueue({ store, ...options }: IngestRun): Promise<Result<IngestReport>> {
+  const checked = await runOptions(store, options);
+  if (!checked.ok) return checked;
+  const report = reportBuilder({
+    engagementId: store.engagementId,
+    label: checked.value.label,
+    found: 0,
+    skipped: NONE_SKIPPED,
+    discarded: 0,
+  });
+  report.stopEarly();
+  return ok(report.build());
+}
+
+async function ingestInTurn<F>(
+  input: IngestRun,
+  batchOf: () => Promise<Result<IngestBatch<F>>>,
+): Promise<Result<IngestReport>> {
   const { store, log } = input;
   const checked = await runOptions(store, input);
   if (!checked.ok) return checked;
   const { label, suppliedBy } = checked.value;
-  const walked = await walkEvidence(input.path, {
-    includeHidden: input.includeHidden,
-    testing: input.walkTesting,
-  });
-  if (!walked.ok) return walked;
+  const batch = await batchOf();
+  if (!batch.ok) return batch;
   const discarded = await discardLeftovers(store, log);
   if (!discarded.ok) return discarded;
   const known = await knownFiles(store);
@@ -189,7 +253,7 @@ export async function ingestEvidence(input: IngestInput): Promise<Result<IngestR
   const attempts = await attemptsSoFar(store);
   if (!attempts.ok) return attempts;
 
-  const { files, skipped, folderProblems } = walked.value;
+  const { files, skipped, folderProblems, pathOf, take, exact } = batch.value;
   const report = reportBuilder({
     engagementId: store.engagementId,
     label,
@@ -209,7 +273,7 @@ export async function ingestEvidence(input: IngestInput): Promise<Result<IngestR
     known: known.value,
     attempts: attempts.value,
     signal: input.signal,
-    exact: isExact(input.walkTesting),
+    exact,
   };
   let failed: Result<never> | undefined;
   const commit = async (taken: Result<Taken | FileOutcome>, index: number) => {
@@ -222,7 +286,7 @@ export async function ingestEvidence(input: IngestInput): Promise<Result<IngestR
       report.stopEarly();
       return false;
     }
-    report.add((files[index] as FoundFile).storedPath, outcome.value);
+    report.add(pathOf(files[index] as F), outcome.value);
     input.onProgress?.({ done: index + 1, total: files.length });
     return true;
   };
@@ -231,6 +295,6 @@ export async function ingestEvidence(input: IngestInput): Promise<Result<IngestR
     if (taken.ok && taken.value.kind === "taken") await discardCopy(ctx, taken.value.blobId);
   };
   const workers = parseWorkersOf(input.parseWorkers);
-  await pipeInOrder(files, workers, (file) => takeFile(ctx, file), commit, drop);
+  await pipeInOrder(files, workers, (file) => take(ctx, file), commit, drop);
   return failed ?? ok(report.build());
 }

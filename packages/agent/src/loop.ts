@@ -9,6 +9,7 @@ import {
   EvidenceQuality,
   err,
   type IsmId,
+  isCancelled,
   type LlmMessage,
   type LlmPort,
   MAX_MEMORY_LINKS,
@@ -23,7 +24,7 @@ import {
 import { PROPOSE_PROMPT } from "#src/prompts.ts";
 import { type Proposed, proposeAndVerify } from "#src/propose.ts";
 import { sentTracker } from "#src/sent.ts";
-import { type AgentSources, findingsFor, placedSpanData } from "#src/sources.ts";
+import { type AgentSources, findingsFor, pathsOf, placedSpanData } from "#src/sources.ts";
 import { memoryData, toolBox } from "#src/tools.ts";
 
 /**
@@ -50,6 +51,13 @@ export interface AgentLoop {
    * proposals come back in the controls' order whatever order they finish in.
    */
   readonly parallel?: number;
+  /**
+   * Once aborted no control starts, and one whose model call is cancelled is left with no
+   * proposal; the proposals already recorded stay (#302).
+   */
+  readonly signal?: AbortSignal | undefined;
+  /** After each control: how many are done, and how many there are. */
+  readonly onProgress?: ((done: number, total: number) => void) | undefined;
 }
 
 /** Evidence spans put in the prompt per control (BUILD-SPEC, model-facing context budget). */
@@ -132,7 +140,7 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
 
   const sent = sentTracker(PROPOSE_PROMPT.version);
   sent.add(chunks, memory.value);
-  const paths = new Map(sources.files.map((file) => [file.id, file.originalPath]));
+  const paths = pathsOf(sources);
   const tools =
     loop.tools === false ? undefined : toolBox({ sources, control, paths }, sent, audit);
   const proposed = await proposeAndVerify(
@@ -192,9 +200,10 @@ async function assessOne(loop: AgentLoop, ismId: IsmId): Promise<Result<Assessed
  * Runs the loop for each control in order, at most `loop.parallel` model requests at a time (one
  * by default), the proposals in the controls' order; stops at an error: no control starts after
  * one, and the first in the controls' order is returned (controls already running finish and
- * stay recorded). When the model call failed for every control, the failed proposals stay
+ * stay recorded). When the model call failed for every control assessed, the failed proposals stay
  * recorded and the first model error is returned, so the command says why and exits as that
- * error does.
+ * error does. When `loop.signal` stops the run, the proposals made are returned: fewer than the
+ * controls asked for.
  */
 export async function assessControls(
   loop: AgentLoop,
@@ -202,21 +211,27 @@ export async function assessControls(
 ): Promise<Result<Proposal[]>> {
   const proposals: Proposal[] = [];
   const modelErrors: AaError[] = [];
-  let stopped = false;
+  let failed = false;
+  let done = 0;
+  const stopped = () => loop.signal?.aborted === true;
   const assessed = await mapInOrder(ismIds, parallelOf(loop.parallel), async (ismId) => {
-    if (stopped) return undefined;
+    if (failed || stopped()) return undefined;
     const one = await assessOne(loop, ismId);
-    stopped ||= !one.ok;
+    // A control the stop cut short is as if it had not started.
+    if (!one.ok && isCancelled(one.error) && stopped()) return undefined;
+    failed ||= !one.ok;
+    done += 1;
+    loop.onProgress?.(done, ismIds.length);
     return one;
   });
   for (const one of assessed) {
-    // A control skipped after an error comes after that error, which is returned first.
-    if (one === undefined) break;
+    // Not started, after an error (returned below) or a stop.
+    if (one === undefined) continue;
     if (!one.ok) return one;
     proposals.push(one.value.proposal);
     if (one.value.modelError !== undefined) modelErrors.push(one.value.modelError);
   }
   const [first] = modelErrors;
-  if (first !== undefined && modelErrors.length === ismIds.length) return err(first);
+  if (first !== undefined && modelErrors.length === proposals.length) return err(first);
   return ok(proposals);
 }

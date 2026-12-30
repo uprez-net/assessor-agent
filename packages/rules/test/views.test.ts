@@ -107,6 +107,18 @@ describe("views", () => {
     ]);
   });
 
+  test.each(["Correct-Horse", "Good/Night"])(
+    "the password %s is masked in a view",
+    async (word) => {
+      const note = document("tickets/inc-2.txt", [
+        `Account svc-backup password: ${word} until reset.`,
+      ]);
+      const { rules } = unwrap(await runTask([redactionCheck], inputOf(note)));
+      expect(rules[0]?.findings[0]?.quotes[0]?.quote).toContain(word);
+      expect(toMarkdown(rules)).not.toContain(word);
+    },
+  );
+
   test("a redaction finding's secret is masked in both views; its label and file stay", async () => {
     const ticket = document("tickets/inc-1.txt", [
       "Service account svc-backup password: Hunter2!x reset on request.",

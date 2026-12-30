@@ -18,10 +18,16 @@ export function GetStarted() {
         icon="help"
         description="Three steps take you from a new install to your first question."
         actions={
-          <Button variant="secondary" onClick={() => app.go("setup")}>
-            <Icon name="setup" />
-            Check the setup
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => app.go("setup")}>
+              <Icon name="setup" />
+              Check the setup
+            </Button>
+            <Button variant="secondary" onClick={() => app.openDialog({ kind: "walkthrough" })}>
+              <Icon name="help" />
+              See every step
+            </Button>
+          </>
         }
       >
         <ol>

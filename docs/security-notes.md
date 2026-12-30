@@ -16,12 +16,15 @@ for that.
   notes and decisions, and the audit log's contents. There is no setting that turns this off.
 - **Each engagement has its own key**, unlocked by the OS keychain, your passphrase, or the
   recovery code. Nothing is shared between engagements.
-- **Nothing is sent anywhere** except the text chunks a command sends to the model server you
-  configured. `aa` has no telemetry and no crash upload. It asks the project's GitHub
-  releases for a newer version only when you run `aa update` (or press **Check for updates**), or
-  at start if you turn that on. That request holds nothing about an engagement, your version or
-  your computer, but GitHub sees your network address and which file is fetched, as it does for
-  any visitor. An update is installed only if the project's signature on it verifies.
+- **Nothing from an engagement is sent anywhere** except the text chunks a command sends to the
+  model server you configured. If you connect a client's service (GitHub, Vercel, AWS, Google Cloud
+  or Azure) and start an import, `aa` sends that service its key, the names of what to read and the
+  time range, and nothing else about the engagement. `aa` has no telemetry and no crash upload. It
+  asks the project's GitHub releases for a newer version only when you run `aa update` (or press
+  **Check for updates**), or at start if you turn that on. That request holds nothing about an
+  engagement, your version or your computer, but GitHub sees your network address and which file is
+  fetched, as it does for any visitor. An update is installed only if the project's signature on it
+  verifies.
 - **Evidence files are opened in a separate, limited process** with no network access and hard
   limits on time, memory and size, so a malicious or broken file cannot take over `aa`.
 - **Every action is recorded** in a tamper-evident audit log that you can check at any time with
@@ -89,6 +92,21 @@ for that.
     engagement, the chunks a command selects leave your network and the provider's own terms
     apply; check them, and your client's agreement, first. Keep API keys in the OS keychain or an
     environment variable, never on the command line ([`providers.md`](providers.md)).
+
+### Connectors (GitHub, Vercel, AWS, Google Cloud and Azure)
+
+- **Collecting from GitHub or a cloud provider brings client data over the network to this
+  computer.** Before you connect one, get the client's written agreement, and make sure this
+  computer and its network are authorised for the system's classification. `aa` asks you to confirm
+  that and records your answer; it cannot check it. If they are not authorised, have the client run
+  the export and hand you the files.
+- **Use a key made for this assessment, read-only, limited to the systems in scope and set to
+  expire.** [`desktop.md`](desktop.md#importing-from-a-cloud-provider) says which to ask for. `aa`
+  makes only reads, but it cannot see what else most keys may do. Disconnect it when you finish, and
+  ask the client to revoke it. Vercel tokens cannot be read-only: use one made by a member with a
+  Viewer role, limited to the team in scope.
+- **An import shows what the provider said at that time, with the fields it names.** It is not proof
+  that a control works, and its record says what was not read.
 
 ### Reporting a problem
 

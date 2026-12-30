@@ -19,7 +19,7 @@ export function AnalysisScreen() {
             label: "Map",
             icon: "map",
             intro:
-              "Proposes an outcome for each control from the evidence, with the quotes it rests on. Leave the controls empty for every control in scope. The model only proposes: you decide in Review. Stop keeps the controls already mapped; the next run carries on.",
+              "Proposes an outcome for each control from the evidence, with the quotes it rests on. Leave the controls empty for every control in scope. The model only proposes: you decide in Review. Stop keeps the proposals already made; a new run starts again from the first control.",
           },
           {
             id: "gaps",

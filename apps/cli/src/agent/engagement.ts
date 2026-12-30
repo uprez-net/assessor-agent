@@ -1,4 +1,10 @@
-import { type AgentSources, assessControls, engagementSources, PROPOSE_PROMPT } from "@aa/agent";
+import {
+  type AgentLoop,
+  type AgentSources,
+  assessControls,
+  engagementSources,
+  PROPOSE_PROMPT,
+} from "@aa/agent";
 import {
   type Control,
   type EvidenceFile,
@@ -11,9 +17,10 @@ import {
   type Proposal,
   type Result,
 } from "@aa/core";
-import { evidenceRegister, type ModelStep, type RuleOutput } from "@aa/rules";
+import { recordProposal } from "@aa/memory";
+import { evidenceRegister, kindsOfFiles, type ModelStep, type RuleOutput } from "@aa/rules";
 import { evidenceSearch, openKeywordIndex } from "@aa/search";
-import { EVIDENCE_FILES_TABLE, PROPOSALS_TABLE } from "@aa/store";
+import { EVIDENCE_FILES_TABLE } from "@aa/store";
 import { scopedControls } from "#src/controls/engagement.ts";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { ModelClient } from "#src/model/client.ts";
@@ -36,7 +43,20 @@ export interface EngagementAgent {
   /** Why the evidence search last ran the keyword leg alone, if it did (#269). */
   keywordOnly(): KeywordOnlyReason | undefined;
   /** A model step that runs the loop for the controls `pick` takes from the rule outputs. */
-  step(name: string, pick: (rules: readonly RuleOutput[]) => IsmId[]): ModelStep<Proposal[]>;
+  step(
+    name: string,
+    pick: (rules: readonly RuleOutput[]) => IsmId[],
+    onProgress?: AgentLoop["onProgress"],
+  ): AgentStep;
+}
+
+/** The agent loop as a task's model step: `left` counts the controls a stop left with no proposal. */
+export type AgentStep = Required<ModelStep<Proposal[]>>;
+
+/** The proposals of a finished step, and how many controls a stop left, for a report. */
+export function proposedBy(step: AgentStep, proposals: Proposal[]) {
+  const left = step.left(proposals);
+  return { proposals, ...(left > 0 && { notAssessed: left }) };
 }
 
 /** Each file's kind of evidence, from the evidence register (FR-40), for the quality caps. */
@@ -65,47 +85,79 @@ export async function engagementAgent(
   if (!keyword.ok) return keyword;
   const synced = await keyword.value.sync();
   if (!synced.ok) return synced;
-  const files = await store.list(EVIDENCE_FILES_TABLE);
-  if (!files.ok) return files;
+  const listed = await store.list(EVIDENCE_FILES_TABLE);
+  if (!listed.ok) return listed;
+  let files = listed.value;
+  /** The kinds of the files stored since, which the evidence register of this run does not hold. */
+  const lateKinds = new Map<EvidenceFileId, EvidenceKind>();
   const controls = await scopedControls(opened, deps);
   if (!controls.ok) return controls;
   const embedder = "embedder" in embedding.value ? embedding.value : null;
   let keywordOnly = "reason" in embedding.value ? embedding.value.reason : undefined;
-  const search = evidenceSearch(store, session, keyword.value, embedder, (reason) => {
+  const searchLegs = evidenceSearch(store, session, keyword.value, embedder, (reason) => {
     keywordOnly = reason;
   });
+  /** The files are read again when a hit is in one stored since, by an ingest beside a question. */
+  const search: typeof searchLegs = async (...query) => {
+    const hits = await searchLegs(...query);
+    if (!hits.ok) return hits;
+    const known = new Set(files.map((file) => file.id));
+    if (hits.value.every((hit) => known.has(hit.chunk.fileId))) return hits;
+    const again = await store.list(EVIDENCE_FILES_TABLE);
+    if (!again.ok) return again;
+    const late = again.value.filter((file) => !known.has(file.id));
+    const kinds = await kindsOfFiles(store, late);
+    if (!kinds.ok) return kinds;
+    // Before the files, by which another search beside this one tells that all is read.
+    for (const [id, kind] of kinds.value) lateKinds.set(id, kind);
+    files = again.value;
+    return hits;
+  };
   const { port, endpoint } = client.value;
-  const sources = (rules: readonly RuleOutput[]) =>
-    engagementSources({
+  const sources = (rules: readonly RuleOutput[]) => {
+    const registered = kindsOf(rules, files);
+    return engagementSources({
       store,
       search,
       embedding: embedding.value,
-      files: files.value,
+      files: () => files,
       controls: controls.value,
       findings: rules.flatMap((output) => output.findings),
-      kinds: kindsOf(rules, files.value),
+      kinds: { get: (id) => registered.get(id) ?? lateKinds.get(id) },
     });
+  };
   return ok({
     client: client.value,
     controls: controls.value,
     keywordOnly: () => keywordOnly,
     sources,
-    step: (name, pick) => ({
-      step: name,
-      engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
-      run: (rules) =>
-        assessControls(
-          {
-            llm: port,
-            sources: sources(rules),
-            log,
-            record: (proposal) => store.insert(PROPOSALS_TABLE, proposal),
-            clock: deps.clock,
-            model: endpoint.model,
-            ...(deps.parallel !== undefined && { parallel: deps.parallel }),
-          },
-          pick(rules),
-        ),
-    }),
+    step(name, pick, onProgress) {
+      let asked = 0;
+      return {
+        step: name,
+        engine: { kind: "model", model: endpoint.model, promptVersion: PROPOSE_PROMPT.version },
+        left: (proposals) => asked - proposals.length,
+        run: (rules) => {
+          const ismIds = pick(rules);
+          asked = ismIds.length;
+          // Known before the first answer, which can take minutes, so the bar has its length.
+          onProgress?.(0, asked);
+          return assessControls(
+            {
+              llm: port,
+              sources: sources(rules),
+              log,
+              record: (proposal) => recordProposal(store, proposal),
+              clock: deps.clock,
+              model: endpoint.model,
+              ...(deps.parallel !== undefined && { parallel: deps.parallel }),
+              signal: deps.signal,
+              onProgress,
+            },
+            ismIds,
+          );
+        },
+      };
+    },
   });
 }

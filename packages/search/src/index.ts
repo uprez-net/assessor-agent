@@ -22,7 +22,7 @@ export {
 } from "@aa/vector";
 export { type EvidenceEmbedding, evidenceSearch, type SearchEvidence } from "#src/evidence.ts";
 export { EXCERPT_CONTEXT, excerptOf } from "#src/excerpt.ts";
-export { hybridSearch } from "#src/hybrid.ts";
+export { hybridSearch, searchLegs } from "#src/hybrid.ts";
 export {
   type KeywordHit,
   type KeywordIndex,
@@ -38,7 +38,7 @@ export { MAX_TOKEN_CHARS, type Token, tokenise } from "#src/tokenise.ts";
 export {
   type EmbedOutcome,
   embedQuery,
-  modelUnavailable,
+  keywordReason,
   type NoVectorLeg,
   prepareVectorLeg,
   type ReadyVectorLeg,

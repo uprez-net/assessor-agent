@@ -2,7 +2,6 @@ import {
   type AaError,
   type AuditEvent,
   aaError,
-  type ClockPort,
   err,
   type LlmPort,
   type ModelRole,
@@ -20,10 +19,6 @@ const TEST_PROMPT = "Reply with the single word OK.";
 const TEST_MAX_TOKENS = 16;
 /** The one synthetic text `aa model test --role embeddings` embeds. */
 const TEST_TEXT = "Synthetic test sentence.";
-
-export interface ModelTestDeps extends ModelClientDeps {
-  readonly clock: ClockPort;
-}
 
 type CalledPayload = Extract<AuditEvent, { action: "model.called" }>["payload"];
 
@@ -61,7 +56,7 @@ const onBaseline = (error: AaError): AaError =>
 export async function runModelTest(
   engagement: OpenEngagement,
   role: ModelRole,
-  deps: ModelTestDeps,
+  deps: ModelClientDeps,
 ): Promise<Result<ModelTestReport>> {
   let called: CalledPayload | undefined;
   const client = await modelClient(engagement, role, deps, {
@@ -72,10 +67,8 @@ export async function runModelTest(
   });
   if (!client.ok) return client;
   const { port, endpoint } = client.value;
-  const started = deps.clock.now();
   const done = await call(port, role);
   if (!done.ok) return activeConfig(engagement.log).configured ? done : err(onBaseline(done.error));
-  const elapsed = deps.clock.now().since(started).total("milliseconds");
   return ok({
     engagementId: engagement.manifest.id,
     role,
@@ -83,7 +76,8 @@ export async function runModelTest(
     host: new URL(endpoint.baseUrl).host,
     model: endpoint.model,
     serverModel: called?.serverModel ?? null,
-    latencyMs: Math.max(0, Math.round(elapsed)),
+    // As audited: without the wait for other jobs' calls on the engagement (#302).
+    latencyMs: called?.durationMs ?? 0,
     dimensions: done.value,
   });
 }

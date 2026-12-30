@@ -14,3 +14,4 @@ export { createOcrEngine, type OcrEngine, type OcrEngineOptions } from "#src/ocr
  * be registered without the sniffing and zip checks in front of it.
  */
 export { createParsers, parseLeaves } from "#src/registry.ts";
+export { SOURCE_BUNDLE, type SourceFile, sourceBundle } from "#src/source-profile/profile.ts";

@@ -1,4 +1,7 @@
 import {
+  aaError,
+  andThen,
+  type Connector,
   checkKeyStoreEntry,
   type EngagementId,
   err,
@@ -40,6 +43,18 @@ async function call<T>(check: Result<void>, action: () => Promise<T>): Promise<R
   }
 }
 
+/** The most bytes Credential Manager holds in one entry (CRED_MAX_CREDENTIAL_BLOB_SIZE). */
+const WINDOWS_MAX_BYTES = 2560;
+const TOO_LONG = aaError(
+  "USER_INVALID_ARGUMENT",
+  "This key is too long for the Windows keychain. Put it in an environment variable instead",
+);
+
+const checkLength = (value: string, platform: string): Result<void> =>
+  platform === "win32" && new TextEncoder().encode(value).byteLength > WINDOWS_MAX_BYTES
+    ? err(TOO_LONG)
+    : ok(undefined);
+
 /**
  * The OS keychain through `Bun.secrets`: Keychain on macOS, Credential Manager on Windows
  * (`persist: "local"`, so a secret never roams to other machines; Platform matrix), libsecret on
@@ -48,12 +63,14 @@ async function call<T>(check: Result<void>, action: () => Promise<T>): Promise<R
 export function bunKeyStore(
   service: string = KEYCHAIN_SERVICE,
   secrets: SecretsApi = Bun.secrets,
+  platform: string = process.platform,
 ): KeyStorePort {
   return {
     get: (name) => call(checkKeyStoreEntry(name), () => secrets.get({ service, name })),
     set: (name, value) =>
-      call(checkKeyStoreEntry(name, value), () =>
-        secrets.set({ service, name, value, persist: "local" }),
+      call(
+        andThen(checkKeyStoreEntry(name, value), () => checkLength(value, platform)),
+        () => secrets.set({ service, name, value, persist: "local" }),
       ),
     delete: (name) => call(checkKeyStoreEntry(name), () => secrets.delete({ service, name })),
   };
@@ -69,3 +86,10 @@ export const kekEntryName = (engagementId: EngagementId): KeyStoreEntryName =>
  */
 export const auditKeyPinEntryName = (engagementId: EngagementId): KeyStoreEntryName =>
   KeyStoreEntryName.parse(`engagement/${engagementId}/audit-public-key`);
+
+/** The keychain entry that holds the key an engagement's connector signs in with (Amendment A8). */
+export const connectorKeyEntryName = (
+  engagementId: EngagementId,
+  connector: Connector,
+): KeyStoreEntryName =>
+  KeyStoreEntryName.parse(`engagement/${engagementId}/connector/${connector}`);

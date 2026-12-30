@@ -1,4 +1,6 @@
 import type { FieldValues, ShellController, ShellStore, ShellView } from "@aa/ui";
+import { partialNotice } from "#src/connectors/partial.ts";
+import { actionsWithChoices } from "#src/controls/releases.ts";
 import { closeEngagement, type OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
 import type { AppControls, TuiAction, Work } from "#src/tui/action.ts";
@@ -62,7 +64,9 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
   const showNoEngagement = () => {
     store.set({
       header: headerOf(null, null),
-      actions: options.actions.filter((action) => action.engagement === false),
+      actions: actionsWithChoices(options.actions, base, null).filter(
+        (action) => action.engagement === false,
+      ),
       placeholder: null,
       lockAt: null,
       view: { kind: "main" },
@@ -95,7 +99,7 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     store.clear();
     store.set({
       header: headerOf(engagement, engagementName),
-      actions: options.actions,
+      actions: actionsWithChoices(options.actions, base, engagement),
       placeholder: PLACEHOLDER,
       view: { kind: "main" },
     });
@@ -106,6 +110,8 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     if (engagement.keychainError !== null) {
       notice(`The OS keychain did not unlock it: ${engagement.keychainError.message}`, "warning");
     }
+    const partial = partialNotice(engagement.log);
+    if (partial !== null) notice(partial, "warning");
     if (newer !== null) notice(newer);
     session.enter(engagement, engagementName);
   }
@@ -179,6 +185,7 @@ export function createTuiApp(store: ShellStore, base: CommandDeps, options: TuiO
     lock: (reason = "manual") => session.later(() => lockThen(reason)),
     switchEngagement: () => session.later(switchNow),
     destroyEngagement: () => session.later(destroyNow),
+    idleLocksReview: false,
     showView,
     installUpdate(ready) {
       pending = ready;

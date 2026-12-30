@@ -132,6 +132,16 @@ for (const backend of ["fts5", "postings"] as const) {
 }
 
 describe("the keyword index", () => {
+  test("syncs at once, from two indexes on one store, index each chunk once (#302)", async () => {
+    const e = await engagement();
+    const other = unwrap(await openKeywordIndex(e.store, e.session));
+    const counts = await Promise.all([e.index.sync({ batchSize: 1 }), other.sync()]);
+    expect(counts.map(unwrap)).toEqual([TEXTS.length, 0]);
+    const hits = unwrap(await other.search(unwrap(parseQuery("ISM-1173"))));
+    expect(hits.map((hit) => hit.chunk.id)).toEqual([(e.chunks[0] as Chunk).id]);
+    unwrap(await e.store.close());
+  });
+
   test("refuses to open or search once the session is locked", async () => {
     const e = await engagement();
     unwrap(await e.index.sync());

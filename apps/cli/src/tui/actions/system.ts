@@ -136,6 +136,7 @@ const settings: TuiAction = {
 
 const doctor: TuiAction = {
   id: "doctor",
+  lane: "beside",
   title: "Check this computer: bundle, keychain, SQLite, sandbox, OCR, model endpoint",
   group: GROUP,
   slash: "doctor",
@@ -160,6 +161,7 @@ const doctor: TuiAction = {
 
 const support: TuiAction = {
   id: "support",
+  lane: "beside",
   title: "Prepare an issue report (no client data; nothing is sent)",
   group: GROUP,
   slash: "support",
@@ -206,7 +208,7 @@ export const SYSTEM_ACTIONS: readonly TuiAction[] = [
     "Keys and commands",
     "help",
     (c) => c.store.append({ kind: "output", title: "Keys", text: keymapText(), tone: "plain" }),
-    { engagement: false, keywords: "keys keyboard shortcuts" },
+    { engagement: false, lane: "beside", keywords: "keys keyboard shortcuts" },
   ),
   appAction(
     "clear",
@@ -216,11 +218,12 @@ export const SYSTEM_ACTIONS: readonly TuiAction[] = [
       c.store.clear();
       if (c.opened !== null) forgetTurns(c.opened);
     },
-    { shortcut: "Ctrl-L", engagement: false },
+    { shortcut: "Ctrl-L", engagement: false, lane: "beside" },
   ),
-  appAction("lock", "Lock the engagement", "lock", (c) => c.app.lock()),
+  appAction("lock", "Lock the engagement", "lock", (c) => c.app.lock(), { lane: "beside" }),
   appAction("switch", "Switch engagement", "switch", (c) => c.app.switchEngagement(), {
     keywords: "open other engagement picker",
+    lane: "beside",
   }),
   appAction(
     "destroy",
@@ -233,5 +236,6 @@ export const SYSTEM_ACTIONS: readonly TuiAction[] = [
     shortcut: "Ctrl-D",
     engagement: false,
     keywords: "exit close",
+    lane: "beside",
   }),
 ];
