@@ -81,15 +81,16 @@ export const Proposal = z
 export type Proposal = z.infer<typeof Proposal>;
 
 /**
- * Each control's current proposal, sorted by ISM id: its newest, leaving out one that failed when
- * there is another. A model call that gave nothing replaces nothing the assessor can act on.
+ * Each control's current proposal, sorted by ISM id: its newest with an outcome, else its newest.
+ * One without (a failed model call, or words outside the IRAP outcomes) replaces nothing the
+ * assessor can act on.
  */
-export function currentProposals<T extends Pick<Proposal, "id" | "ismId" | "status">>(
+export function currentProposals<T extends Pick<Proposal, "id" | "ismId" | "outcome">>(
   proposals: readonly T[],
 ): T[] {
-  const drafted = proposals.filter(({ status }) => status !== "failed");
-  const has = new Set(drafted.map(({ ismId }) => ismId));
-  return newestPerControl([...drafted, ...proposals.filter(({ ismId }) => !has.has(ismId))]);
+  const usable = proposals.filter(({ outcome }) => outcome !== undefined);
+  const has = new Set(usable.map(({ ismId }) => ismId));
+  return newestPerControl([...usable, ...proposals.filter(({ ismId }) => !has.has(ismId))]);
 }
 
 /** How many controls a run left without a proposal because it was stopped early (#302). */

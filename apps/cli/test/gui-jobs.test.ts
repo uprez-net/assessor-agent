@@ -221,6 +221,7 @@ describe("what may run beside what", () => {
     const jobs = createJobs(
       () => undefined,
       (store) => workRunner(store, () => 0),
+      () => false,
     );
     const [first, second] = [1, 2].map((id) => jobs.view(id, { lane: "beside" }));
     if (first === undefined || second === undefined) throw new Error("no views");

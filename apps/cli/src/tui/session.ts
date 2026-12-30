@@ -52,8 +52,11 @@ export interface Session {
   name(): string | null;
   /** Runs one piece of work in the session's own view (`runnerIn`). */
   readonly runner: WorkRunner;
-  /** A runner whose work shows in `store`; what waits (`later`) runs once all work has ended. */
-  runnerIn(store: ShellStore): WorkRunner;
+  /**
+   * A runner whose work shows in `store`; what waits (`later`) runs once all work has ended. The
+   * idle wait starts again as its work ends, unless `restartsIdle` says not.
+   */
+  runnerIn(store: ShellStore, restartsIdle?: () => boolean): WorkRunner;
   /** Holds `engagement` open and arms the idle lock. */
   enter(engagement: OpenEngagement, name: string): void;
   /** Drops the session: dialogs cancelled, the lock audited, the keys dropped. Its id, or null. */
@@ -104,7 +107,7 @@ export function createSession(options: SessionOptions): Session {
     refreshLock();
   };
 
-  function runnerIn(view: ShellStore): WorkRunner {
+  function runnerIn(view: ShellStore, restartsIdle = () => true): WorkRunner {
     const base = workRunner(view, now);
     return {
       running: base.running,
@@ -113,8 +116,10 @@ export function createSession(options: SessionOptions): Session {
         active.add(base);
         await base.run(title, cancellable, body);
         active.delete(base);
-        idle?.touch();
-        if (idle !== null) refreshLock();
+        if (idle !== null && restartsIdle()) {
+          idle.touch();
+          refreshLock();
+        }
         if (running()) return;
         const next = afterWork;
         afterWork = null;

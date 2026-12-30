@@ -160,7 +160,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
         emitActions();
         emitHeader();
       },
-      idleWaits: () => jobs.answering(review.open()),
+      idleWaits: () => jobs.answering(),
       onIdle: () => {
         // A lock already asked for keeps its own reason.
         if (!session.waiting()) lockLater("idle");
@@ -173,7 +173,7 @@ export function createGuiSidecar(options: GuiOptions, handlers: Readonly<Record<
     },
   });
 
-  const jobs = createJobs(emit, session.runnerIn);
+  const jobs = createJobs(emit, session.runnerIn, review.open);
 
   async function lockAs(reason: GuiLockReason): Promise<void> {
     lockReason = reason;

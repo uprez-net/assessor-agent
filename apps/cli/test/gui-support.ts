@@ -191,9 +191,11 @@ export const resultOf = (events: readonly GuiEvent[], actionId: string): unknown
 /** A timer the test fires by hand. */
 export function manualTimer() {
   const armed = new Set<() => void>();
+  let count = 0;
   const timer: TimerPort = {
     after: (_ms, run) => {
       armed.add(run);
+      count += 1;
       return () => void armed.delete(run);
     },
   };
@@ -203,7 +205,8 @@ export function manualTimer() {
       run();
     }
   };
-  return { timer, fire };
+  /** `count` is how many waits were started so far. */
+  return { timer, fire, count: () => count };
 }
 
 /** A world for the sidecar: no passphrase file, so every secret comes through the channel. */

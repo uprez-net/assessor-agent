@@ -45,7 +45,7 @@ async function unlocked() {
     driver.send({ request: "runAction", actionId, fields });
   const answer = (promptId: number, value: string) =>
     driver.send({ request: "answerPrompt", promptId, answer: { ok: true, value } });
-  return { driver, world, id, start, answer, fire: clock.fire };
+  return { driver, world, id, start, answer, fire: clock.fire, rearmed: clock.count };
 }
 
 test("Lock with only the review open closes it and locks", async () => {
@@ -148,6 +148,28 @@ describe("the idle lock", () => {
     expect(driver.events.some((event) => event.event === "locked")).toBe(false);
     fire();
     await driver.next("locked", (event) => event.reason === "idle");
+  });
+
+  test("closes a review left open, though a question is still being answered", async () => {
+    const { driver, fire } = await unlocked();
+    const path = await evidencePack(PACK);
+    await driver.request({ request: "runAction", actionId: "ingest", fields: { path } });
+    const fields = { question: "Who reviews access?" };
+    const asked = await heldRun(driver, server, "ask", { fields, reply: syntheticModel(true) });
+    await openReview(driver);
+    fire();
+    await driver.next("reviewClosed");
+    asked.release();
+    await driver.next("locked", (event) => event.reason === "idle");
+  });
+
+  test("is not put off by a background job that ends", async () => {
+    const { driver, start, rearmed } = await unlocked();
+    await openReview(driver);
+    const before = rearmed();
+    const rebuild = start("index-rebuild");
+    await driver.next("done", (event) => event.requestId === rebuild);
+    expect(rearmed()).toBe(before);
   });
 
   test("takes no new work from the moment it fires over a review", async () => {

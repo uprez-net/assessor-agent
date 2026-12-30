@@ -12,6 +12,7 @@ import type { Emit } from "#src/gui/channel.ts";
 import { secretPrompter } from "#src/gui/secrets.ts";
 import type { TuiAction } from "#src/tui/action.ts";
 import { tuiPrompter } from "#src/tui/prompter.ts";
+import type { Session } from "#src/tui/session.ts";
 import type { WorkRunner } from "#src/tui/work.ts";
 
 /**
@@ -54,8 +55,21 @@ function refusalFor({ store }: OpenJob): AaError {
 }
 
 /** The requests in hand, and which may start beside them. */
-export function createJobs(emit: Emit, runnerIn: (store: ShellStore) => WorkRunner) {
+export function createJobs(
+  emit: Emit,
+  runnerIn: Session["runnerIn"],
+  /** Whether the review screen is up. */
+  reviewing: () => boolean,
+) {
   const open = new Set<OpenJob>();
+  /** True while something on screen waits for the assessor: the review, or a question. */
+  const waiting = () => reviewing() || [...open].some(({ store }) => store.get().dialog !== null);
+  /**
+   * Whether `job` holds the idle lock back, so that the assessor can read what it answers. A
+   * background job does not, nor does any while something waits: it would stay open to whoever
+   * comes by.
+   */
+  const holdsIdle = ({ lane }: GuiJob) => lane !== "background" && !waiting();
   let ids = 0;
   /** Numbers entries and prompts across every job, so a prompt's id names one prompt. */
   const nextId = () => ++ids;
@@ -71,7 +85,7 @@ export function createJobs(emit: Emit, runnerIn: (store: ShellStore) => WorkRunn
       const store = createShellStore({}, nextId);
       bridgeStore(store, (event) => emit({ ...event, requestId: id }));
       const prompter = secretPrompter(tuiPrompter(store));
-      return { id, job, store, runner: runnerIn(store), prompter };
+      return { id, job, store, runner: runnerIn(store, () => holdsIdle(job)), prompter };
     },
     start: (job: OpenJob) => void open.add(job),
     /** Ends `job`: whatever secret it still holds is dropped. */
@@ -83,17 +97,9 @@ export function createJobs(emit: Emit, runnerIn: (store: ShellStore) => WorkRunn
     background: () => [...open].some(({ job }) => job.lane === "background"),
     /** True while an unlock is in hand: a lock must come after it. */
     unlocking: () => [...open].some(({ job }) => job.turn === "unlock"),
-    /**
-     * True while a job in front of the assessor works towards its end, such as an answer, which
-     * the idle lock lets them read. A background job does not count, nor one that waits for them:
-     * a question, or the review once its screen is up.
-     */
-    answering: (reviewing: boolean) =>
-      [...open].some(({ job, store }) => {
-        const { busy, dialog } = store.get();
-        const waits = dialog !== null || (reviewing && job.turn === "review");
-        return busy !== null && job.lane !== "background" && !waits;
-      }),
+    /** True while a job works that the idle wait starts again for. */
+    answering: () =>
+      [...open].some(({ job, store }) => store.get().busy !== null && holdsIdle(job)),
     /** The job that asks prompt `promptId` now. */
     asking: (promptId: number) =>
       [...open].find(({ store }) => store.get().dialog?.id === promptId),
