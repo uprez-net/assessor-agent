@@ -542,12 +542,11 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
   to date by the OS, not by this project. Whoever can act as the logged-in user can drive the app
   as they can drive `aa`; the OS login and screen lock protect it, as in section 5.1.
 
-### 5.13 Connectors (Amendment A8, decision 0015): GitHub documents in the code, the rest a design
+### 5.13 Connectors (Amendment A8, decision 0015)
 
-GitHub's documents import is in the code: the calls and the reader in `packages/llm/src/connectors`,
-consent, keys and the import in `apps/cli/src/connectors`, and storage from memory in
-`packages/ingest/src/collected.ts`. What this section says of AWS, Vercel and the repository security
-profile is the design that their pull requests of #303 must meet.
+The calls and the readers are in `packages/llm/src/connectors`, consent, keys and the import in
+`apps/cli/src/connectors`, request signing in `packages/crypto/src/request-signing.ts`, and storage
+from memory in `packages/ingest/src/collected.ts`.
 
 - **Egress.** Connector requests are made only by `packages/llm`, to the calls in that connector's
   fixed table, over https with checked certificates. An entry is a host, a method, a path and, where
@@ -569,8 +568,14 @@ profile is the design that their pull requests of #303 must meet.
   disconnect and on destroy. One in a named environment variable is read when needed and never
   stored. Neither is ever in config, logs, the audit log, crash reports or prompts, and only the
   provider can revoke it.
-- **Parsing.** Everything collected is parsed in the child of section 5.4, repository source read
-  for the security profile included, never in the process that holds the keys.
+- **Parsing.** Every document collected is parsed in the child of section 5.4, repository source read
+  for the security profile included, never in the process that holds the keys. A provider's own reply
+  is read there, to take out the fields that are kept: JSON by the runtime, and the XML of AWS's older
+  services by a small reader that refuses document types, comments and unknown entities and bounds
+  depth (`connectors/aws/xml.ts`). Only fields named in the code are kept, each on one line.
+- **What a key can still do.** Google takes no read-only token for IAM, Cloud SQL and Cloud KMS, and
+  AWS, Azure and Vercel keys carry whatever rights the client gave. There the client's own roles and
+  the fixed table are what stop a change, not the key.
 - **What is stored.** Bytes stay in memory until ingest seals them. Values that look like secrets
   are masked in text first. A document that cannot be masked is checked by its extracted text, and
   left out and named if it holds one, or if not all of its text could be read. Values an assessment does not need are dropped as the reply is read. The

@@ -65,8 +65,9 @@ you closed the app before it opened, the engagement is listed on Home: open it w
 ### 3. Add the evidence
 
 **Do this.** Go to **Evidence**. Drop files, folders or ZIP archives on the page, or choose **Add
-files…** or **Add folders…**. If the client keeps documents on GitHub, choose **GitHub** under
-**Import from** ([how](#importing-from-github)). For practice, add the `policies` folder. Give the
+files…** or **Add folders…**. If the client uses GitHub, Vercel, AWS, Google Cloud or Azure, choose
+it under **Import from** ([GitHub](#importing-from-github),
+[the others](#importing-from-a-cloud-provider)). For practice, add the `policies` folder. Give the
 **Classification of this evidence** and who it was **Supplied by** if you know, then choose **Add
 the evidence**. You can use other screens while it runs.
 
@@ -233,7 +234,7 @@ of the window and stay until you choose **Dismiss**. With nothing open, Home sho
 |---|---|---|
 | Home | Lists engagements; open one (keychain, passphrase or recovery code), make one with the new engagement form, or destroy one. The form asks the name, the classification, the ISM release (a list of the ones this version bundles, the newest chosen), the provider, then only the address that provider needs: a local server's address, an OpenAI-compatible service's base URL, or nothing for a hosted service | `aa init`, unlock, `aa destroy` |
 | Ask | Questions with verified source citations, plus keyword and semantic search. Up and Down recall earlier questions | `aa ask`, `aa search` |
-| Evidence | Import documents from a connected service such as GitHub; add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), with the parse workers and model requests at once; the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
+| Evidence | Import documents, settings and logs from a connected service (GitHub, Vercel, AWS, Google Cloud, Azure); add files, folders or ZIP archives by dropping them, choosing them, or typing or pasting their paths (one per line), with the parse workers and model requests at once; the evidence library, each item's pieces, index rebuild | `aa ingest`, `aa index rebuild` |
 | Analysis | Mapping, gaps, controls in scope and their changes, scope changes | `aa map`, `aa gaps`, `aa controls` |
 | Review | Accept, edit or reject each proposal, with a justification for each edit and reject, and record a control's details | `aa review` |
 | RFIs | The RFI log: add, answer, close, list | `aa rfi` |
@@ -260,7 +261,7 @@ reads a file: only the paths go to the engine, which checks and reads them as `a
 
 Reads documents straight from a client's private or public repository, so nobody has to download and
 send them. It takes documents (README, SECURITY, architecture, decision records, runbooks and
-policies), not the source code.
+policies), and can make one **security profile of the code**. The code itself is not kept.
 
 **Before you start:** get the client's written agreement, and make sure this computer and its network
 are authorised for the engagement's classification. The app asks you to confirm that each time and
@@ -273,8 +274,12 @@ records your answer.
    is kept in this computer's keychain. You do this once for each engagement.
 3. **Pick the repository** from the list, or type it as `owner/name`.
 4. **Check the list of documents.** Each folder has a switch with the name of every file under it;
-   switch off what you do not need, and type the path of any other file you want. Then choose
-   **Import**. One import takes up to 200 documents.
+   switch off what you do not need, and type the path of any other file you want.
+5. **Keep or switch off the security profile of the code.** It reads up to 200 files of code and
+   settings, and quotes the lines that show how the system signs people in, encrypts, logs, is built
+   and is run, each with its file and line number. Fixed rules make it, not the model. A quoted line
+   shows what is in the code, not that a control works.
+6. Choose **Import**. One import takes up to 200 documents.
 
 **You should see** "Imported from GitHub" with the commit, and the documents in the evidence library
 with a collection record that says what was asked for and what was left out. Importing again later
@@ -294,8 +299,57 @@ takes only what has changed.
   Import again for the rest, or keep it as it is under **Connections**.
 
 When you finish the assessment, choose **Connections**, then **Disconnect GitHub**, and ask the client
-to revoke the key: removing it from this computer does not. Vercel, AWS, Google Cloud and Azure are
-shown as "Not available yet".
+to revoke the key: removing it from this computer does not.
+
+## Importing from a cloud provider
+
+Reads settings and logs straight from the client's Vercel, AWS, Google Cloud or Azure account, so
+nobody has to take screenshots. It only reads: nothing is changed there. Get the client's agreement
+and check this computer and network first, as for GitHub.
+
+1. **Get a key** made for this assessment, from the table below. Give it an expiry date if you can.
+2. **Connect.** On **Evidence**, choose the provider under **Import from**, agree, then paste the key.
+   It is kept in this computer's keychain. You do this once for each engagement.
+3. **Pick what the import is about:** a team or project, a Region, or a subscription.
+4. **Check what will be read.** There is a switch for each category, with the name of every document
+   under it. Choose how far back the logs go: 7 days, 30 days or 12 weeks. Then choose **Import**.
+
+| Provider | Key to ask the client for | What you paste |
+|---|---|---|
+| Vercel | A token whose scope is the client's team, not the full account, made by a member with the **Viewer** role. Vercel has no read-only tokens | The token |
+| AWS | An IAM user or role with only the policy **SecurityAudit**. A root user's key is refused | `ID:SECRET`, or `ID:SECRET:SESSION` for a temporary key |
+| Google Cloud | A service account with only **Viewer**, **Security Reviewer** and **Private Logs Viewer** on the project | Its whole JSON key file |
+| Azure | An app registration with only **Reader** and **Security Reader** on the subscription | `TENANT:CLIENT:SECRET` |
+
+What each category brings:
+
+| | Vercel | AWS | Google Cloud | Azure |
+|---|---|---|---|---|
+| **Who has access** | Members, invitations, access groups | Users, MFA, key age, policies, roles, password policy | Project roles, service accounts and their keys, custom roles | Role assignments, roles |
+| **Logs** | Activity log, log drains | CloudTrail changes and sign-ins, trails, log groups | Admin and data access audit logs, times of application errors, log buckets, sinks | Activity log, where it is sent, log workspaces |
+| **Network** | Firewall, domains, webhooks | Security groups, networks, flow logs | Firewall rules, networks, subnets | Security groups and rules, public addresses |
+| **Data stores and backups** | None | S3 buckets, RDS, disks, KMS keys, secret names, backups | Storage buckets, Cloud SQL, disks, KMS keys | Storage accounts, SQL servers, key vaults |
+| **Applications and machines** | Deployments | EC2, Lambda | Virtual machines, Cloud Run, Kubernetes | Virtual machines, web apps |
+| **Settings and checks** | Team, projects, names of environment variables | Config, GuardDuty, Security Hub | Services switched on | Resources, policies, Defender for Cloud |
+
+Each becomes one text document with a line for each item. Values of secrets, passwords and
+environment variables are never kept.
+
+**You should see** "Imported from" with the provider's name, and the documents in the evidence library
+with a collection record that says what was asked for, what was left out and what was not read at all.
+Settings that have not changed are not stored twice.
+
+**If not:**
+
+- **A document is marked `no_access`.** The key may not read it, or the client does not use that
+  service. If it is in scope, ask for read access and import again.
+- **A document says "cut off here".** It holds the first 5,000 lines. For a log, choose fewer days.
+- **AWS shows no changes to users or roles.** AWS logs those in N. Virginia (us-east-1): import that
+  Region too, with only **Logs** on.
+- **Azure shows no users or sign-ins.** Microsoft Entra ID is not read. Ask the client to export them.
+- For a key that does not work, or an import that did not finish, see [GitHub](#importing-from-github).
+
+When you finish, disconnect it under **Connections** and ask the client to revoke the key.
 
 ## Working while a job runs
 

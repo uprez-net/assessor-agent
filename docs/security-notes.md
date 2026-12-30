@@ -90,7 +90,7 @@ for that.
     apply; check them, and your client's agreement, first. Keep API keys in the OS keychain or an
     environment variable, never on the command line ([`providers.md`](providers.md)).
 
-### Connectors (GitHub; the others are planned)
+### Connectors (GitHub, Vercel, AWS, Google Cloud and Azure)
 
 - **Collecting from GitHub or a cloud provider brings client data over the network to this
   computer.** Before you connect one, get the client's written agreement, and make sure this
@@ -98,8 +98,12 @@ for that.
   that and records your answer; it cannot check it. If they are not authorised, have the client run
   the export and hand you the files.
 - **Use a key made for this assessment, read-only, limited to the systems in scope and set to
-  expire.** Disconnect it when you finish, and ask the client to revoke it. Vercel tokens cannot be
-  read-only: use one made by a member with a Viewer role, limited to the team in scope.
+  expire.** [`desktop.md`](desktop.md#importing-from-a-cloud-provider) says which to ask for. `aa`
+  makes only reads, but it cannot see what else most keys may do. Disconnect it when you finish, and
+  ask the client to revoke it. Vercel tokens cannot be read-only: use one made by a member with a
+  Viewer role, limited to the team in scope.
+- **An import shows what the provider said at that time, with the fields it names.** It is not proof
+  that a control works, and its record says what was not read.
 
 ### Reporting a problem
 

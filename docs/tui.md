@@ -39,7 +39,7 @@ Every command opens as a short form with the same choices as its flags; Tab move
 |---|---|---|
 | (a question) or `/ask` | Asks from the evidence. `/ask` has an assessment cutoff field | `aa ask` |
 | `/ingest` | Adds evidence from a folder or file | `aa ingest` |
-| `/import` | Imports documents from a connected service such as GitHub, after you choose which ([steps](desktop.md#importing-from-github)) | |
+| `/import` | Imports documents, settings and logs from GitHub, Vercel, AWS, Google Cloud or Azure, after you choose which (steps for [GitHub](desktop.md#importing-from-github) and [the others](desktop.md#importing-from-a-cloud-provider)) | |
 | `/connections` | Disconnects a service, or keeps an import that did not finish | |
 | `/search` | Keyword and semantic search | `aa search` |
 | `/reindex` | Rebuilds the search index | `aa index rebuild` |
