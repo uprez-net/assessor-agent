@@ -61,6 +61,7 @@ export interface UiState {
   readonly dialog:
     | { readonly kind: "about" }
     | { readonly kind: "help" }
+    | { readonly kind: "walkthrough" }
     | { readonly kind: "glossary"; readonly term?: string }
     | { readonly kind: "engineStopped" }
     | { readonly kind: "closeWhileWorking" }

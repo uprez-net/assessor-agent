@@ -27,7 +27,7 @@ results and fixed error names, never by copying text from your engagement.
    model replies, screenshots of the review screen, keys or passphrases. Describe the shape of
    the problem instead ("a 40-page PDF with scanned pages", "an XLSX with 12 sheets").
 4. On a connected machine, open a new issue at
-   `https://github.com/nabeel-w/assessor-agent/issues/new/choose`, choose **Pilot issue**, and
+   `https://github.com/uprez-net/assessor-agent/issues/new/choose`, choose **Pilot issue**, and
    paste the file. If `aa` runs on an offline machine, move the file the way your firm moves any
    other file off that machine; it holds no client data, but your firm's media rules still apply.
 

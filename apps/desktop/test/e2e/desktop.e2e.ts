@@ -160,6 +160,18 @@ describe.skipIf(APP === "")("the desktop app, end to end", () => {
     );
   });
 
+  test("the steps of an assessment are under Help, and lead to their screens (#304)", async () => {
+    await go(app, "System");
+    await click(app, "An assessment, step by step", "[aria-label='Help']");
+    await app.until(`return ${shows("Map the controls and find the gaps")}`);
+    expect(await axe(app)).toEqual([]);
+    await click(app, "Go to Evidence", "dialog[open]");
+    await app.until("return document.querySelector('dialog[open]') === null;");
+    expect(await app.run<string>("return document.querySelector('#screen-title').innerText")).toBe(
+      "Evidence",
+    );
+  });
+
   test("evidence is ingested, listed, searched and asked about", async () => {
     const evidence = { screen: "Evidence" };
     expect(
