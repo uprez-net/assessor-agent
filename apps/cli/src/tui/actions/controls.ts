@@ -45,6 +45,7 @@ const diffFields = ({ releases, pinned }: FieldFacts) => [
 
 const listAction: TuiAction = {
   id: "controls-list",
+  lane: "beside",
   title: "Controls: list those in scope for a classification",
   group: GROUP,
   slash: "controls",
@@ -63,6 +64,7 @@ const listAction: TuiAction = {
 
 const diff: TuiAction = {
   id: "controls-diff",
+  lane: "beside",
   title: "Controls: what changed since the pinned ISM release",
   group: GROUP,
   slash: "diff",
@@ -137,6 +139,7 @@ export const scopeSet: TuiAction = {
 
 export const scopeShow: TuiAction = {
   id: "scope-list",
+  lane: "beside",
   title: "Scope: list the marks and reasons",
   group: GROUP,
   slash: "scope",
@@ -149,6 +152,7 @@ export const scopeShow: TuiAction = {
 
 export const rulesShow: TuiAction = {
   id: "rules-show",
+  lane: "beside",
   title: "Rules: show the settings",
   group: GROUP,
   slash: "rules",

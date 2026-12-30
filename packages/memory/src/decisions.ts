@@ -1,6 +1,7 @@
 import {
   type AssessmentOutcome,
   aaError,
+  currentProposals,
   Decision,
   type DecisionAction,
   DecisionId,
@@ -61,6 +62,10 @@ const NOT_ITS_OUTCOME = aaError(
   "USER_INVALID_ARGUMENT",
   "An accept keeps the proposal's outcome; edit it to set another",
 );
+const NOT_CURRENT = aaError(
+  "USER_CONFLICT",
+  "Not recorded: a newer proposal for this control was made since. Close the review and open it again to see it",
+);
 const NO_OUTCOME = aaError("USER_INVALID_ARGUMENT", "An edit or a reject sets an outcome");
 const NO_REASON = aaError(
   "USER_INVALID_ARGUMENT",
@@ -77,6 +82,18 @@ async function actedOn(
   if (!proposal.ok) return proposal;
   if (proposal.value === null) return err(NO_PROPOSAL);
   return proposal.value.ismId === input.ismId ? ok(proposal.value) : err(OTHER_CONTROL);
+}
+
+/**
+ * Refuses an action on anything but the control's current proposal, or on none when it has one: a
+ * map may run beside the review (#302), and a decision on what it replaced would hide the new
+ * proposal from the assessor.
+ */
+async function onCurrent(context: MemoryContext, input: AssessorAction): Promise<Result<void>> {
+  const all = await context.store.listFields(PROPOSALS_TABLE, ["id", "ismId", "status"]);
+  if (!all.ok) return all;
+  const current = currentProposals(all.value).find(({ ismId }) => ismId === input.ismId);
+  return current?.id === input.proposalId ? ok(undefined) : err(NOT_CURRENT);
 }
 
 /** The outcome the action sets: an accept's is the proposal's, any other is the assessor's. */
@@ -123,6 +140,8 @@ export async function recordDecision(
     at: context.clock.now().toString(),
   });
   if (!parsed.success) return err(INVALID);
+  const current = await onCurrent(context, input);
+  if (!current.ok) return current;
   const decision = parsed.data;
   const item = await prepareMemoryItem(
     context,

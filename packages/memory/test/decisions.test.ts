@@ -87,6 +87,43 @@ describe("recordDecision (P5-T5, FR-30, FR-31)", () => {
     ]);
   });
 
+  test("a decision on a proposal that a newer one replaced is refused, and nothing recorded", async () => {
+    const { context, store, events, proposal: old } = await withProposal();
+    const newer = proposal({ outcome: "Ineffective" });
+    unwrap(await store.insert(PROPOSALS_TABLE, newer));
+    const on = { ismId: old.ismId, assessor: ASSESSOR };
+    const edit = { ...on, action: "edit", outcome: "Effective", reason: REASON } as const;
+    const accept = { ...on, action: "accept" } as const;
+    for (const stale of [
+      { ...accept, proposalId: old.id },
+      { ...edit, proposalId: old.id },
+      edit,
+    ]) {
+      expect(errorCode(await recordDecision(context, stale))).toBe("USER_CONFLICT");
+    }
+    expect(events).toEqual([]);
+    expect(unwrap(await listDecisions(store))).toEqual([]);
+    const { decision } = unwrap(await recordDecision(context, { ...accept, proposalId: newer.id }));
+    expect(decision.outcome).toBe("Ineffective");
+  });
+
+  test("a newer proposal with no outcome replaces the one before it, unless it failed", async () => {
+    const { context, store, proposal: p } = await withProposal();
+    const accept = {
+      ismId: p.ismId,
+      proposalId: p.id,
+      assessor: ASSESSOR,
+      action: "accept",
+    } as const;
+    const none = { outcome: undefined, evidenceQuality: undefined };
+    const failed = proposal({ ...none, status: "failed", rationale: undefined, citations: [] });
+    unwrap(await store.insert(PROPOSALS_TABLE, failed));
+    unwrap(await recordDecision(context, accept));
+    // Its rationale says why the older one may no longer stand, so the assessor must see it.
+    unwrap(await store.insert(PROPOSALS_TABLE, proposal({ ...none, status: "needs-assessor" })));
+    expect(errorCode(await recordDecision(context, accept))).toBe("USER_CONFLICT");
+  });
+
   test("an edit or a reject sets the assessor's outcome; the newest decision counts", async () => {
     const { context, store, proposal: p } = await withProposal();
     const base = { proposalId: p.id, ismId: p.ismId, assessor: ASSESSOR };

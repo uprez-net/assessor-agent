@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { fixtureAssets } from "@aa/controls/testing";
 import {
   type EngagementId,
+  type FieldValues,
   GuiEvent,
   type GuiEventKind,
   type GuiEventOf,
@@ -11,6 +12,7 @@ import {
   memoryKeyStore,
   type TimerPort,
 } from "@aa/core";
+import type { Handler, MockModelServer } from "@aa/llm/testing";
 import { buildProgram, type ProgramDeps } from "#src/program.ts";
 import { nonInteractivePrompter } from "#src/prompt/prompter.ts";
 import { NAME, PASSPHRASE, type World } from "./engagement-support.ts";
@@ -132,6 +134,53 @@ export function startGui(deps: Partial<ProgramDeps>, dataRoot: string): GuiDrive
   };
 }
 
+interface Held {
+  /** What the model answers before the call it holds. */
+  readonly before?: readonly Handler[];
+  readonly fields?: FieldValues;
+  /** What it answers the held call with once released; nothing usable by default. */
+  readonly reply?: Handler;
+}
+
+/** Starts an action and waits until the model holds the call after `before`; `release` lets it go. */
+export async function heldRun(
+  driver: GuiDriver,
+  server: MockModelServer,
+  actionId: string,
+  { before = [], fields = {}, reply = () => new Response() }: Held = {},
+) {
+  const held = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  server.script(...before, async (request) => {
+    held.resolve();
+    await released.promise;
+    return reply(request);
+  });
+  const from = driver.events.length;
+  const id = driver.send({ request: "runAction", actionId, fields });
+  const ended = driver.next("done", (event) => event.requestId === id, from);
+  await Promise.race([
+    held.promise,
+    ended.then(() => Promise.reject(new Error("it ended before the model was asked"))),
+  ]);
+  return { id, from, ended, release: () => released.resolve() };
+}
+
+/** The refusals and errors among `events`. */
+export const errorsOf = (events: readonly GuiEvent[]) =>
+  events.filter((event): event is GuiEventOf<"error"> => event.event === "error");
+
+/** Opens the review screen, answering its question; returns the review's request id. */
+export async function openReview(driver: GuiDriver) {
+  const from = driver.events.length;
+  const id = driver.send({ request: "runAction", actionId: "review", fields: {} });
+  const { prompt } = await driver.next("prompt", (event) => event.requestId === id, from);
+  const answer = { ok: true, value: "Synthetic Assessor" } as const;
+  await driver.request({ request: "answerPrompt", promptId: prompt.promptId, answer });
+  await driver.next("review", () => true, from);
+  return id;
+}
+
 /** The result of `actionId` among `events`, as `--json` prints it. */
 export const resultOf = (events: readonly GuiEvent[], actionId: string): unknown =>
   events.find(
@@ -142,9 +191,11 @@ export const resultOf = (events: readonly GuiEvent[], actionId: string): unknown
 /** A timer the test fires by hand. */
 export function manualTimer() {
   const armed = new Set<() => void>();
+  let count = 0;
   const timer: TimerPort = {
     after: (_ms, run) => {
       armed.add(run);
+      count += 1;
       return () => void armed.delete(run);
     },
   };
@@ -154,7 +205,8 @@ export function manualTimer() {
       run();
     }
   };
-  return { timer, fire };
+  /** `count` is how many waits were started so far. */
+  return { timer, fire, count: () => count };
 }
 
 /** A world for the sidecar: no passphrase file, so every secret comes through the channel. */

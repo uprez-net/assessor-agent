@@ -125,9 +125,11 @@ describe("aa __gui", () => {
     });
     const queue = await gui.next("review", () => true, from);
     expect(queue.items.length).toBeGreaterThan(0);
-    // A second piece of work is refused while the review screen is open.
-    const second = await gui.request({ request: "runAction", actionId: "model-list", fields: {} });
-    expect(errorsOf(second).map((event) => event.code)).toEqual(["USER_CONFLICT"]);
+    // Other work goes on while the review screen is open; what needs the engagement still waits.
+    const beside = await gui.request({ request: "runAction", actionId: "model-list", fields: {} });
+    expect(errorsOf(beside)).toEqual([]);
+    const alone = await gui.request({ request: "runAction", actionId: "export", fields: {} });
+    expect(errorsOf(alone).map((event) => event.code)).toEqual(["USER_CONFLICT"]);
     const proposal = map.proposals[0];
     const decided = await gui.request({
       request: "review.decide",

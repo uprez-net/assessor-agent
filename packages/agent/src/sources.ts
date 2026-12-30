@@ -23,7 +23,7 @@ export interface AgentSources {
   readonly evidence: GuardEvidence;
   /** The best evidence chunks for some text: hybrid search, or keyword alone. */
   readonly search: SearchEvidence;
-  /** Every evidence file, in ingest order. */
+  /** Every evidence file, in ingest order; after a search, with the file of every hit. */
   readonly files: readonly EvidenceFile[];
   /** The control of the engagement's pinned release, or undefined for an id it does not hold. */
   control(ismId: IsmId): Control | undefined;
@@ -41,7 +41,8 @@ export interface EngagementSourcesInput {
   readonly store: Store;
   readonly search: SearchEvidence;
   readonly embedding: MemoryEmbedding;
-  readonly files: readonly EvidenceFile[];
+  /** The files as last read: a search may find one an ingest has just stored (#302). */
+  files(): readonly EvidenceFile[];
   readonly controls: readonly Control[];
   readonly findings: readonly RuleFinding[];
   /** Each file's kind, from the evidence register, for the evidence-quality caps (FR-23). */
@@ -54,7 +55,9 @@ export function engagementSources(input: EngagementSourcesInput): AgentSources {
   return {
     evidence: storeEvidence(input.store, input.kinds),
     search: input.search,
-    files: input.files,
+    get files() {
+      return input.files();
+    },
     control: (ismId) => controls.get(ismId),
     findings: input.findings,
     memory: ({ ismId, statement }) =>

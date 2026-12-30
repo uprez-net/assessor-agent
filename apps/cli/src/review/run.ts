@@ -52,7 +52,11 @@ export const assessorName = (name: string): Result<string> => {
 export async function runReview(
   opened: OpenEngagement,
   deps: CommandDeps,
-  review: { readonly assessor: string; readonly idleMinutes: number },
+  review: {
+    readonly assessor: string;
+    /** The delay of the review's own idle lock; null when the front end's covers it (#302). */
+    readonly idleMinutes: number | null;
+  },
 ): Promise<Result<ReviewSummary>> {
   const items = await reviewItems(opened, deps);
   if (!items.ok) return items;
@@ -62,32 +66,30 @@ export async function runReview(
   let decisions = 0;
   const locked = new AbortController();
   let idleLock: Promise<unknown> = Promise.resolve();
-  const idle = startIdleTimer(
-    review.idleMinutes,
-    () => {
-      idleLock = closeEngagement(opened, "idle").finally(() => locked.abort());
-    },
-    deps.timer,
-  );
+  const onIdle = () => {
+    idleLock = closeEngagement(opened, "idle").finally(() => locked.abort());
+  };
+  const idle =
+    review.idleMinutes === null ? null : startIdleTimer(review.idleMinutes, onIdle, deps.timer);
   const { reviewTerminal: terminal } = deps;
   await terminal.show({
     title: opened.store.engagementId,
     items: items.value,
     color: shouldUseColor(deps.env, terminal.interactive),
-    onActivity: () => idle.touch(),
+    onActivity: () => idle?.touch(),
     locked: locked.signal,
     onDecide: async (request) => {
-      idle.touch();
+      idle?.touch();
       const recorded = await recordDecision(context, { ...request, assessor: review.assessor });
       if (recorded.ok) decisions += 1;
       return map(recorded, (value) => value.decision);
     },
     onDetails: async (request) => {
-      idle.touch();
+      idle?.touch();
       return recordControlDetails(opened, request, who);
     },
   });
-  idle.stop();
+  idle?.stop();
   await idleLock;
   return ok({
     engagementId: opened.store.engagementId,

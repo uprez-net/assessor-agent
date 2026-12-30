@@ -30,6 +30,7 @@ const GROUP = "Analysis";
 /** The session's memory of the assessor's name, so each review does not ask again. */
 const map: TuiAction = {
   id: "map",
+  lane: "background",
   title: "Map evidence to controls",
   group: GROUP,
   slash: "map",
@@ -51,6 +52,7 @@ const map: TuiAction = {
 
 const gaps: TuiAction = {
   id: "gaps",
+  lane: "background",
   title: "Find gaps and draft requests",
   group: GROUP,
   slash: "gaps",
@@ -121,6 +123,7 @@ async function nameFor(context: ActionContext): Promise<string | null> {
  */
 const review: TuiAction = {
   id: "review",
+  lane: "beside",
   title: "Review the proposals",
   group: GROUP,
   slash: "review",
@@ -136,7 +139,7 @@ const review: TuiAction = {
     context.work.stage("Reviewing: q goes back to the conversation");
     const result = await runReview(engagement, context.deps, {
       assessor,
-      idleMinutes: minutes.value,
+      idleMinutes: context.app.idleLocksReview ? null : minutes.value,
     });
     report(context, "Review", result, renderReviewText);
     if (result.ok && result.value.idleLockedAfter !== null) context.app.lock("idle");
@@ -146,6 +149,7 @@ const review: TuiAction = {
 /** `/ask` with a form, for a question with a slash in front; plain text in the input box asks too. */
 const ask: TuiAction = {
   id: "ask",
+  lane: "beside",
   title: "Ask a question",
   group: GROUP,
   slash: "ask",

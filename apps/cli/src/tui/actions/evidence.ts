@@ -29,6 +29,7 @@ const LABELS = [
 /** `aa ingest`: Esc stops it after the file in hand, which is left for the next run. */
 const ingest: TuiAction = {
   id: "ingest",
+  lane: "background",
   title: "Ingest evidence",
   group: GROUP,
   slash: "ingest",
@@ -121,6 +122,7 @@ function embeddingProgress(context: ActionContext) {
 
 const search: TuiAction = {
   id: "search",
+  lane: "beside",
   title: "Search the evidence",
   group: GROUP,
   slash: "search",
@@ -180,6 +182,7 @@ const search: TuiAction = {
 
 const indexRebuild: TuiAction = {
   id: "index-rebuild",
+  lane: "background",
   title: "Rebuild the search index",
   group: GROUP,
   slash: "reindex",

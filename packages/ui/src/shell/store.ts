@@ -13,7 +13,7 @@ export interface ShellStore {
   clear(): void;
   /**
    * Shows `dialog` and resolves with the assessor's answer (or a cancel). One dialog at a time:
-   * a second waits until the first is answered.
+   * a second waits until the first is answered. Once `closed`, every question is a cancel.
    */
   ask(dialog: NewDialog): Promise<DialogAnswer>;
   /** Answers the dialog showing, if its id matches. */
@@ -40,9 +40,17 @@ interface Pending {
   readonly resolve: (answer: DialogAnswer) => void;
 }
 
-export function createShellStore(initial: Partial<ShellState> = {}): ShellStore {
+const counter = () => {
+  let last = 0;
+  return () => ++last;
+};
+
+/** `nextId` numbers its entries and dialogs: stores drawn as one share it. */
+export function createShellStore(
+  initial: Partial<ShellState> = {},
+  nextId: () => number = counter(),
+): ShellStore {
   let state: ShellState = { ...emptyState(), ...initial };
-  let nextId = 1;
   const listeners = new Set<() => void>();
   const queue: Pending[] = [];
   let showing: { readonly id: number; readonly resolve: (answer: DialogAnswer) => void } | null =
@@ -61,7 +69,7 @@ export function createShellStore(initial: Partial<ShellState> = {}): ShellStore 
       set({ dialog: null });
       return;
     }
-    const id = nextId++;
+    const id = nextId();
     showing = { id, resolve: next.resolve };
     set({ dialog: { ...next.dialog, id } as ShellState["dialog"] });
   };
@@ -70,12 +78,13 @@ export function createShellStore(initial: Partial<ShellState> = {}): ShellStore 
     get: () => state,
     set,
     append(entry) {
-      const id = nextId++;
+      const id = nextId();
       set((s) => ({ entries: [...s.entries, { ...entry, id } as Entry].slice(-MAX_ENTRIES) }));
       return id;
     },
     clear: () => set({ entries: [] }),
     ask(dialog) {
+      if (state.closed) return Promise.resolve({ ok: false });
       return new Promise((resolve) => {
         queue.push({ dialog, resolve });
         if (showing === null) showNext();
