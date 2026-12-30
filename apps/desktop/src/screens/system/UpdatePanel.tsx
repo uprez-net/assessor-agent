@@ -1,9 +1,10 @@
 import { type GuiEventOf, type ReleaseNotes, sizeText, type UpdateReport } from "@aa/core";
 import { useId, useState } from "react";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { type NotesBlock, notesBlocks } from "#src/screens/system/release-notes.ts";
-import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { useApp, useBlocked, useUi } from "#src/shell/context.ts";
 import { Button } from "#src/ui/button.tsx";
 
 function Block({ block }: { block: NotesBlock }) {
@@ -62,7 +63,7 @@ export function UpdatePanel() {
   const app = useApp();
   const id = useId();
   const report = useUi((ui) => ui.update);
-  const busy = useAppState((state) => state.work !== null);
+  const blocked = useBlocked({ request: "runAction", actionId: "update" });
   const [checking, setChecking] = useState(false);
   const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
   const check = async () => {
@@ -101,7 +102,7 @@ export function UpdatePanel() {
       )}
       <div className="form-actions">
         {installable && (
-          <Button disabled={busy} onClick={() => void install()}>
+          <Button disabled={blocked !== null} onClick={() => void install()}>
             <Icon name="download" />
             Update to {report.latest}
           </Button>
@@ -111,6 +112,7 @@ export function UpdatePanel() {
           {checking ? "Checking…" : "Check for updates"}
         </Button>
       </div>
+      {installable && <BlockedNote blocked={blocked} />}
     </section>
   );
 }

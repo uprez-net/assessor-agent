@@ -1,6 +1,7 @@
 import { type GuiPromptAnswer, type ModelProvider, SETUP_MOVES, SETUP_STEP_TITLES } from "@aa/core";
 import { useEffect, useState } from "react";
 import { openDialog } from "#src/engine/transport.ts";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { SetupQuestion, StepFinding, StepRail } from "#src/screens/setup/SetupParts.tsx";
@@ -10,7 +11,7 @@ import {
   type SetupChoice,
 } from "#src/screens/setup/setup-view.ts";
 import { setupBlocks, setupStepOf } from "#src/screens/setup-progress.ts";
-import { useApp, useAppState } from "#src/shell/context.ts";
+import { useApp, useAppState, useBlocked } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
 import { Button } from "#src/ui/button.tsx";
 
@@ -25,7 +26,8 @@ type Phase = "welcome" | "running" | "ended";
 export function SetupScreen() {
   const app = useApp();
   const log = useAppState((state) => state.log);
-  const busy = useAppState((state) => state.work !== null);
+  const blocked = useBlocked({ request: "runAction", actionId: "setup" });
+  const busy = blocked !== null;
   const prompt = useAppState((state) => state.prompts[0]);
   const [phase, setPhase] = useState<Phase>("welcome");
   const [since, setSince] = useState(0);
@@ -114,6 +116,7 @@ export function SetupScreen() {
               Skip for now
             </Button>
           </div>
+          <BlockedNote blocked={blocked} />
         </section>
       )}
       {phase !== "welcome" && (

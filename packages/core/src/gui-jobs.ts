@@ -1,27 +1,22 @@
+import type { FieldValues, GuiActionSpec, GuiJob } from "#src/schemas/gui-actions.ts";
 import type { GuiRequestKind } from "#src/schemas/gui-requests.ts";
 
 /**
  * What the desktop app may run at the same time on one engagement (#302). Defined once: the
- * sidecar refuses what conflicts, and the app can tell beforehand.
- *
- * - `background`: long work (ingest, map, gaps, an index rebuild), one at a time.
- * - `beside`: reading, asking, deciding and noting, beside background work and each other.
- * - `alone`: work that changes what the rest relies on, or needs the engagement still (settings,
- *   an export, a seal, an unlock).
+ * sidecar refuses what conflicts, and the app says so beforehand.
  */
-export type JobLane = "background" | "beside" | "alone";
-
-export interface GuiJob {
-  readonly lane: JobLane;
-  /** Jobs that share a turn never run together, such as two questions of one conversation. */
-  readonly turn?: string | undefined;
-}
-
 export const jobsConflict = (a: GuiJob, b: GuiJob): boolean =>
   a.lane === "alone" ||
   b.lane === "alone" ||
   (a.lane === "background" && b.lane === "background") ||
   (a.turn !== undefined && a.turn === b.turn);
+
+/** Why work may not start beside what runs, and whether Stop ends that. */
+export const stillRunning = (running: {
+  readonly title: string;
+  readonly cancellable: boolean;
+}): string =>
+  `"${running.title}" is still running. Wait for it to finish${running.cancellable ? ", or press Stop" : ""}, then try again.`;
 
 /**
  * Each request as a job. Null is a control request, taken whatever runs: it answers, stops or
@@ -52,3 +47,28 @@ export const GUI_REQUEST_JOBS: Readonly<Record<GuiRequestKind, GuiJob | null>> =
   lock: null,
   shutdown: null,
 };
+
+/** What an action says of itself as a job. */
+export type JobSpec = Pick<GuiActionSpec, "lane" | "turn" | "backgroundIf">;
+
+/** A request, as far as it says which job it is. */
+export interface JobRequest {
+  readonly request: GuiRequestKind;
+  readonly actionId?: string;
+  readonly fields?: FieldValues;
+}
+
+/** The job `request` runs as, given the actions there are; null for a control request. */
+export function jobOf(
+  { request, actionId, fields }: JobRequest,
+  actions: readonly (JobSpec & { readonly id: string })[],
+): GuiJob | null {
+  const action =
+    request === "runAction" ? actions.find((candidate) => candidate.id === actionId) : undefined;
+  if (action === undefined) return GUI_REQUEST_JOBS[request];
+  const background = action.backgroundIf !== undefined && fields?.[action.backgroundIf] === true;
+  return {
+    lane: background ? "background" : (action.lane ?? "alone"),
+    turn: action.turn ?? action.id,
+  };
+}

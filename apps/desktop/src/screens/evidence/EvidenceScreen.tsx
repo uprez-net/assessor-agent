@@ -10,6 +10,9 @@ import { Library } from "#src/screens/evidence/Library.tsx";
 import { addedIds } from "#src/screens/evidence/library.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 
+/** The work this screen starts, and so shows in full. */
+const OWN_JOBS: ReadonlySet<string> = new Set(["ingest", "index-rebuild"]);
+
 /**
  * Evidence (P14-T8): add evidence by drop or picker, follow the ingest's stages with Stop, read
  * its report, browse the library of everything stored (new items marked), and rebuild the search
@@ -17,7 +20,7 @@ import { useApp, useAppState } from "#src/shell/context.ts";
  */
 export function EvidenceScreen() {
   const app = useApp();
-  const work = useAppState((state) => state.work);
+  const work = useAppState((state) => state.jobs.find(({ job }) => OWN_JOBS.has(job.turn ?? "")));
   const [items, setItems] = useState<readonly EvidenceLibraryItem[]>([]);
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const [detail, setDetail] = useState<GuiEventOf<"evidenceDetail"> | null>(null);
@@ -40,7 +43,7 @@ export function EvidenceScreen() {
     void load(false);
   }, [load]);
   useEffect(() => {
-    if (work === null) return;
+    if (work === undefined) return;
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, [work]);
@@ -51,7 +54,7 @@ export function EvidenceScreen() {
   };
   return (
     <>
-      {work !== null && <WorkPanel work={work} now={now} onStop={() => app.stop()} />}
+      {work !== undefined && <WorkPanel work={work} now={now} onStop={() => app.stop(work.id)} />}
       <IngestPanel onIngested={() => void load(true)} />
       <section className="panel" aria-label="Evidence library">
         <h2 className="panel-title">Evidence library</h2>

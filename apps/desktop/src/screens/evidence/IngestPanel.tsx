@@ -19,7 +19,7 @@ import {
   withTooLong,
 } from "#src/screens/evidence/paths.ts";
 import { ResultView } from "#src/screens/ResultView.tsx";
-import { useApp, useAppState } from "#src/shell/context.ts";
+import { useApp, useAppState, useBlocked } from "#src/shell/context.ts";
 import type { Ran } from "#src/state/controller.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Textarea } from "#src/ui/input.tsx";
@@ -68,7 +68,7 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
   const app = useApp();
   const id = useId();
   const spec = useAppState((state) => state.actions.find((action) => action.id === "ingest"));
-  const busy = useAppState((state) => state.work !== null);
+  const blocked = useBlocked({ request: "runAction", actionId: "ingest" });
   const [typed, setTyped] = useState("");
   const [queue, setQueue] = useState<readonly QueuedPath[]>([]);
   const [runs, setRuns] = useState<readonly IngestRun[]>([]);
@@ -78,7 +78,7 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
   const toCheck = useMemo(() => JSON.parse(toCheckKey) as string[], [toCheckKey]);
   const checking = useRef(new Set<string>());
   useEffect(() => {
-    if (toCheck.length === 0 || busy) return;
+    if (toCheck.length === 0) return;
     // A path the sidecar would refuse must not hold back the others: it is marked here instead.
     setQueue((current) => withTooLong(current));
     const fresh = toCheck.filter((path) => !checking.current.has(path));
@@ -99,7 +99,7 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
         () => settle((current) => [...current]),
       );
     }
-  }, [app, busy, toCheck]);
+  }, [app, toCheck]);
   if (spec === undefined) return null;
   const options = spec.fields.filter((field) => field.name !== "path");
   const ready = sendable(queue);
@@ -116,7 +116,7 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
     setRuns([]);
     for (const path of paths) {
       const ran = await app.run("ingest", { ...values, path }, `Ingest ${path}`);
-      const run = { ...ran, path, failed: app.state.get().lastWorkFailed };
+      const run = { ...ran, path, failed: eventOf(ran.reply, "workEnded")?.failed === true };
       done.push(run);
       setRuns([...done]);
       if (!wasAdded(run)) break;
@@ -125,13 +125,14 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
     // being checked and any added meanwhile stay, to be tried again or removed.
     const added = new Set(done.filter(wasAdded).map((run) => run.path));
     setQueue((current) => current.filter((item) => !added.has(item.path)));
+    // The assessor may be on another screen by now (#302).
+    if (done.every(wasAdded)) app.notify(summaryOf(done, paths.length), "success");
     onIngested();
   };
   return (
     <section className="panel" aria-label="Add evidence">
       <DropZone
         label="Add evidence"
-        disabled={busy}
         onPaths={(more) => setQueue((current) => queued(current, more))}
       />
       <details className="help">
@@ -155,7 +156,7 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
                 }
               }}
             />
-            <Button variant="secondary" disabled={busy} onClick={addTyped}>
+            <Button variant="secondary" onClick={addTyped}>
               <Icon name="add" />
               Add<span className="visually-hidden"> the typed paths</span>
             </Button>
@@ -201,7 +202,8 @@ export function IngestPanel({ onIngested }: { onIngested: () => void }) {
       <GeneratedForm
         fields={options}
         submitLabel="Add the evidence"
-        busy={busy || ready.length === 0}
+        busy={ready.length === 0}
+        blocked={() => blocked}
         onSubmit={(values) => void ingest(values)}
       />
       {ready.length === 0 && (

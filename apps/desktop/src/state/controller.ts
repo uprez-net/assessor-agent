@@ -1,12 +1,15 @@
-import type {
-  FieldValues,
-  GuiEngagementEntry,
-  GuiEventOf,
-  GuiPromptAnswer,
-  PlainDate,
-  UpdateReport,
+import {
+  type FieldValues,
+  type GuiActionSpec,
+  type GuiEngagementEntry,
+  type GuiEventOf,
+  type GuiPromptAnswer,
+  type GuiTone,
+  jobOf,
+  type PlainDate,
+  type UpdateReport,
+  UpdateReport as UpdateReportSchema,
 } from "@aa/core";
-import { UpdateReport as UpdateReportSchema } from "@aa/core";
 import { EngineClient, eventOf, type Reply, type Request, resultData } from "#src/engine/client.ts";
 import type { EngineStatus, MenuId, Started, Transport } from "#src/engine/transport.ts";
 import type { SetupChoice } from "#src/screens/setup/setup-view.ts";
@@ -61,6 +64,11 @@ export interface UiState {
   readonly palette: boolean;
   /** The last action run from the palette, shown until dismissed. */
   readonly ran: Ran | null;
+  /**
+   * The last run of each background action, by its id, so that its result is there when the
+   * assessor comes back to its screen (#302). In memory only, and gone on lock.
+   */
+  readonly finished: Readonly<Record<string, Ran>>;
   /** Setup runs on its own screen: its questions are drawn there, not as dialogs (#260). */
   readonly inlineSetup: boolean;
   /** The provider setup found, for the new engagement wizard to start from (#260). */
@@ -109,6 +117,7 @@ export class AppController {
       launchEngagement: null,
       palette: false,
       ran: null,
+      finished: {},
       inlineSetup: false,
       wizardStart: null,
       update: null,
@@ -160,7 +169,7 @@ export class AppController {
   }
 
   request(request: Request): Promise<Reply> {
-    return this.client.request(request);
+    return this.client.request(request, jobOf(request, this.state.get().actions));
   }
 
   async refreshEngagements(): Promise<void> {
@@ -182,10 +191,32 @@ export class AppController {
    * reply and the blocks of output it added, for the screen to show.
    */
   async run(actionId: string, fields: FieldValues, title = actionId): Promise<Ran> {
-    const before = this.state.get().log.at(-1)?.id ?? 0;
     const reply = await this.request({ request: "runAction", actionId, fields });
-    const output = this.state.get().log.filter((entry) => entry.id > before);
+    const output = this.state
+      .get()
+      .log.filter((entry) => entry.from !== undefined && entry.from === reply.id);
     return { title, reply, output };
+  }
+
+  /**
+   * Runs an action for its panel or the palette. The result of background work is kept for its
+   * screen, and a notice says it is there, since the assessor may be elsewhere by then; null when
+   * the engagement it ran on is no longer open, so nothing of it is shown.
+   */
+  async runShown(action: GuiActionSpec, fields: FieldValues): Promise<Ran | null> {
+    const engagement = this.state.get().engagement?.id;
+    const ran = await this.run(action.id, fields, action.title);
+    if (this.state.get().engagement?.id !== engagement) return null;
+    const failed = ran.reply.errors.length > 0 || eventOf(ran.reply, "workEnded")?.failed === true;
+    if (action.lane !== "background" || failed) return ran;
+    this.ui.set((ui) => ({ ...ui, finished: { ...ui.finished, [action.id]: ran } }));
+    this.notify(`${action.title}. The result is under ${action.group}.`, "success");
+    return ran;
+  }
+
+  /** A notice of the app's own. */
+  notify(text: string, tone: GuiTone): void {
+    this.state.set((state) => applyEvent(state, { event: "notice", text, tone }, this.#now()));
   }
 
   /**
@@ -233,10 +264,10 @@ export class AppController {
     return this.request({ request: "answerPrompt", promptId, answer });
   }
 
-  /** Stop: cancellable work ends after the step in hand. */
-  stop(): void {
-    this.state.set(stopping);
-    void this.request({ request: "cancel" });
+  /** Stop: the job of request `id` ends after the step in hand; the others go on. */
+  stop(id: number): void {
+    this.state.set((state) => stopping(state, id));
+    void this.request({ request: "cancel", job: id });
   }
 
   /** Input in the window: the idle lock's wait starts again (at most every few seconds). */
@@ -276,7 +307,7 @@ export class AppController {
 
   /** The close button: with work running, ask; otherwise lock and quit. */
   closeRequested(): void {
-    if (this.state.get().work !== null) this.openDialog({ kind: "closeWhileWorking" });
+    if (this.state.get().jobs.length > 0) this.openDialog({ kind: "closeWhileWorking" });
     else this.quit();
   }
 
@@ -304,6 +335,7 @@ export class AppController {
   }
 
   #afterLock(event: GuiEventOf<"locked">): void {
+    this.ui.set((ui) => ({ ...ui, ran: null, finished: {} }));
     if (event.reason === "destroy") return;
     this.ui.set((ui) => ({ ...ui, screen: ui.screen === "setup" ? "setup" : "home" }));
     void this.refreshEngagements();
@@ -313,7 +345,7 @@ export class AppController {
     this.client.abandon();
     const locked = (state: AppState): AppState => ({
       ...applyEvent(state, { event: "locked", reason: "exit" }, this.#now()),
-      work: null,
+      jobs: [],
     });
     if (status.state === "running") {
       // It died once and was started again: the engagement it held is locked.

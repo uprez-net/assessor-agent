@@ -1,6 +1,7 @@
 import type { FieldSpec, FieldValues } from "@aa/core";
 import { type ReactNode, useId, useState } from "react";
 import { openDialog, saveDialog } from "#src/engine/transport.ts";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import {
   formProblems,
   initialValues,
@@ -8,6 +9,7 @@ import {
   pathKindOf,
   splitFields,
 } from "#src/kit/fields.ts";
+import type { Blocked } from "#src/state/blocked.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Checkbox, Input, NativeSelect } from "#src/ui/input.tsx";
 
@@ -139,6 +141,8 @@ export interface GeneratedFormProps {
   readonly onCancel?: (() => void) | undefined;
   readonly initial?: FieldValues | undefined;
   readonly busy?: boolean | undefined;
+  /** What keeps the filled form from being sent now (#302). */
+  readonly blocked?: ((values: FieldValues) => Blocked | null) | undefined;
   readonly browse?: FieldProps["browse"];
 }
 
@@ -154,11 +158,13 @@ export function GeneratedForm({
   onCancel,
   initial,
   busy,
+  blocked,
   browse,
 }: GeneratedFormProps) {
   const [values, setValues] = useState<FieldValues>(() => initialValues(fields, initial));
   const [shown, setShown] = useState<Record<string, string>>({});
   const { main, more } = splitFields(fields);
+  const held = blocked?.(values) ?? null;
   const draw = (field: FieldSpec) => (
     <Field
       key={field.name}
@@ -191,7 +197,7 @@ export function GeneratedForm({
         </details>
       )}
       <div className="form-actions">
-        <Button type="submit" disabled={busy === true}>
+        <Button type="submit" disabled={busy === true || held !== null}>
           {submitLabel}
         </Button>
         {onCancel !== undefined && (
@@ -200,6 +206,7 @@ export function GeneratedForm({
           </Button>
         )}
       </div>
+      <BlockedNote blocked={held} />
     </form>
   );
 }

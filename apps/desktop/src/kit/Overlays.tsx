@@ -53,8 +53,10 @@ export function Overlays() {
               engagementOpen={open}
               onClose={closePalette}
               onRun={async (action, values) => {
-                const result = await app.run(action.id, values, action.title);
-                app.ui.set((ui) => ({ ...ui, ran: result }));
+                const result = await app.runShown(action, values);
+                // Background work ends while the assessor is busy elsewhere: its notice says so.
+                const quiet = action.lane === "background" && result?.reply.errors.length === 0;
+                if (!quiet) app.ui.set((ui) => ({ ...ui, ran: result }));
               }}
             />
           )}

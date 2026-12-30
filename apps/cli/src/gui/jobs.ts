@@ -1,16 +1,8 @@
-import {
-  type AaError,
-  aaError,
-  GUI_REQUEST_JOBS,
-  type GuiJob,
-  type GuiRequest,
-  jobsConflict,
-} from "@aa/core";
+import { type AaError, aaError, type GuiJob, jobsConflict, stillRunning } from "@aa/core";
 import { createShellStore, type ShellStore } from "@aa/ui";
 import { bridgeStore } from "#src/gui/bridge.ts";
 import type { Emit } from "#src/gui/channel.ts";
 import { secretPrompter } from "#src/gui/secrets.ts";
-import type { TuiAction } from "#src/tui/action.ts";
 import { tuiPrompter } from "#src/tui/prompter.ts";
 import type { Session } from "#src/tui/session.ts";
 import type { WorkRunner } from "#src/tui/work.ts";
@@ -28,31 +20,12 @@ export interface OpenJob {
   readonly prompter: ReturnType<typeof secretPrompter>;
 }
 
-/** What `request` runs as, or null for a control request. */
-export function jobOf(request: GuiRequest, actions: readonly TuiAction[]): GuiJob | null {
-  const action =
-    request.request === "runAction"
-      ? actions.find((candidate) => candidate.id === request.actionId)
-      : undefined;
-  if (action === undefined) return GUI_REQUEST_JOBS[request.request];
-  const { lane = "alone" } = action;
-  const fields = request.request === "runAction" ? request.fields : {};
-  return {
-    lane: typeof lane === "function" ? lane(fields) : lane,
-    turn: action.turn ?? action.id,
-  };
-}
-
 /** Why a job may not start beside `other`: what is running, and whether Stop ends it. */
-function refusalFor({ store }: OpenJob): AaError {
-  const { busy } = store.get();
-  const title = busy === null ? "Another request" : `"${busy.title}"`;
-  const stop = busy?.cancellable === true ? ", or press Stop" : "";
-  return aaError(
+const refusalFor = ({ store }: OpenJob): AaError =>
+  aaError(
     "USER_CONFLICT",
-    `${title} is still running. Wait for it to finish${stop}, then try again.`,
+    stillRunning(store.get().busy ?? { title: "Another request", cancellable: false }),
   );
-}
 
 /** The requests in hand, and which may start beside them. */
 export function createJobs(
@@ -83,7 +56,9 @@ export function createJobs(
     /** A view for request `id`, whose events name it; it counts as in hand once `start` has it. */
     view(id: number, job: GuiJob): OpenJob {
       const store = createShellStore({}, nextId);
-      bridgeStore(store, (event) => emit({ ...event, requestId: id }));
+      bridgeStore(store, (event) =>
+        emit({ ...event, ...(event.event === "work" && { job }), requestId: id }),
+      );
       const prompter = secretPrompter(tuiPrompter(store));
       return { id, job, store, runner: runnerIn(store, () => holdsIdle(job)), prompter };
     },

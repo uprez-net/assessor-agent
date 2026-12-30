@@ -3,13 +3,14 @@ import {
   aaError,
   type GuiLockReason,
   type GuiRequest,
+  jobOf,
   type LockReason,
 } from "@aa/core";
 import { createShellStore, type ShellStore } from "@aa/ui";
 import { actionsWithChoices } from "#src/controls/releases.ts";
 import { guiActionSpec } from "#src/gui/catalog.ts";
 import { type Emit, errorEvent } from "#src/gui/channel.ts";
-import { createJobs, type Jobs, jobOf, type OpenJob } from "#src/gui/jobs.ts";
+import { createJobs, type Jobs, type OpenJob } from "#src/gui/jobs.ts";
 import { guiReview } from "#src/gui/review.ts";
 import type { CommandDeps } from "#src/program.ts";
 import type { AppControls, ReportTarget, TuiAction } from "#src/tui/action.ts";

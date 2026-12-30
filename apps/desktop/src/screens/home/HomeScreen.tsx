@@ -6,6 +6,7 @@ import {
 } from "@aa/core";
 import { useEffect, useState } from "react";
 import { type Reply, resultData } from "#src/engine/client.ts";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { Icon } from "#src/kit/icons.tsx";
 import { DestroyDialog, type DestroyForm } from "#src/screens/home/DestroyDialog.tsx";
@@ -21,7 +22,7 @@ import { OpenEngagement } from "#src/screens/home/OpenEngagement.tsx";
 import { RecoveryCode } from "#src/screens/home/RecoveryCode.tsx";
 import { RecoveryUnlock } from "#src/screens/home/RecoveryUnlock.tsx";
 import { UpdateBanner } from "#src/screens/home/UpdateBanner.tsx";
-import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { useApp, useAppState, useBlocked, useUi } from "#src/shell/context.ts";
 import { Button } from "#src/ui/button.tsx";
 
 type Open =
@@ -55,7 +56,8 @@ export function HomeScreen() {
   const launch = useUi((ui) => ui.launchEngagement);
   const wizardStart = useUi((ui) => ui.wizardStart);
   const openId = useAppState((state) => state.engagement?.id ?? null);
-  const busy = useAppState((state) => state.work !== null);
+  const blocked = useBlocked({ request: "unlock" });
+  const busy = blocked !== null;
   const releases = useAppState((state) => state.ismReleases);
   const [dialog, setDialog] = useState<Open>(null);
   const [errors, setErrors] = useState<readonly GuiEventOf<"error">[]>([]);
@@ -130,6 +132,7 @@ export function HomeScreen() {
             </Button>
           )}
         </div>
+        <BlockedNote blocked={blocked} />
         <EngagementList
           items={items}
           openId={openId}

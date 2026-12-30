@@ -3,7 +3,13 @@ import { AaErrorCode } from "#src/errors.ts";
 import { EngagementId, EvidenceFileId } from "#src/ids.ts";
 import { UnlockMethod } from "#src/schemas/audit.ts";
 import { EVIDENCE_PATHS_MAX, EvidencePathCheck } from "#src/schemas/evidence-path.ts";
-import { ActionId, FieldChoice, FieldSpec, GuiActionSpec } from "#src/schemas/gui-actions.ts";
+import {
+  ActionId,
+  FieldChoice,
+  FieldSpec,
+  GuiActionSpec,
+  GuiJob,
+} from "#src/schemas/gui-actions.ts";
 import { GuiRequestId } from "#src/schemas/gui-requests.ts";
 import { Classification, IsmVersion } from "#src/schemas/ism.ts";
 import { InjectionFlag } from "#src/schemas/proposal.ts";
@@ -135,8 +141,11 @@ export const GuiEvent = z.discriminatedUnion("event", [
   event("idleTick", { secondsLeft: Count }),
   event("prompt", { prompt: GuiPrompt }),
   event("promptClosed", { promptId: z.int().positive() }),
-  /** Work started: a title, and whether Stop ends it after the step in hand. */
-  event("work", { title: shortText, cancellable: z.boolean() }),
+  /**
+   * Work started: a title, whether Stop ends it after the step in hand, and what it may run
+   * beside (alone when not said).
+   */
+  event("work", { title: shortText, cancellable: z.boolean(), job: GuiJob.optional() }),
   event("stage", { label: shortText }),
   event("progress", { done: Count, total: Count }),
   event("stopping", { message: shortText }),

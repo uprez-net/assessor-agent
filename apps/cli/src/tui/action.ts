@@ -1,4 +1,4 @@
-import type { AaError, IsmVersion, JobLane, Result } from "@aa/core";
+import type { AaError, IsmVersion, JobSpec, Result } from "@aa/core";
 import type { ActionSpec, FieldValues, ShellStore, ShellView } from "@aa/ui";
 import type { OpenEngagement } from "#src/engagement/session.ts";
 import type { CommandDeps } from "#src/program.ts";
@@ -82,15 +82,11 @@ export interface FieldFacts {
 }
 
 /** One thing the app can do: its palette entry and form, and how it runs. */
-export interface TuiAction extends ActionSpec {
+export interface TuiAction extends ActionSpec, JobSpec {
   /** False when the action needs no engagement open (doctor, controls list); true by default. */
   readonly engagement?: boolean;
   /** True when Esc stops it (ingest, map, gaps, an index rebuild). */
   readonly cancellable?: boolean;
-  /** What may run beside it in the desktop app (#302); `alone` when not said. */
-  readonly lane?: JobLane | ((values: FieldValues) => JobLane);
-  /** Actions that share a turn never run together; its own id by default. */
-  readonly turn?: string;
   /** The form's fields with their choices filled in; without it, `fields` as they stand. */
   fieldsFor?(facts: FieldFacts): ActionSpec["fields"];
   /** Runs to its end; results and errors go into the conversation. */

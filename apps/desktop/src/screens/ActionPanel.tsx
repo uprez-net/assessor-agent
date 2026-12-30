@@ -1,13 +1,15 @@
-import type { FieldValues } from "@aa/core";
+import { type FieldValues, jobOf } from "@aa/core";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { resultData } from "#src/engine/client.ts";
 import { revealInFolder } from "#src/engine/transport.ts";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { Dialog } from "#src/kit/Dialog.tsx";
 import { EmptyState } from "#src/kit/Feedback.tsx";
 import { GeneratedForm } from "#src/kit/Form.tsx";
 import { RunResult } from "#src/kit/RunResult.tsx";
 import { ResultView } from "#src/screens/ResultView.tsx";
-import { useApp, useAppState } from "#src/shell/context.ts";
+import { useApp, useAppState, useUi } from "#src/shell/context.ts";
+import { blockedBy } from "#src/state/blocked.ts";
 import type { Ran } from "#src/state/controller.ts";
 import { Button } from "#src/ui/button.tsx";
 
@@ -52,27 +54,36 @@ export function ActionPanel({
 }: ActionPanelProps) {
   const app = useApp();
   const spec = useAppState((state) => state.actions.find((action) => action.id === actionId));
-  const busy = useAppState((state) => state.work !== null);
-  const [ran, setRan] = useState<Ran | null>(null);
+  const jobs = useAppState((state) => state.jobs);
+  const kept = useUi((ui) => ui.finished[actionId]);
+  const [last, setLast] = useState<Ran | null>(null);
+  // A background run is kept by the app, so it is here after a visit to another screen.
+  const ran = last !== null && last.reply.errors.length > 0 ? last : (kept ?? last);
   const [asking, setAsking] = useState(false);
   const [written, setWritten] = useState<string | null>(null);
   const open = useAppState((state) => state.engagement !== null);
   const titleId = useId();
-  const blocked = spec?.engagement === true && !open;
+  const needsOpen = spec?.engagement === true && !open;
+  const blockedFor = (fields: FieldValues) =>
+    spec === undefined
+      ? null
+      : blockedBy(jobs, jobOf({ request: "runAction", actionId, fields }, [spec]));
+  const blocked = blockedFor({});
   const run = async (values: FieldValues) => {
     if (spec === undefined) return;
-    const result = await app.run(spec.id, values, spec.title);
-    setRan(result);
+    const result = await app.runShown(spec, values);
+    if (result === null) return;
+    setLast(result);
     setWritten(result.reply.errors.length === 0 ? writtenTo(values) : null);
     onDone?.(result);
   };
-  const shouldAutoRun = autoRun && spec !== undefined && !blocked && spec.fields.length === 0;
+  const shouldAutoRun = autoRun && spec !== undefined && !needsOpen && spec.fields.length === 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once when the action can run
   useEffect(() => {
     if (shouldAutoRun) void run({});
   }, [shouldAutoRun]);
   if (spec === undefined) return <p className="empty">Loading the actions…</p>;
-  if (blocked)
+  if (needsOpen)
     return (
       <EmptyState
         title={spec.title}
@@ -93,16 +104,19 @@ export function ActionPanel({
           fields={spec.fields}
           submitLabel={submitLabel}
           initial={initial}
-          busy={busy}
+          blocked={blockedFor}
           onSubmit={(values) => void run(values)}
         />
       ) : (
-        <Button
-          disabled={busy}
-          onClick={() => (confirm === undefined ? void run({}) : setAsking(true))}
-        >
-          {submitLabel}
-        </Button>
+        <>
+          <Button
+            disabled={blocked !== null}
+            onClick={() => (confirm === undefined ? void run({}) : setAsking(true))}
+          >
+            {submitLabel}
+          </Button>
+          <BlockedNote blocked={blocked} />
+        </>
       )}
       {asking && confirm !== undefined && (
         <Dialog title={`${submitLabel}?`} onClose={() => setAsking(false)}>

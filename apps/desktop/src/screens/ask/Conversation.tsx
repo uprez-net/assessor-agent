@@ -8,10 +8,11 @@ import {
   type KeywordOnlyReason,
 } from "@aa/core";
 import { useEffect, useId, useRef, useState } from "react";
+import { BlockedNote } from "#src/kit/BlockedNote.tsx";
 import { CitationChip } from "#src/kit/Citation.tsx";
 import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { recall, reportOf } from "#src/screens/ask/ask.ts";
-import { useApp, useAppState } from "#src/shell/context.ts";
+import { useApp, useAppState, useBlocked } from "#src/shell/context.ts";
 import type { Turn } from "#src/state/app-state.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Input, Textarea } from "#src/ui/input.tsx";
@@ -109,7 +110,7 @@ function AnswerPart({ part }: { part: AnswerPartReport }) {
 export function Conversation() {
   const app = useApp();
   const turns = useAppState((state) => state.conversation);
-  const busy = useAppState((state) => state.work !== null);
+  const blocked = useBlocked({ request: "ask" });
   const [question, setQuestion] = useState("");
   const [asOf, setAsOf] = useState("");
   const [at, setAt] = useState(turns.length);
@@ -122,7 +123,7 @@ export function Conversation() {
   }, [turns]);
   const send = () => {
     const text = question.trim();
-    if (text === "" || busy) return;
+    if (text === "" || blocked !== null) return;
     setQuestion("");
     setAt(asked.length + 1);
     void app.ask(text, asOf || undefined);
@@ -210,10 +211,11 @@ export function Conversation() {
           >
             Clear conversation
           </Button>
-          <Button type="submit" disabled={busy || question.trim() === ""}>
+          <Button type="submit" disabled={blocked !== null || question.trim() === ""}>
             Ask
           </Button>
         </div>
+        <BlockedNote blocked={blocked} />
       </form>
     </div>
   );
