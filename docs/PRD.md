@@ -287,7 +287,7 @@ The tool holds the most sensitive material an assessed organisation owns, so it 
 
 | ID | Requirement | Driven by |
 |---|---|---|
-| SR-1 | No outbound network by default: the CLI refuses to start if it can reach the internet, and the model server binds to localhost or a private interface. Amended by BUILD-SPEC Amendment A1: when a hosted provider is chosen with `--allow-hosted` on a non-classified engagement, the only host allowed is that provider's | DTA public AI guidance; AI data security |
+| SR-1 | No outbound network by default: the CLI refuses to start if it can reach the internet, and the model server binds to localhost or a private interface. Amended by BUILD-SPEC Amendment A1: when a hosted provider is chosen with `--allow-hosted` on a non-classified engagement, the only host allowed is that provider's. Amended by BUILD-SPEC Amendment A8: an assessor may connect an engagement to a named cloud or code provider, and `aa` then reads evidence from that provider's listed hosts when they ask | DTA public AI guidance; AI data security |
 | SR-2 | No telemetry, update checks or crash reporting; updates arrive as signed offline bundles. Amended by BUILD-SPEC Amendment A7: the user may ask for an update check of the project's GitHub releases, and install a signed release from the app | Air-gap operation |
 | SR-3 | Release binaries, container images and offline bundles are signed; publish an SBOM and a cryptographic bill of materials (CBOM) with each release | ISM-2082, ISM-2083; supply chain guidance |
 | SR-4 | Model weights load only from safetensors or GGUF files whose hashes match a signed manifest; remote code execution in model loaders is disabled | ISM-2086; AI and ML supply chain guidance |
