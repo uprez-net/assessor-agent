@@ -31,6 +31,7 @@ import {
   providersFor,
   withClassification,
   withProvider,
+  withRelease,
 } from "#src/screens/home/new-engagement.ts";
 import { Button } from "#src/ui/button.tsx";
 import { Checkbox, Input, NativeSelect } from "#src/ui/input.tsx";
@@ -86,10 +87,8 @@ const MORE: readonly (keyof NewEngagementForm)[] = ["model", "keyEnv"];
  */
 export function NewEngagement({ busy, start, releases, onCreate, onClose }: NewEngagementProps) {
   const id = useId();
-  const [form, setForm] = useState<NewEngagementForm>(() => ({
-    ...(start ?? EMPTY_FORM),
-    ism: releases.at(-1) ?? "",
-  }));
+  const [draft, setForm] = useState<NewEngagementForm>(start ?? EMPTY_FORM);
+  const form = withRelease(draft, releases);
   const [shown, setShown] = useState<ReturnType<typeof formProblems>>({});
   const set = (change: Partial<NewEngagementForm>) => setForm((f) => ({ ...f, ...change }));
   const allowed = providersFor(form.classification);

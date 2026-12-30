@@ -12,6 +12,7 @@ import {
   providersFor,
   withClassification,
   withProvider,
+  withRelease,
 } from "#src/screens/home/new-engagement.ts";
 import { AppContext } from "#src/shell/context.ts";
 import { AppController } from "#src/state/controller.ts";
@@ -170,6 +171,12 @@ describe("the wizard asks only the address the provider needs (#256)", () => {
     expect(html).toContain('<option value="2000.01">2000.01</option>');
     expect(html.indexOf("System classification")).toBeLessThan(html.indexOf("ISM release"));
     expect(initOptionsOf({ ...READY, ism: "2000.06" }).ism).toBe("2000.06");
+  });
+  test("a release list that arrives after the form opened still sets the newest", () => {
+    expect(withRelease(READY, []).ism).toBe("");
+    expect(withRelease(READY, ["2000.01", "2000.06"]).ism).toBe("2000.06");
+    const chosen = { ...READY, ism: "2000.01" };
+    expect(withRelease(chosen, ["2000.01", "2000.06"]).ism).toBe("2000.01");
   });
   test("with no bundled release the form leaves it to the engine's question", () => {
     const html = renderToStaticMarkup(

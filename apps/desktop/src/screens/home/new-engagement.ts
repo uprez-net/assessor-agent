@@ -104,6 +104,15 @@ export function withClassification(
     : withProvider(next, FIRST_PROVIDER);
 }
 
+/**
+ * The form with the newest of `releases` where none is chosen: what the list shows is what is
+ * sent, also when the engine lists its releases after the form opened (#304).
+ */
+export const withRelease = (
+  form: NewEngagementForm,
+  releases: readonly IsmVersion[],
+): NewEngagementForm => ({ ...form, ism: form.ism || (releases.at(-1) ?? "") });
+
 /** Why the form cannot be sent yet, by field; empty when it can. */
 export function formProblems(
   form: NewEngagementForm,
