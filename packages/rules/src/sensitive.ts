@@ -1,4 +1,4 @@
-import { REDACTED, redactSecrets, type SensitiveKind, secretMatches } from "@aa/core";
+import { labelledSecrets, type SensitiveKind, secretMatches } from "@aa/core";
 
 /**
  * What the redaction check looks for (FR-49, PRD task 14): secrets (keys and tokens of a known
@@ -16,13 +16,8 @@ export interface Sensitive {
   readonly quote: string;
 }
 
-/** A credential after its label, with the account before it when it reads as one (`svc-backup`). */
-const CREDENTIAL =
-  /(?:\b[A-Za-z0-9]+[._@-][\w.@-]*\s+)?\b(?:password|passwd|pwd|passphrase|secret|api key|access key|token|pin)\s*[:=]\s*(\S+)/gi;
-
-/** A credential's value has letters and digits or symbols, so a word or a length is not one. */
-const looksSecret = (value: string) =>
-  value.length >= 6 && /[A-Za-z]/.test(value) && /[\d\W_]/.test(value) && !/^\[.*\]$/.test(value);
+/** The account a credential belongs to, when the words before its label read as one (`svc-backup`). */
+const ACCOUNT = /(?<![\w.@-])[A-Za-z0-9]+[._@-][\w.@-]*\s+$/;
 
 const PERSONAL: readonly { readonly what: string; readonly pattern: RegExp }[] = [
   { what: "mobile number", pattern: /(?<!\d)(?:\+61\s?4|04)\d{2}[\s-]?\d{3}[\s-]?\d{3}(?!\d)/ },
@@ -52,10 +47,10 @@ function sentenceOf(line: string, text: string): string {
 
 function secretsIn(line: string): Sensitive[] {
   const keys = secretMatches(line).map((quote) => ({ what: "key or token", quote }));
-  const credentials = [...line.matchAll(CREDENTIAL)]
-    .map((match) => ({ value: (match[1] ?? "").replace(/[.,;]+$/, ""), text: match[0] }))
-    .filter(({ value }) => looksSecret(value))
-    .map(({ text }) => ({ what: "password", quote: text.replace(/[.,;]+$/, "") }));
+  const credentials = labelledSecrets(line).map(({ labelStart, end }) => {
+    const account = ACCOUNT.exec(line.slice(0, labelStart))?.[0] ?? "";
+    return { what: "password", quote: line.slice(labelStart - account.length, end) };
+  });
   return [...keys, ...credentials].map((found) => ({ kind: "secret", ...found }));
 }
 
@@ -75,17 +70,4 @@ export function findSensitive(text: string): Sensitive[] {
     .map((line) => line.trim())
     .filter((line) => line !== "")
     .flatMap((line) => [...secretsIn(line), ...personalIn(line)]);
-}
-
-/**
- * `text` with every secret `findSensitive` would find replaced by `[redacted]`: keys and tokens
- * of a known shape, and the value after a credential's label (the label stays, so the assessor
- * still sees what was there). The views use it, so a redaction finding never prints the secret it
- * points at (FR-49, #141); the finding itself keeps the quote, to find the place at the source.
- */
-export function maskSecrets(text: string): string {
-  return redactSecrets(text).replace(CREDENTIAL, (whole: string, value: string) => {
-    const bare = value.replace(/[.,;]+$/, "");
-    return looksSecret(bare) ? whole.replace(bare, REDACTED) : whole;
-  });
 }

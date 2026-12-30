@@ -34,12 +34,11 @@ const NOT_LISTED = aaError(
 const PATH_PART = /\{(\w+)\}/g;
 const MAX_VALUE_LENGTH = 1024;
 
-/** A value that stays the one part of a URL it is put in: never empty, `.` or `..`. */
+/** A value that stays the one part of a URL it is put in: never empty, and no `.` or `..` step. */
 const isPart = (value: string | undefined): value is string =>
   value !== undefined &&
   value !== "" &&
-  value !== "." &&
-  value !== ".." &&
+  !value.split(/[/\\]/).some((step) => step === "." || step === "..") &&
   value.length <= MAX_VALUE_LENGTH &&
   value.isWellFormed();
 

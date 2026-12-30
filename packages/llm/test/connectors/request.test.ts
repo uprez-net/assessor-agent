@@ -66,6 +66,8 @@ describe("the address of a connector's call", () => {
     ["a value missing from the path", "file", { owner: "o", repo: "r" }],
     ["an empty value", "file", { ...FILE, repo: "" }],
     ["a parent folder", "file", { ...FILE, repo: ".." }],
+    ["a step up inside a value", "file", { ...FILE, path: "docs/../../../user" }],
+    ["a step up with a backslash", "file", { ...FILE, path: "docs\\..\\x" }],
     ["half a character", "file", { ...FILE, path: "\ud800" }],
     ["a query the call does not list", "file", { ...FILE, method: "DELETE" }],
   ])("refuses %s", (_, name, values) => {
@@ -138,6 +140,14 @@ describe("a connector's request", () => {
     expect(error.message).toContain(words);
     expect(error.message).not.toContain("SERVER WORDS");
     expect(JSON.stringify(error)).not.toContain(PLANTED_KEY);
+  });
+
+  test("a 403 that is a rate limit only in its words is not taken for missing access", async () => {
+    const words = "You have exceeded a secondary rate limit. Please wait a few minutes.";
+    provider(() => Response.json({ message: words }, { status: 403 }));
+    const error = await errorOf(get());
+    expect(error.code).toBe("INTERNAL_CONNECTOR_FAILED");
+    expect(error.message).not.toContain("secondary");
   });
 
   test("a silent provider and a stop both end it", async () => {

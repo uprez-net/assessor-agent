@@ -144,6 +144,28 @@ describe("aa destroy past its point of no return", () => {
     expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
   });
 
+  test("a re-run tries the connectors' keys even when the KEK's delete fails or one throws", async () => {
+    const engagement = await created();
+    const { world, id, destroy } = engagement;
+    await stoppedAfterOverwrite(engagement);
+    const name = connectorKeyEntryName(id, "vercel");
+    await world.keyStore.set(name, "PLANTED-key");
+    const faulty: KeyStorePort = {
+      ...world.keyStore,
+      delete: (entry) => {
+        if (entry === kekEntryName(id)) {
+          return Promise.resolve(err(aaError("INTERNAL_UNEXPECTED", "synthetic failure")));
+        }
+        return entry === connectorKeyEntryName(id, "github")
+          ? Promise.reject(new Error("synthetic throw"))
+          : world.keyStore.delete(entry);
+      },
+    };
+    const stopped = await destroy({ env: {}, keyStore: faulty });
+    expect(stopped.stdout).toContain(UNFINISHED);
+    expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
+  });
+
   test("it names the keys it removed, and says when the keychain could not be reached", async () => {
     const asText = async (keyStore?: KeyStorePort) => {
       const { world, id } = await created();

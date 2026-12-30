@@ -72,6 +72,7 @@ export * from "#src/schemas/tuning.ts";
 export * from "#src/schemas/update.ts";
 export * from "#src/schemas/vector.ts";
 export * from "#src/search-index.ts";
+export { labelledSecrets } from "#src/secret-values.ts";
 export * from "#src/secrets.ts";
 export * from "#src/sha256sums.ts";
 export * from "#src/terminal-text.ts";

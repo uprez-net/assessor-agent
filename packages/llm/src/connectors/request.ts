@@ -8,10 +8,16 @@ import {
 import { type GetProblems, guardedGet, USER_AGENT } from "#src/guarded-get.ts";
 import { authHeaders } from "#src/provider-registry.ts";
 
-/** True when a refusal is the provider's rate limit: 429, or a 403 that says when to come back. */
-const isRateLimit = (status: number, headers: Headers) =>
+/**
+ * True when a refusal is the provider's rate limit: 429, or a 403 that says when to come back or,
+ * as GitHub's secondary limits may, says so only in its words.
+ */
+const isRateLimit = (status: number, headers: Headers, body: string) =>
   status === 429 ||
-  (status === 403 && (headers.has("retry-after") || headers.get("x-ratelimit-remaining") === "0"));
+  (status === 403 &&
+    (headers.has("retry-after") ||
+      headers.get("x-ratelimit-remaining") === "0" ||
+      /\brate limit/i.test(body)));
 
 /** Each way a call can fail, in fixed words that hold the provider's name and nothing it sent. */
 function problemsOf(provider: string): GetProblems {
@@ -27,8 +33,8 @@ function problemsOf(provider: string): GetProblems {
       `${provider} sent more data than one reply may hold`,
     ),
     cancelled: aaError("USER_CANCELLED", "The collection was stopped"),
-    status: (status, headers) => {
-      if (isRateLimit(status, headers)) {
+    status: (status, headers, body) => {
+      if (isRateLimit(status, headers, body)) {
         return failed(`${provider} is limiting requests for this key; try again later`);
       }
       if (status === 401) {
