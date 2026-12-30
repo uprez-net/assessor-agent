@@ -15,7 +15,7 @@ beforeAll(async () => {
   await writeFile(join(outside, "keep.txt"), "not the release tool's to delete\n");
   await mkdir(join(REPO_ROOT, BASE, "real"), { recursive: true });
   await symlink(outside, join(REPO_ROOT, BASE, "link"), "junction");
-  await symlink(join(outside, "sums"), join(REPO_ROOT, BASE, "real", "SHA256SUMS"));
+  await symlink(join(outside, "sums"), join(REPO_ROOT, BASE, "real", "SHA256SUMS"), "junction");
 });
 
 afterAll(async () => {

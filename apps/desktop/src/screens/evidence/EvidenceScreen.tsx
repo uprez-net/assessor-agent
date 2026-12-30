@@ -5,16 +5,18 @@ import { ErrorBanner } from "#src/kit/Feedback.tsx";
 import { WorkPanel } from "#src/kit/WorkPanel.tsx";
 import { ActionPanel } from "#src/screens/ActionPanel.tsx";
 import { ChunkDialog } from "#src/screens/evidence/ChunkDialog.tsx";
+import { ImportPanel } from "#src/screens/evidence/ImportPanel.tsx";
 import { IngestPanel } from "#src/screens/evidence/IngestPanel.tsx";
 import { Library } from "#src/screens/evidence/Library.tsx";
 import { addedIds } from "#src/screens/evidence/library.ts";
 import { useApp, useAppState } from "#src/shell/context.ts";
 
 /** The work this screen starts, and so shows in full. */
-const OWN_JOBS: ReadonlySet<string> = new Set(["ingest", "index-rebuild"]);
+const OWN_JOBS: ReadonlySet<string> = new Set(["ingest", "import", "connections", "index-rebuild"]);
 
 /**
- * Evidence (P14-T8): add evidence by drop or picker, follow the ingest's stages with Stop, read
+ * Evidence (P14-T8): import from a connected service, add
+ * evidence by drop or picker, follow the ingest's stages with Stop, read
  * its report, browse the library of everything stored (new items marked), and rebuild the search
  * index. The library is read through `evidence.list`; names are decrypted only in the engine.
  */
@@ -55,6 +57,7 @@ export function EvidenceScreen() {
   return (
     <>
       {work !== undefined && <WorkPanel work={work} now={now} onStop={() => app.stop(work.id)} />}
+      <ImportPanel />
       <IngestPanel />
       <section className="panel" aria-label="Evidence library">
         <h2 className="panel-title">Evidence library</h2>

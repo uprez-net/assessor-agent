@@ -90,7 +90,7 @@ for that.
     apply; check them, and your client's agreement, first. Keep API keys in the OS keychain or an
     environment variable, never on the command line ([`providers.md`](providers.md)).
 
-### Connectors (planned, none released yet)
+### Connectors (GitHub; the others are planned)
 
 - **Collecting from GitHub or a cloud provider brings client data over the network to this
   computer.** Before you connect one, get the client's written agreement, and make sure this

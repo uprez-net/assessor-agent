@@ -1,5 +1,6 @@
 import type { AssetReader } from "@aa/assets";
 import type { ClockPort, DigestPort, KeyStorePort, Result, TimerPort } from "@aa/core";
+import type { GithubReader, GithubReaderOptions } from "@aa/llm";
 import { Command } from "@commander-js/extra-typings";
 import { registerAsk } from "#src/commands/ask.ts";
 import { registerAudit } from "#src/commands/audit.ts";
@@ -61,6 +62,8 @@ export interface ProgramDeps {
   readonly reviewTerminal: ReviewTerminal;
   /** Where `aa tui` draws the app; tests drive its controller themselves. */
   readonly appTerminal: AppTerminal;
+  /** Reads a repository's documents from GitHub (Amendment A8); tests swap in synthetic ones. */
+  readonly github: (options: GithubReaderOptions) => GithubReader;
   /** The project's releases, this install and the system's installer (`aa update`). */
   readonly updates: UpdateHost;
   /** The desktop sidecar's channel (`aa __gui`): request lines in on stdin, events out on stdout. */

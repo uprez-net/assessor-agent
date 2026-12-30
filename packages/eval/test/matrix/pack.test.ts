@@ -20,7 +20,7 @@ describe("checkSyntheticPack", () => {
     unwrap(await checkSyntheticPack(PACK_DIR, labels));
     const dir = await mkdtemp(join(tmpdir(), "aa-eval-pack-test-"));
     try {
-      await symlink(PACK_DIR, join(dir, "pack"));
+      await symlink(PACK_DIR, join(dir, "pack"), "junction");
       unwrap(await checkSyntheticPack(join(dir, "pack"), labels));
       expect(await refused(dir)).toBe("SECURITY_REFUSED");
     } finally {

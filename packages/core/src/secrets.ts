@@ -1,4 +1,5 @@
 import { REDACTED } from "#src/log-fields.ts";
+import { labelledSecrets, urlPasswords, withoutSpans } from "#src/secret-values.ts";
 
 /**
  * Shapes of secrets that must never be stored or printed in clear by accident (BUILD-SPEC P3 and
@@ -9,17 +10,37 @@ import { REDACTED } from "#src/log-fields.ts";
  * Known gap, accepted for a backstop and to be stated in the threat model (P6-T5): a secret that
  * was encoded first (base64, URL encoding) is not recognised.
  */
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+const PRIVATE_KEY =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g;
+
+/** Where a token may start: not inside a word, or straight after an escape (`\n`) of raw JSON. */
+const TOKEN_START = String.raw`(?:(?<!\w)|(?<=\\[nrtbf])|(?<=\\u[0-9a-fA-F]{4}))`;
+
+const TOKENS = [
   // OpenAI, Anthropic (`sk-ant-`), OpenRouter (`sk-or-`) and other `sk-` keys.
-  /\bsk-[A-Za-z0-9_-]{16,}/g,
-  // Google API keys (Gemini).
-  /\bAIza[0-9A-Za-z_-]{35}/g,
+  "sk-[A-Za-z0-9_-]{16,}",
+  // Google API keys (Gemini), OAuth access tokens and OAuth client secrets.
+  "AIza[0-9A-Za-z_-]{35}",
+  String.raw`ya29\.[0-9A-Za-z._-]{20,}`,
+  "GOCSPX-[0-9A-Za-z_-]{20,}",
   // AWS access key ids.
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  // GitHub and Slack tokens.
-  /\bgh[pousr]_[A-Za-z0-9]{36,}/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+  String.raw`(?:AKIA|ASIA)[0-9A-Z]{16}\b`,
+  // Azure client secrets.
+  String.raw`[\w.~-]{3}\dQ~[\w.~-]{31,34}`,
+  // GitHub tokens: classic, an app's (`ghs_` and a JWT since 2026) and fine-grained.
+  "gh[pour]_[A-Za-z0-9]{36,}",
+  String.raw`ghs_[\w.-]{36,}`,
+  "github_pat_[A-Za-z0-9_]{20,}",
+  // Vercel's personal, integration, app access, app refresh and API keys; Slack's tokens.
+  "vc[piark]_[A-Za-z0-9]{20,}",
+  "xox[abprs]-[A-Za-z0-9-]{10,}",
+];
+
+const SECRET_PATTERNS: readonly RegExp[] = [
+  PRIVATE_KEY,
+  new RegExp(`${TOKEN_START}(?:${TOKENS.join("|")})`, "g"),
+  // The signature of an Azure shared access link, which is all it takes to use the link.
+  /(?<=(?:[?&;]|\\u0026)sig=)[A-Za-z0-9%+/=_-]{20,}/gi,
   // An HTTP bearer token.
   /\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi,
 ];
@@ -57,25 +78,37 @@ function redactRecoveryCodes(text: string, isRecoveryCode: RecoveryCodeCheck): s
     if (last !== undefined && start <= last[1]) last[1] = Math.max(last[1], end);
     else merged.push([start, end]);
   }
-  let redacted = "";
-  let at = 0;
-  for (const [start, end] of merged) {
-    redacted += `${text.slice(at, start)}${REDACTED}`;
-    at = end;
-  }
-  return redacted + text.slice(at);
+  return withoutSpans(
+    text,
+    merged.map(([start, end]) => ({ start, end })),
+  );
 }
 
-/** Every secret-shaped run in `text` (a key, a token), in pattern order; the redaction check uses it. */
-export const secretMatches = (text: string): string[] =>
-  SECRET_PATTERNS.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[0]));
+/** Every secret-shaped run in `text` (a key, a token, a URL's password); the redaction check uses it. */
+export const secretMatches = (text: string): string[] => [
+  ...SECRET_PATTERNS.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[0])),
+  ...urlPasswords(text).map(({ start, end }) => text.slice(start, end)),
+];
 
 /** `text` with every secret-shaped run replaced by `[redacted]`. */
-export const redactSecrets = (text: string, isRecoveryCode: RecoveryCodeCheck = () => true) =>
-  redactRecoveryCodes(
-    SECRET_PATTERNS.reduce((redacted, pattern) => redacted.replace(pattern, REDACTED), text),
-    isRecoveryCode,
+export function redactSecrets(text: string, isRecoveryCode: RecoveryCodeCheck = () => true) {
+  const noUrls = withoutSpans(text, urlPasswords(text));
+  const noKeys = SECRET_PATTERNS.reduce(
+    (redacted, pattern) => redacted.replace(pattern, REDACTED),
+    noUrls,
   );
+  return redactRecoveryCodes(noKeys, isRecoveryCode);
+}
+
+/**
+ * `redactSecrets`, and the value after a credential's label too (`password = …`): what evidence
+ * is shown with, so a finding never prints the secret it points at (FR-49, #141). The label stays,
+ * so the assessor still sees what was there.
+ */
+export function maskSecrets(text: string, isRecoveryCode?: RecoveryCodeCheck): string {
+  const redacted = redactSecrets(text, isRecoveryCode);
+  return withoutSpans(redacted, labelledSecrets(redacted));
+}
 
 /** A plain object: an object literal, or one made with `Object.create(null)`. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {

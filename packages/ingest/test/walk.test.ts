@@ -6,6 +6,7 @@ import { walkEvidence } from "#src/index.ts";
 import { evidenceFolder } from "./support/engagement.ts";
 
 const POSIX = process.platform !== "win32";
+const FILE_LINKS = process.env.AA_NO_FILE_LINKS !== "1";
 const mkfifo = (path: string) => Bun.spawnSync(["mkfifo", path]).exitCode === 0;
 
 describe("walkEvidence", () => {
@@ -40,12 +41,13 @@ describe("walkEvidence", () => {
       "sub/.hidden.txt": "x",
     });
     const outside = await evidenceFolder({ "secret.txt": "outside" }, "outside");
-    await symlink(join(outside, "secret.txt"), join(root, "link.txt"));
-    await symlink(outside, join(root, "linked-folder"));
-    await symlink(root, join(root, "sub", "loop"));
+    if (FILE_LINKS) await symlink(join(outside, "secret.txt"), join(root, "link.txt"));
+    await symlink(outside, join(root, "linked-folder"), "junction");
+    await symlink(root, join(root, "sub", "loop"), "junction");
+    const links = FILE_LINKS ? 3 : 2;
     const walked = unwrap(await walkEvidence(root));
     expect(walked.files.map((file) => file.storedPath)).toEqual(["evidence/keep.txt"]);
-    expect(walked.skipped).toEqual({ symlink: 3, hidden: 3, special: 0 });
+    expect(walked.skipped).toEqual({ symlink: links, hidden: 3, special: 0 });
 
     const all = unwrap(await walkEvidence(root, { includeHidden: true }));
     expect(all.files.map((file) => file.storedPath)).toEqual([
@@ -54,13 +56,13 @@ describe("walkEvidence", () => {
       "evidence/keep.txt",
       "evidence/sub/.hidden.txt",
     ]);
-    expect(all.skipped).toEqual({ symlink: 3, hidden: 0, special: 0 });
+    expect(all.skipped).toEqual({ symlink: links, hidden: 0, special: 0 });
   });
 
   test("follows a root that is itself a link, under the link's name", async () => {
     const root = await evidenceFolder({ "a.txt": "a" });
     const link = join(dirname(root), "pack");
-    await symlink(root, link);
+    await symlink(root, link, "junction");
     const walked = unwrap(await walkEvidence(link));
     expect(walked.files.map((file) => file.storedPath)).toEqual(["pack/a.txt"]);
   });
@@ -80,14 +82,17 @@ describe("walkEvidence", () => {
     ]);
   });
 
-  test("takes a file named through a link by the path of the file itself", async () => {
-    const root = await evidenceFolder({ "report.pdf": "%PDF" });
-    const link = join(dirname(root), "named.pdf");
-    await symlink(join(root, "report.pdf"), link);
-    const [file] = unwrap(await walkEvidence(link)).files;
-    expect(file?.storedPath).toBe("named.pdf");
-    expect(file?.absolutePath).toBe(await realpath(join(root, "report.pdf")));
-  });
+  test.if(FILE_LINKS)(
+    "takes a file named through a link by the path of the file itself",
+    async () => {
+      const root = await evidenceFolder({ "report.pdf": "%PDF" });
+      const link = join(dirname(root), "named.pdf");
+      await symlink(join(root, "report.pdf"), link);
+      const [file] = unwrap(await walkEvidence(link)).files;
+      expect(file?.storedPath).toBe("named.pdf");
+      expect(file?.absolutePath).toBe(await realpath(join(root, "report.pdf")));
+    },
+  );
 
   test.if(POSIX)("counts a pipe as special and refuses one as the root", async () => {
     const root = await evidenceFolder({ "a.txt": "a" });

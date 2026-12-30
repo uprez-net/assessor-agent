@@ -84,12 +84,15 @@ export const initialValues = (fields: readonly FieldSpec[], given: FieldValues =
 /**
  * A form's fields split for display (#255): the first field and every required one stay in view;
  * the rest go under "More options" when there are at least two of them, so a short form is never
- * folded. Order is kept within each part.
+ * folded, nor is one whose switches list what they stand for: that is there to be read. Order is kept within each part.
  */
 export function splitFields(fields: readonly FieldSpec[]): {
   main: readonly FieldSpec[];
   more: readonly FieldSpec[];
 } {
+  if (fields.some((field) => field.kind === "toggle" && field.items !== undefined)) {
+    return { main: fields, more: [] };
+  }
   const kept = (field: FieldSpec, index: number) =>
     index === 0 || (field.kind === "text" && field.required === true);
   const more = fields.filter((field, index) => !kept(field, index));

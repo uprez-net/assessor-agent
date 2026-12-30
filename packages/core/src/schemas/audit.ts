@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { plaintextAtRest } from "#src/at-rest.ts";
 import { Base64Bytes } from "#src/base64.ts";
-import { ModelProvider } from "#src/constants.ts";
+import { Connector, ModelProvider } from "#src/constants.ts";
 import { aaError } from "#src/errors.ts";
 import {
   AuditEntryId,
   BlobId,
+  CollectionId,
   ControlDetailsId,
   DecisionId,
   EngagementId,
@@ -19,6 +20,11 @@ import { err, ok, type Result } from "#src/result.ts";
 import { AgentToolName, ProposalStatus } from "#src/schemas/agent.ts";
 import { AssessmentDegree, AssessmentOutcome, DecisionAction } from "#src/schemas/assessment.ts";
 import { EndpointProbedPayload, ModelCalledPayload } from "#src/schemas/audit-model-call.ts";
+import {
+  CollectionFinished,
+  CollectionStarted,
+  ConnectorConnected,
+} from "#src/schemas/connectors.ts";
 import { ControlDetailsField } from "#src/schemas/control-details.ts";
 import { ExportName } from "#src/schemas/controls-matrix.ts";
 import { RfiStatus } from "#src/schemas/fieldwork.ts";
@@ -191,6 +197,16 @@ export const AuditEvent = z.discriminatedUnion("action", [
   event("model.configured", z.strictObject({ config: ProviderConfig })),
   /** `aa model forget-key` (#128): a role's keychain API key is removed next. Never the key. */
   event("model.key_forgotten", z.strictObject({ role: ModelRole, provider: ModelProvider })),
+  /**
+   * Connectors (Amendment A8): the assessor's consent, its end, and each collection, recorded
+   * before its first request and again when it ends, so one that was cut off shows. A partial one
+   * stays marked until its source is collected again or the assessor accepts it. Never a key.
+   */
+  event("connector.connected", ConnectorConnected),
+  event("connector.disconnected", z.strictObject({ connector: Connector })),
+  event("connector.collection_started", CollectionStarted),
+  event("connector.collection_finished", CollectionFinished),
+  event("connector.partial_accepted", z.strictObject({ collectionId: CollectionId })),
   /**
    * `aa rules set` (P3-T5): which rule settings the assessor changed, by name. Never their values,
    * which are client text (document titles, interview questions).

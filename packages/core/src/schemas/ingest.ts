@@ -22,13 +22,20 @@ export type IngestSkipReason = z.infer<typeof IngestSkipReason>;
  * it was replaced by a link, a pipe or anything else that is not a regular file) and
  * `changed_while_reading` (it is no longer the file the walk found, or its bytes or size changed
  * while it was read), and the parse failures that describe the machine rather than the file
- * (`TRANSIENT_PARSE_FAILURES`). Running ingest again takes a file that was not stored.
+ * (`TRANSIENT_PARSE_FAILURES`). Three are only for a document a
+ * connector collects (Amendment A8): `holds_secret` (not plain text, so a secret in it could not be
+ * masked), `not_checked` (not all of its text could be read, so it could not be checked for one)
+ * and `in_git_lfs` (the repository holds only a pointer to it). Running ingest again takes a file
+ * that was not stored.
  */
 export const IngestFailure = z.enum([
   ...ParseFailure.options,
   "unreadable",
   "not_regular",
   "changed_while_reading",
+  "holds_secret",
+  "not_checked",
+  "in_git_lfs",
 ]);
 export type IngestFailure = z.infer<typeof IngestFailure>;
 

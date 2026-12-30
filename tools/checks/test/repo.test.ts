@@ -45,7 +45,11 @@ describe("cli", () => {
         mkdirSync(dirname(join(looped, path)), { recursive: true });
         writeFileSync(join(looped, path), text);
       }
-      symlinkSync(".", join(looped, "packages/core/src/loop"));
+      symlinkSync(
+        join(looped, "packages/core/src"),
+        join(looped, "packages/core/src/loop"),
+        "junction",
+      );
       const result = run("deps", looped);
       expect(result.exitCode).toBe(1);
       expect(result.stdout.toString()).toContain("[check/error] symlink loop:");

@@ -4,3 +4,4 @@ saveTextLockfile = true
 
 [test]
 root = "."
+preload = ["./packages/core/test/support/windows-setup.ts"]

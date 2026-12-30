@@ -90,11 +90,11 @@ export interface Taken {
   readonly parsed: Result<ParseOutput> | undefined;
 }
 
-const UNCHANGED: FileOutcome = { kind: "unchanged" };
-const STOPPED: FileOutcome = { kind: "stopped" };
-const notStored = (reason: IngestFailure): FileOutcome => ({ kind: "not_stored", reason });
+export const UNCHANGED: FileOutcome = { kind: "unchanged" };
+export const STOPPED: FileOutcome = { kind: "stopped" };
+export const notStored = (reason: IngestFailure): FileOutcome => ({ kind: "not_stored", reason });
 /** Whether the run has been stopped (Ctrl-C), read afresh after each wait. */
-const stopping = (ctx: IngestContext) => ctx.signal?.aborted === true;
+export const stopping = (ctx: IngestContext) => ctx.signal?.aborted === true;
 
 /**
  * Removes a copy that no row will name, and records `evidence.discarded` for it as the next run's

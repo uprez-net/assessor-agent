@@ -1,6 +1,5 @@
-import type { EngineRecord, RuleFinding, RuleSetting } from "@aa/core";
+import { type EngineRecord, maskSecrets, type RuleFinding, type RuleSetting } from "@aa/core";
 import { type Cell, type RuleOutput, type Table, tableOf } from "#src/rule.ts";
-import { maskSecrets } from "#src/sensitive.ts";
 
 /** What the Markdown and XLSX views share: the engine line and the findings table. */
 

@@ -60,19 +60,23 @@ export const afterIndexing = (report: IngestReport, indexed: Result<void>): Inge
   indexed.ok ? report : { ...report, notIndexed: indexed.error.code };
 
 /** What one ingest takes: the path and options of `aa ingest`, a stop signal and a progress sink. */
-export interface IngestRequest {
+export interface IngestRequest extends IngestSteps {
   readonly path: string;
   readonly label: Classification | undefined;
   readonly suppliedBy: string | undefined;
   readonly includeHidden: boolean;
+  /** `--parse-workers N`: files read and parsed at once (#270). */
+  readonly parseWorkers?: number | undefined;
+}
+
+/** What follows any ingest, an import's included: stopping, progress, and embedding or not. */
+export interface IngestSteps {
   readonly signal: AbortSignal;
   readonly onProgress: (done: number, total: number) => void;
   /** False for `--no-embed`: the new chunks are left for the first search to embed. */
   readonly embed: boolean;
   /** `--parallel N`: embedding calls at once. */
   readonly parallel?: number | undefined;
-  /** `--parse-workers N`: files read and parsed at once (#270). */
-  readonly parseWorkers?: number | undefined;
   /** Chunks embedded so far, of how many. */
   readonly onEmbedProgress?: ((done: number, total: number) => void) | undefined;
 }
@@ -110,9 +114,20 @@ export async function ingestInto(
     onProgress: ({ done, total }) => request.onProgress(done, total),
     parseWorkers: request.parseWorkers,
   });
-  if (!ingested.ok || request.signal.aborted) return ingested;
+  if (!ingested.ok) return ingested;
+  return indexAndEmbed(opened, deps, request, ingested.value);
+}
+
+/** Indexes and embeds what an ingest just stored; one that was stopped leaves both for later. */
+export async function indexAndEmbed(
+  opened: OpenEngagement,
+  deps: CommandDeps,
+  request: IngestSteps,
+  ingested: IngestReport,
+): Promise<Result<IngestReport>> {
+  if (request.signal.aborted) return ok(ingested);
   const indexed = await indexChunks(opened);
-  const report = afterIndexing(ingested.value, indexed);
+  const report = afterIndexing(ingested, indexed);
   if (request.signal.aborted) {
     if (!request.embed) return ok(report);
     const stopped = stoppedEmbedding(opened);

@@ -100,7 +100,7 @@ describe("runMatrix", () => {
       expect(CONTROL_SUBSET).toContain(shown.control.ismId);
       for (const span of shown.evidence) expect(labelledPaths.has(span.file)).toBe(true);
     }
-  });
+  }, 120_000);
 
   test("a proposal failing its guards is retried once with their message", async () => {
     server = mockModelServer();

@@ -1,5 +1,6 @@
 import { errorJson, map, ok } from "@aa/core";
 import type { Command } from "@commander-js/extra-typings";
+import { partialNotice } from "#src/connectors/partial.ts";
 import { DATA_DIR_HELP, dataRootFrom } from "#src/data-root.ts";
 import { loadManifest } from "#src/engagement/manifest.ts";
 import { renderLockText, renderUnlockText } from "#src/engagement/render.ts";
@@ -33,6 +34,8 @@ export function registerUnlockAndLock(program: Command, deps: CommandDeps): void
         return;
       }
       const { manifest, via, keychainError } = opened.value;
+      const partial = partialNotice(opened.value.log);
+      if (partial !== null) deps.warn(`aa: warning: ${partial}\n`);
       const closed = await closeEngagement(opened.value, "exit");
       const report = map(closed, (head) => ({
         engagementId: manifest.id,

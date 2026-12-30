@@ -91,6 +91,8 @@ export const EvidenceLibraryItem = z.strictObject({
   parseStatus: z.enum(["pending", "parsed", "failed", "needs_ocr"]),
   parseFailure: shortText.optional(),
   chunks: Count,
+  /** It came from an import that did not finish (Amendment A8). */
+  partial: z.literal(true).optional(),
 });
 export type EvidenceLibraryItem = z.infer<typeof EvidenceLibraryItem>;
 

@@ -14,7 +14,7 @@ import {
   terminalText,
 } from "@aa/core";
 import { z } from "zod";
-import { GITHUB, type GithubSites, guardedGet } from "#src/releases/fetch.ts";
+import { GITHUB, type GithubSites, releaseGet } from "#src/releases/sites.ts";
 
 /** The most the list of releases may weigh; thirty releases are about half a MiB. */
 const MAX_LIST_BYTES = 8 * MiB;
@@ -80,7 +80,7 @@ export function githubReleases(sites: GithubSites = GITHUB, silenceMs?: number):
     async list(signal) {
       const decoder = new TextDecoder();
       let text = "";
-      const fetched = await guardedGet({
+      const fetched = await releaseGet({
         url: `${sites.api}releases?per_page=${MAX_LISTED_RELEASES}`,
         maxBytes: MAX_LIST_BYTES,
         signal,
@@ -91,14 +91,16 @@ export function githubReleases(sites: GithubSites = GITHUB, silenceMs?: number):
       });
       return fetched.ok ? releasesOf(text + decoder.decode()) : fetched;
     },
-    download: ({ version, file, maxBytes, signal, write }) =>
-      guardedGet({
+    async download({ version, file, maxBytes, signal, write }) {
+      const fetched = await releaseGet({
         url: `${sites.files}v${encodeURIComponent(version)}/${encodeURIComponent(file)}`,
         maxBytes,
         signal,
         silenceMs,
         write,
         redirectTo: sites.storage,
-      }),
+      });
+      return fetched.ok ? ok(undefined) : fetched;
+    },
   };
 }

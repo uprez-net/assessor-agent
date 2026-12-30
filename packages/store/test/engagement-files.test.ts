@@ -64,17 +64,24 @@ describe("engagement.toml on disk", () => {
     expect(await readdir(engagement.root)).toEqual([]);
   });
 
-  test("shredding refuses a symlink or a folder and leaves the target alone", async () => {
-    const { dataRoot, engagement } = await paths();
-    const target = join(dataRoot, "elsewhere.txt");
-    await writeFile(target, "not ours");
-    await symlink(target, engagement.manifest);
-    expect(errorCode(await shredManifest(engagement))).toBe("INTERNAL_IO");
-    expect(await Bun.file(target).text()).toBe("not ours");
+  test("shredding refuses a folder", async () => {
+    const { engagement } = await paths();
     const folder = join(engagement.root, "a-folder");
     await mkdir(folder);
     expect(errorCode(await shredFile(folder))).toBe("INTERNAL_IO");
   });
+
+  test.skipIf(process.env.AA_NO_FILE_LINKS === "1")(
+    "shredding refuses a symlink and leaves the target alone",
+    async () => {
+      const { dataRoot, engagement } = await paths();
+      const target = join(dataRoot, "elsewhere.txt");
+      await writeFile(target, "not ours");
+      await symlink(target, engagement.manifest);
+      expect(errorCode(await shredManifest(engagement))).toBe("INTERNAL_IO");
+      expect(await Bun.file(target).text()).toBe("not ours");
+    },
+  );
 });
 
 describe("destruction records on disk", () => {

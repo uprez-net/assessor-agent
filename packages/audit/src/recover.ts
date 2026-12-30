@@ -2,8 +2,11 @@ import {
   type AuditEntry,
   AuditEvent,
   aaError,
+  type ConnectorState,
+  connectorsAfter,
   err,
   GENESIS_AUDIT_ACTION,
+  NO_CONNECTORS,
   ok,
   type ProviderConfig,
   type Result,
@@ -54,6 +57,8 @@ export interface LoadedChain {
   readonly recovery: Extract<AuditEvent, { action: typeof RESEALED_ACTION }> | null;
   /** The newest `model.configured` entry's config, or null when the log has none. */
   readonly modelConfig: ProviderConfig | null;
+  /** What the engagement is connected to, and its collections that did not finish. */
+  readonly connectors: ConnectorState;
   /**
    * The row digests of the last entry, when it is an `engagement.locked` that recorded them: the
    * last session closed cleanly, and the stored rows must still be what it recorded (issue #102).
@@ -167,5 +172,6 @@ export async function loadChain(
   const modelConfig = newestModelConfig(entries.value);
   const lockedRows = lockedRowsOf(entries.value);
   const state = { entries: rows.value.length, head };
-  return ok({ state, created, recovery, modelConfig, lockedRows });
+  const connectors = entries.value.reduce(connectorsAfter, NO_CONNECTORS);
+  return ok({ state, created, recovery, modelConfig, connectors, lockedRows });
 }

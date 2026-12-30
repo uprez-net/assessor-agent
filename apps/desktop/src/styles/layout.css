@@ -219,5 +219,30 @@
   height: 0.5rem;
 }
 progress {
-  accent-color: var(--info);
+  appearance: none;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--border);
+}
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+progress::-webkit-progress-value {
+  border-radius: 1rem;
+  background: var(--info);
+}
+/* Before the engine gives a count: a band that moves along the bar. */
+progress:indeterminate {
+  background: linear-gradient(var(--info), var(--info)) 0 0 / 30% 100% no-repeat var(--border);
+  animation: progress-moving 1.6s ease-in-out infinite alternate;
+}
+@keyframes progress-moving {
+  to {
+    background-position: 100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate {
+    animation: none;
+  }
 }

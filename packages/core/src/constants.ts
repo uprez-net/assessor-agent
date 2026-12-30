@@ -41,6 +41,10 @@ export const ModelProvider = z.enum([
 ]);
 export type ModelProvider = z.infer<typeof ModelProvider>;
 
+/** Where evidence can be collected from (Amendment A8; decision 0015), in the order they ship. */
+export const Connector = z.enum(["github", "vercel", "aws", "google-cloud", "azure"]);
+export type Connector = z.infer<typeof Connector>;
+
 /** `process.platform` and `process.arch` values of the six release targets. */
 export const Platform = z.enum(["linux", "darwin", "win32"]);
 export type Platform = z.infer<typeof Platform>;

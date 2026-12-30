@@ -182,10 +182,11 @@ describe("what may run beside what", () => {
         .get(lane)
         ?.map(({ id }) => id)
         .sort();
-    expect(ids("background")).toEqual(["gaps", "index-rebuild", "ingest", "map"]);
+    expect(ids("background")).toEqual(["gaps", "import", "index-rebuild", "ingest", "map"]);
     expect(ids("alone")).toEqual([
       "audit-export",
       "audit-verify",
+      "connections",
       "destroy",
       "export",
       "model-forget-key",

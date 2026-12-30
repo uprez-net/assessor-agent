@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { checkDeps } from "#src/checks/deps.ts";
 import { diskRepo } from "#src/repo.ts";
 import { cleanFiles } from "./support.ts";
@@ -22,7 +22,15 @@ describe("check:deps follows symlinks on disk", () => {
     }
     for (const [path, target] of Object.entries(links)) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
-      symlinkSync(target, join(root, path));
+      const link = join(root, path);
+      // A folder link needs no rights on Windows as a junction, which takes a full path.
+      if (process.platform !== "win32") symlinkSync(target, link);
+      else
+        symlinkSync(
+          resolve(dirname(link), target),
+          link,
+          target.endsWith(".ts") ? "file" : "junction",
+        );
     }
     return diskRepo(root);
   };
@@ -53,7 +61,9 @@ describe("check:deps follows symlinks on disk", () => {
     ]);
   });
 
-  test.each([['import "./audit.ts";\n'], ['import "./audit";\n'], ['import "./audit.js";\n']])(
+  test
+    .skipIf(process.env.AA_NO_FILE_LINKS === "1")
+    .each([['import "./audit.ts";\n'], ['import "./audit";\n'], ['import "./audit.js";\n']])(
     "refuses a symlinked file that leads to another workspace: %s",
     (code) => {
       const links = { "packages/ingest/src/audit.ts": "../../store/src/audit.ts" };
@@ -94,16 +104,21 @@ describe("check:deps follows symlinks on disk", () => {
     expect(() => checkDeps(repo)).toThrow("symlink loop: packages/ingest/src/loop leads back to");
   });
 
-  test("refuses an exports key whose target is a symlink out of the workspace", () => {
-    const manifest = JSON.parse(cleanFiles()["packages/ingest/package.json"] ?? "{}");
-    const exports = { ".": "./src/index.ts", "./zz": "./src/zz.ts" };
-    const files = {
-      "packages/ingest/package.json": JSON.stringify({ ...manifest, exports }),
-      "apps/cli/src/zz.ts": 'import { PACKAGE } from "@aa/ingest/zz";\n',
-    };
-    const links = { "packages/ingest/src/zz.ts": "../../store/src/index.ts" };
-    expect(findings(files, links)).toEqual(["packages/ingest/package.json deps/resolution-config"]);
-  });
+  test.skipIf(process.env.AA_NO_FILE_LINKS === "1")(
+    "refuses an exports key whose target is a symlink out of the workspace",
+    () => {
+      const manifest = JSON.parse(cleanFiles()["packages/ingest/package.json"] ?? "{}");
+      const exports = { ".": "./src/index.ts", "./zz": "./src/zz.ts" };
+      const files = {
+        "packages/ingest/package.json": JSON.stringify({ ...manifest, exports }),
+        "apps/cli/src/zz.ts": 'import { PACKAGE } from "@aa/ingest/zz";\n',
+      };
+      const links = { "packages/ingest/src/zz.ts": "../../store/src/index.ts" };
+      expect(findings(files, links)).toEqual([
+        "packages/ingest/package.json deps/resolution-config",
+      ]);
+    },
+  );
 
   test("allows a symlink that stays inside the package", () => {
     const files = { "packages/ingest/src/real/x.ts": "export {};\n" };

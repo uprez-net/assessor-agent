@@ -1,3 +1,4 @@
+import { WorkProgress } from "#src/kit/WorkPanel.tsx";
 import { useApp, useAppState } from "#src/shell/context.ts";
 import type { JobView } from "#src/state/app-state.ts";
 import { Button } from "#src/ui/button.tsx";
@@ -13,14 +14,7 @@ function Job({ job }: { job: JobView }) {
         {progress !== undefined && ` (${progress.done} of ${progress.total})`}
         {job.stopping && " · Stopping after the step in hand; what is already done is kept."}
       </span>
-      {progress !== undefined && progress.total > 0 && (
-        <progress
-          className="strip-progress"
-          max={progress.total}
-          value={progress.done}
-          aria-label={`Progress: ${job.title}`}
-        />
-      )}
+      <WorkProgress work={job} className="strip-progress" />
       {job.cancellable && !job.stopping && (
         <Button variant="destructive" size="sm" onClick={() => app.stop(job.id)}>
           Stop<span className="visually-hidden"> {job.title}</span>

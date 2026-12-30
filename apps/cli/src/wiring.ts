@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { bundledAssets } from "@aa/assets";
 import { CliCommand, isCompiledEntryPath, systemClock, systemTimer } from "@aa/core";
 import { bunKeyStore, sha256Digest } from "@aa/crypto";
+import { githubReader } from "@aa/llm";
 import { checkSandbox } from "#src/doctor/sandbox-check.ts";
 import { modelClient } from "#src/model/client.ts";
 import type { ProgramDeps } from "#src/program.ts";
@@ -70,6 +71,7 @@ export const productionDeps = (): ProgramDeps => ({
     interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
     show: async (props) => (await import("@aa/ui")).showShell(props),
   },
+  github: githubReader,
   updates: systemUpdateHost(process.env),
   guiChannel: {
     input: () => Bun.stdin.stream(),

@@ -111,7 +111,7 @@ const ingest: TuiAction = {
 };
 
 /** Shows the embedding step and its chunk count in the work panel, once it starts. */
-function embeddingProgress(context: ActionContext) {
+export function embeddingProgress(context: ActionContext) {
   let started = false;
   return (done: number, total: number) => {
     if (!started) context.work.stage("Embedding the chunks for search by meaning");

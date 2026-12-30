@@ -157,6 +157,20 @@ describe("the interactive app's screen", () => {
     expect(calls.invoke).toEqual([["models", {}]]);
   });
 
+  test("a switch shows what it stands for, a page at a time", async () => {
+    const { terminal, store } = await shown();
+    const items = Array.from({ length: 9 }, (_, n) => `docs/file-${n}.md`);
+    const fields = [{ kind: "toggle", name: "docs", label: "docs/ (9)", items }] as const;
+    void store.ask({ kind: "form", title: "Documents", fields });
+    await Bun.sleep(20);
+    expect(terminal.lastFrame()).toContain("1 to 6 of 9");
+    expect(terminal.lastFrame()).toContain("docs/file-5.md");
+    expect(terminal.lastFrame()).not.toContain("docs/file-6.md");
+    await terminal.type(KEYS.pageDown);
+    expect(terminal.lastFrame()).toContain("4 to 9 of 9");
+    expect(terminal.lastFrame()).toContain("docs/file-8.md");
+  });
+
   test("a dialog takes the keys until it is answered", async () => {
     const { terminal, store, calls } = await shown();
     const answer = store.ask({

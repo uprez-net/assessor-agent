@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fsp from "node:fs/promises";
 import { join } from "node:path";
-import { aaError, DestroyReport, err, type KeyStorePort, UnlockReport } from "@aa/core";
-import { auditKeyPinEntryName, kekEntryName } from "@aa/crypto";
+import {
+  aaError,
+  Connector,
+  DestroyReport,
+  err,
+  type KeyStorePort,
+  memoryKeyStore,
+  UnlockReport,
+} from "@aa/core";
+import { auditKeyPinEntryName, connectorKeyEntryName, kekEntryName } from "@aa/crypto";
 import {
   created,
   failing,
@@ -103,6 +111,76 @@ describe("aa destroy past its point of no return", () => {
     expect(await engagementFolders(world.dataRoot)).toEqual([]);
     expect((await destroy({ env: {} })).code).toBe(0);
     await gone();
+  });
+
+  test("every connector's key goes too, and a re-run deletes one that was stuck", async () => {
+    const { world, id, destroy, gone } = await created();
+    const names = Connector.options.map((connector) => connectorKeyEntryName(id, connector));
+    for (const name of names) await world.keyStore.set(name, "PLANTED-key");
+    const stuck: KeyStorePort = {
+      ...world.keyStore,
+      delete: (name) =>
+        name === names.at(-1)
+          ? Promise.resolve(err(aaError("INTERNAL_UNEXPECTED", "synthetic failure")))
+          : world.keyStore.delete(name),
+    };
+    const stopped = await destroy({ keyStore: stuck });
+    expect(stopped.code).toBe(3);
+    expect(stopped.stdout).toContain(UNFINISHED);
+    const again = DestroyReport.parse(JSON.parse((await destroy({ env: {} })).stdout));
+    expect(again).toMatchObject({ connectorKeysRemoved: ["azure"], connectorsUnsure: true });
+    for (const name of names) {
+      expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
+    }
+    await gone();
+  });
+
+  test("a folder that cannot be removed does not keep a connector's key", async () => {
+    const engagement = await created();
+    const { world, id } = engagement;
+    const name = connectorKeyEntryName(id, "github");
+    await world.keyStore.set(name, "PLANTED-key");
+    expect((await stoppedAfterOverwrite(engagement)).code).toBe(3);
+    expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
+  });
+
+  test("a re-run tries the connectors' keys even when the KEK's delete fails or one throws", async () => {
+    const engagement = await created();
+    const { world, id, destroy } = engagement;
+    await stoppedAfterOverwrite(engagement);
+    const name = connectorKeyEntryName(id, "vercel");
+    await world.keyStore.set(name, "PLANTED-key");
+    const faulty: KeyStorePort = {
+      ...world.keyStore,
+      delete: (entry) => {
+        if (entry === kekEntryName(id)) {
+          return Promise.resolve(err(aaError("INTERNAL_UNEXPECTED", "synthetic failure")));
+        }
+        return entry === connectorKeyEntryName(id, "github")
+          ? Promise.reject(new Error("synthetic throw"))
+          : world.keyStore.delete(entry);
+      },
+    };
+    const stopped = await destroy({ env: {}, keyStore: faulty });
+    expect(stopped.stdout).toContain(UNFINISHED);
+    expect(await world.keyStore.get(name)).toEqual({ ok: true, value: null });
+  });
+
+  test("it names the keys it removed, and says when the keychain could not be reached", async () => {
+    const asText = async (keyStore?: KeyStorePort) => {
+      const { world, id } = await created();
+      await world.keyStore.set(connectorKeyEntryName(id, "github"), "PLANTED-key");
+      const args = ["destroy", "--engagement", id, "--yes"];
+      const run = await world.run(args, keyStore === undefined ? {} : { keyStore });
+      expect(run.code).toBe(0);
+      return run.stdout;
+    };
+    const removed = await asText();
+    expect(removed).toContain("the keys for github");
+    expect(removed).toContain("revoke it there too");
+    expect(removed).not.toContain("could not tell");
+    const locked = await asText(memoryKeyStore({ available: false }));
+    expect(locked).toContain("could not tell whether every connector's key is gone");
   });
 
   test("a re-run checks the kept record against the pinned key or --public-key", async () => {

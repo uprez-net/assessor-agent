@@ -8,16 +8,24 @@ import {
   type AaError,
   type AaErrorCode,
   aaError,
+  andThen,
+  Connector,
   type DestroyReport,
   type DestructionRecord,
   EngagementId,
   err,
+  fromPromise,
   isKeychainUnavailable,
   type KeyStorePort,
   ok,
   type Result,
 } from "@aa/core";
-import { type AuditSigner, auditKeyPinEntryName, kekEntryName } from "@aa/crypto";
+import {
+  type AuditSigner,
+  auditKeyPinEntryName,
+  connectorKeyEntryName,
+  kekEntryName,
+} from "@aa/crypto";
 import {
   destructionRecordPath,
   type EngagementPaths,
@@ -128,22 +136,52 @@ async function keepRecord(
 const eraseKek = async (id: EngagementId, keyStore: KeyStorePort): Promise<Result<void>> =>
   keychainDone(await keyStore.delete(kekEntryName(id)));
 
+type ConnectorKeysErased = Pick<DestroyReport, "connectorKeysRemoved" | "connectorsUnsure">;
+
 /**
- * Everything after the point of no return, each step safe to repeat, so a re-run finishes what
- * a failure or a crash left: the manifest set aside (and one still at its usual name), the
- * folder, and last the pinned public key, which a re-run checks the record against.
+ * Deletes every connector's key from the OS keychain (Amendment A8), trying each one even after
+ * another failed. Unlike the KEK, such a key still opens the client's system, so a keychain that
+ * could not be reached is told apart from one that held no key.
+ */
+async function eraseConnectorKeys(
+  id: EngagementId,
+  keyStore: KeyStorePort,
+): Promise<Result<ConnectorKeysErased>> {
+  const connectorKeysRemoved: Connector[] = [];
+  let connectorsUnsure = false;
+  let failure: Result<never> | undefined;
+  for (const connector of Connector.options) {
+    const deleting = keyStore.delete(connectorKeyEntryName(id, connector));
+    const deleted = andThen(await fromPromise(deleting), (result) => result);
+    if (deleted.ok) {
+      if (deleted.value) connectorKeysRemoved.push(connector);
+    } else if (isKeychainUnavailable(deleted.error)) connectorsUnsure = true;
+    else failure = deleted;
+  }
+  return failure ?? ok({ connectorKeysRemoved, connectorsUnsure });
+}
+
+/**
+ * Everything after the point of no return but erasing the KEK, whose result is `kek` and without
+ * which the manifest is not shredded. Each step is safe to repeat, so a re-run finishes what
+ * a failure or a crash left: the connectors' keys, whatever fails after them; the manifest set
+ * aside (and one still at its usual name); the folder; and last the pinned public key, which a
+ * re-run checks the record against.
  */
 async function finishErase(
   id: EngagementId,
   paths: EngagementPaths,
+  kek: Result<void>,
   deps: EngagementDeps,
-): Promise<Result<void>> {
-  const shredded = await shredManifest(paths);
+): Promise<Result<ConnectorKeysErased>> {
+  const connectors = await eraseConnectorKeys(id, deps.keyStore);
+  const shredded = kek.ok ? await shredManifest(paths) : kek;
   const removed = shredded.ok ? await removeEngagementFolder(paths) : shredded;
-  const unpinned = removed.ok
+  const disconnected = removed.ok ? connectors : removed;
+  const unpinned = disconnected.ok
     ? keychainDone(await deps.keyStore.delete(auditKeyPinEntryName(id)))
-    : removed;
-  return unpinned.ok ? unpinned : err(unfinished(unpinned.error));
+    : disconnected;
+  return unpinned.ok ? connectors : err(unfinished(unpinned.error));
 }
 
 /**
@@ -206,10 +244,10 @@ async function finishEarlierDestroy(
   if (!record.ok) return record;
   // The KEK again: the earlier run may have stopped before or while erasing it.
   const kek = await eraseKek(id.data, deps.keyStore);
-  const finished = kek.ok
-    ? await finishErase(id.data, paths.value, deps)
-    : err(unfinished(kek.error));
-  return finished.ok ? ok({ recordPath: recordPath.value, record: record.value }) : finished;
+  const finished = await finishErase(id.data, paths.value, kek, deps);
+  if (!finished.ok) return finished;
+  const report = { recordPath: recordPath.value, record: record.value, ...finished.value };
+  return ok({ ...report, connectorsUnsure: true });
 }
 
 /**
@@ -238,10 +276,10 @@ async function destroyUnlocked(
     if (!withdrawn.ok) return err(notWithdrawn(setAside.error));
     return kek.ok ? err(notSetAside(setAside.error)) : setAside;
   }
-  const finished = await finishErase(manifest.id, paths, deps);
+  const finished = await finishErase(manifest.id, paths, kek, deps);
   if (!finished.ok) return finished;
   if (record.auditStatus !== "intact") deps.warn(auditWarning(record.auditStatus));
-  return ok({ recordPath: recordPath.value, record });
+  return ok({ recordPath: recordPath.value, record, ...finished.value });
 }
 
 /**

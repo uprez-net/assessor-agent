@@ -1,5 +1,6 @@
 import type { TuiAction } from "#src/tui/action.ts";
 import { ANALYSIS_ACTIONS } from "#src/tui/actions/analysis.ts";
+import { CONNECTOR_ACTIONS } from "#src/tui/actions/connectors.ts";
 import { CONTROLS_ACTIONS } from "#src/tui/actions/controls.ts";
 import { EVIDENCE_ACTIONS } from "#src/tui/actions/evidence.ts";
 import { MEMORY_ACTIONS } from "#src/tui/actions/memory.ts";
@@ -14,6 +15,7 @@ import { UPDATE_ACTION } from "#src/tui/actions/update.ts";
 export const TUI_ACTIONS: readonly TuiAction[] = [
   ...ANALYSIS_ACTIONS,
   ...EVIDENCE_ACTIONS,
+  ...CONNECTOR_ACTIONS,
   ...MODEL_ACTIONS,
   ...RFI_ACTIONS,
   ...MEMORY_ACTIONS,
