@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import type { CloudScope } from "#src/connectors/cloud/types.ts";
 import { vercelReader } from "#src/connectors/vercel/reader.ts";
-import { type Asked, linesOf, NOW, optionsFor, provider, textOf, unwrapped } from "./support.ts";
+import {
+  type Asked,
+  linesOf,
+  NOW,
+  optionsFor,
+  provider,
+  RANGE,
+  textOf,
+  unwrapped,
+} from "./support.ts";
 
 /** Recorded in shape, synthetic in content: no live account is ever asked (Amendment A8). */
 const KEY = "vcp_SYNTHETIC0123456789";
@@ -44,7 +53,7 @@ const REPLIES: Record<string, (asked: Asked) => unknown> = {
       user: { username: "ana" },
     }))
       .toSorted((a, b) => b.createdAt - a.createdAt)
-      .filter(({ createdAt }) => createdAt < Number(url.searchParams.get("until")))
+      .filter(({ createdAt }) => createdAt < Date.parse(url.searchParams.get("until") ?? ""))
       .slice(0, 100),
   }),
   "/v1/drains": () => ({
@@ -126,6 +135,16 @@ describe("the Vercel reader", () => {
     expect(text).not.toContain("cut off");
   });
 
+  test("the activity log is asked for by ISO times, as Vercel's command line does", async () => {
+    const requests = play();
+    await textOf(reader(), "logging/activity.txt", TEAM);
+    const [first, second] = requests.map(({ url }) => url.searchParams);
+    expect(first?.get("since")).toBe("2026-01-01T00:00:00Z");
+    expect(first?.get("until")).toBe("2026-01-31T00:00:00Z");
+    // The next page goes on from the oldest event's own millisecond, 900.
+    expect(second?.get("until")).toBe("1970-01-01T00:00:00.901Z");
+  });
+
   test("a page that only repeats the last is not asked for for ever", async () => {
     const same = Array.from({ length: 100 }, (_, n) => ({ id: `e${n}`, createdAt: 5, type: "x" }));
     const requests = play({ "/v3/events": () => ({ events: same }) });
@@ -176,6 +195,57 @@ describe("the Vercel reader", () => {
     const body = JSON.parse(requests[0]?.body ?? "");
     expect(body.timeRange.start).toBe("2026-01-01T00:00:00Z");
     expect(body.scope).toEqual({ ownerId: "team_1" });
+  });
+
+  test("runtime logs are asked over shorter ranges while Vercel refuses the range", async () => {
+    const dayBack = NOW.subtract({ hours: 24 }).epochMilliseconds;
+    const refusal = { error: { message: "time range is outside retention" } };
+    const requests = provider(({ body }) =>
+      Date.parse(JSON.parse(body).timeRange.start) < dayBack
+        ? Response.json(refusal, { status: 400 })
+        : Response.json({ events: [logLine(0)], pagination: { hasMore: false } }),
+    );
+    const text = await textOf(reader(), "logging/runtime-logs.txt", TEAM);
+    expect(linesOf(text)).toEqual([expect.stringContaining("failed 0")]);
+    expect(text).toContain("Time range asked for: 2026-01-30T00:00:00Z to 2026-01-31T00:00:00Z");
+    const starts = requests.map(({ body }) => JSON.parse(body).timeRange.start);
+    expect(starts).toEqual([
+      "2026-01-01T00:00:00Z",
+      "2026-01-28T00:00:00Z",
+      "2026-01-30T00:00:00Z",
+    ]);
+    expect(text).not.toContain("outside retention");
+  });
+
+  test("runtime logs that Vercel refuses at every range say why they are left out", async () => {
+    const requests = provider(() => new Response("{}", { status: 400 }));
+    const read = reader().reads.find(({ path }) => path === "logging/runtime-logs.txt");
+    if (read === undefined) throw new Error("no runtime logs");
+    const refused = await reader().document(read, TEAM, RANGE);
+    expect(refused.ok ? "" : refused.error.message).toContain("did not take the time range");
+    expect(requests).toHaveLength(4);
+  });
+
+  test("access groups are not asked for on a plan that does not have them", async () => {
+    const requests = play({ "/v1/access-groups": () => ({ accessGroups: [{ name: "ops" }] }) });
+    const hobby = { ...TEAM, values: { teamId: "team_1", plan: "hobby" } };
+    const text = await textOf(reader(), "identity/access-groups.txt", hobby);
+    expect(text).toContain("Access groups are a feature of Vercel's Enterprise plan");
+    expect(text).toContain("this team is on hobby");
+    expect(requests).toHaveLength(0);
+    const enterprise = { ...TEAM, values: { teamId: "team_1", plan: "enterprise" } };
+    const listed = await textOf(reader(), "identity/access-groups.txt", enterprise);
+    expect(linesOf(listed)[0]).toStartWith("name: ops");
+    expect(requests.every(({ url }) => !url.searchParams.has("plan"))).toBe(true);
+  });
+
+  test("the team's plan goes with its scopes, and is never sent", async () => {
+    const requests = play({
+      "/v2/teams/team_1": () => ({ id: "team_1", slug: "synthetic", billing: { plan: "hobby" } }),
+    });
+    const { scopes } = unwrapped(await reader().scopes());
+    expect(scopes[0]?.values).toEqual({ teamId: "team_1", plan: "hobby" });
+    expect(requests.every(({ url }) => !url.search.includes("hobby"))).toBe(true);
   });
 
   test.each([402, 403])("runtime logs that may not be read (%p) are refused", async (status) => {

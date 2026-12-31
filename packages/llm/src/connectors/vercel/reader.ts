@@ -14,6 +14,8 @@ const WHOLE_ACCOUNT = aaError(
 interface Team {
   readonly id: string;
   readonly slug: string;
+  /** Its plan, such as `pro`, which says what Vercel offers it. */
+  readonly plan: string | undefined;
 }
 
 /** Reads one or more Vercel teams, through the calls of `VERCEL_CALLS` and no others. */
@@ -28,7 +30,11 @@ export function vercelReader({ key, signal }: CloudReaderOptions): CloudReader {
     for (const id of new Set(ids)) {
       const team = await ask("team", { teamId: id });
       if (!team.ok) return team;
-      named.push({ id, slug: textAt(team.value, "slug") ?? id });
+      named.push({
+        id,
+        slug: textAt(team.value, "slug") ?? id,
+        plan: textAt(team.value, "billing.plan"),
+      });
     }
     return ok(named);
   };
@@ -43,9 +49,11 @@ export function vercelReader({ key, signal }: CloudReaderOptions): CloudReader {
       if (!named.ok) return named;
       const scopes: CloudScope[] = [];
       let cut = false;
-      for (const { id, slug } of named.value) {
+      for (const { id, slug, plan } of named.value) {
         const source = `vercel.com/${slug}`;
-        const values = { teamId: id };
+        // The plan is not sent: it says which reads Vercel offers, and only their values are sent.
+        const values: Record<string, string> =
+          plan === undefined ? { teamId: id } : { teamId: id, plan };
         scopes.push({ label: `${slug}, every project`, source, values });
         const projects = await listAll(ask, VERCEL_PROJECTS, values);
         if (!projects.ok) return projects;

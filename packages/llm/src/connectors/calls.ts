@@ -37,6 +37,15 @@ export type Refusal = "key" | "access" | "limit" | "not-set" | undefined;
 /** What it means when a refusal only says that a setting was never made. */
 export const NOT_SET = aaError("USER_NOT_FOUND", "This is not set");
 
+/**
+ * What it means when a log's provider refuses the time range asked for, as one that keeps its log
+ * for a while only does for a range that starts before what it kept.
+ */
+export const RANGE_REFUSED = aaError(
+  "INTERNAL_CONNECTOR_FAILED",
+  "The provider did not take the time range asked for (status 400)",
+);
+
 /** Everything one connector may ask of one https origin of its provider, by name. */
 export interface ConnectorTable<Name extends string = string> {
   /** The provider's name, as shown to the assessor. */

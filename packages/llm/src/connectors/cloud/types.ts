@@ -64,8 +64,17 @@ export interface CloudRead<Call extends string = string> extends Listing<Call> {
   readonly category: CloudCategory;
   /** True for a log, which is asked for by time. */
   readonly ranged?: true;
-  /** For a log the provider keeps for a while only: how many days back it is asked for at most. */
-  readonly keptDays?: number;
+  /**
+   * For a log the provider keeps for a while only, for a time that depends on the plan: how many
+   * hours back it is asked for at most, longest first. When the provider refuses the range, the
+   * next shorter one is asked for.
+   */
+  readonly keptHours?: readonly number[];
+  /**
+   * Why the provider does not offer this read to the scope, such as a feature of a higher plan; the
+   * document then says so, and nothing is asked.
+   */
+  readonly notOffered?: (at: ReadAt) => string | undefined;
   /**
    * For a log of what an application did, which can hold personal data (decision 0016): the name
    * of its own switch in the import form, off until the assessor turns it on.
