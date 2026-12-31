@@ -18,7 +18,7 @@ import {
   connectorProxy,
 } from "@aa/llm";
 import type { IngestSteps } from "#src/commands/ingest.ts";
-import { type CloudChoice, cloudPlan } from "#src/connectors/cloud-plan.ts";
+import { type CloudChoice, cloudPlan, NOT_READ } from "#src/connectors/cloud-plan.ts";
 import { collectDocuments } from "#src/connectors/collect.ts";
 import { renderImportText } from "#src/connectors/render.ts";
 import { signIn } from "#src/connectors/sign-in.ts";
@@ -47,7 +47,7 @@ const SCOPE_WORDS: Readonly<Record<CloudConnector, { which: string; listing: str
 
 const CATEGORY_NAMES: Readonly<Record<CloudCategory, string>> = {
   identity: "Who has access",
-  logging: "Logs",
+  logging: "Logs and log settings",
   network: "Network",
   data: "Data stores and backups",
   compute: "Applications and machines",
@@ -97,10 +97,17 @@ async function chooseScope(
   return scope === undefined ? err(NOT_LISTED) : ok(scope);
 }
 
-/** A switch for each category, with everything it reads, and how far back the logs go. */
+/** True for a read that is chosen in the form's `value`: by its own switch, or its category's. */
+const isChosen = (read: CloudRead, value: FieldValues) =>
+  value[read.ownSwitch ?? read.category] === true;
+
+/**
+ * A switch for each category, with everything it reads, one of its own for a log that can hold
+ * personal data (decision 0016), off until turned on, and how far back the logs go.
+ */
 function fieldsFor(reads: readonly CloudRead[], before: FieldValues | undefined): FieldSpec[] {
   const switches = CloudCategory.options.flatMap((category): FieldSpec[] => {
-    const own = reads.filter((read) => read.category === category);
+    const own = reads.filter((read) => read.category === category && read.ownSwitch === undefined);
     if (own.length === 0) return [];
     const count = `${own.length} ${own.length === 1 ? "document" : "documents"}`;
     return [
@@ -113,9 +120,16 @@ function fieldsFor(reads: readonly CloudRead[], before: FieldValues | undefined)
       },
     ];
   });
+  const personal = reads.flatMap(({ ownSwitch, title }): FieldSpec[] => {
+    if (ownSwitch === undefined) return [];
+    const hint = "can hold personal data; off unless you turn it on";
+    const initial = before?.[ownSwitch] === true;
+    return [{ kind: "toggle", name: ownSwitch, label: title, hint, initial }];
+  });
   const days = before?.[DAYS];
   return [
     ...switches,
+    ...personal,
     {
       kind: "select",
       name: DAYS,
@@ -135,12 +149,13 @@ interface Chosen {
 /** What to read, chosen by category; asked again when nothing is. */
 async function chooseReads(
   { store }: ActionContext,
+  connector: CloudConnector,
   scope: CloudScope,
   reads: readonly CloudRead[],
   proxy: string | undefined,
 ): Promise<Result<Chosen>> {
   const through = proxy === undefined ? "" : ` The answers pass through ${proxy}.`;
-  const message = `Each line below becomes one text document, with only the settings and log fields it names. Values of secrets and variables are never kept.${through}`;
+  const message = `Each line below becomes one text document, with only the settings and log fields it names. Values of secrets and variables are never kept. ${NOT_READ[connector]}${through}`;
   let before: FieldValues | undefined;
   for (;;) {
     const filled = await store.ask({
@@ -152,7 +167,7 @@ async function chooseReads(
     });
     if (!filled.ok || typeof filled.value !== "object") return err(CANCELLED);
     const { value } = filled;
-    const chosen = reads.filter(({ category }) => value[category] === true);
+    const chosen = reads.filter((read) => isChosen(read, value));
     const range = RANGES.find((offered) => offered.value === value[DAYS]);
     if (chosen.length > 0) return ok({ reads: chosen, days: Number(range?.value ?? DEFAULT_DAYS) });
     before = value;
@@ -196,7 +211,7 @@ export async function importFromCloud(
   const { account, reader, scopes } = signedIn.value;
   const scope = await chooseScope(context, connector, scopes);
   if (!scope.ok) return stop(scope.error);
-  const chosen = await chooseReads(context, scope.value, reader.reads, proxy);
+  const chosen = await chooseReads(context, connector, scope.value, reader.reads, proxy);
   if (!chosen.ok) return stop(chosen.error);
   work.stage("Reading, checking and encrypting each document");
   const to = deps.clock.now();

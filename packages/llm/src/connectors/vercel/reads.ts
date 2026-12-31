@@ -16,6 +16,24 @@ const between = ({ from, to }: ReadAt): CallValues => ({
 });
 const older = token("pagination.next", "until");
 
+/** The next page of runtime logs, while Vercel says it has more. */
+const laterLogs = (reply: unknown): CallValues | undefined => {
+  const cursor = textAt(reply, "pagination.nextCursor");
+  return found(reply, "pagination.hasMore")[0] === true && cursor !== undefined
+    ? { cursor }
+    : undefined;
+};
+/** What a runtime-log query is about: the team, or the one project picked, and the time range. */
+const logQuery = (at: ReadAt): CallValues => ({
+  teamId: at.scope.teamId,
+  scope: {
+    ownerId: at.scope.teamId,
+    ...(at.scope.projectId !== undefined && { projectIds: [at.scope.projectId] }),
+  },
+  timeRange: { start: at.from.toString(), end: at.to.toString() },
+  limit: 100,
+});
+
 /**
  * The activity log gives no page token: the next page is what came up to the oldest event's own
  * millisecond, since others may share it. The engine drops those seen before, by their id.
@@ -111,9 +129,35 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
     ],
   },
   {
-    path: "logging/drains.txt",
-    title: "Drains that send logs elsewhere",
+    path: "logging/runtime-logs.txt",
+    title: "Runtime logs of the applications",
     category: "logging",
+    ranged: true,
+    keptDays: 30,
+    ownSwitch: "runtimeLogs",
+    note: "Vercel keeps runtime logs for 1 hour on Hobby, 1 day on Pro, 3 days on Enterprise and 30 days with Observability Plus; older lines were not there to read. Messages are as the application wrote them, with values that look like secrets masked. No address or browser of a visitor is asked for.",
+    empty: "Vercel kept no runtime log lines for this time range.",
+    call: "runtimeLogs",
+    values: logQuery,
+    list: "events",
+    next: laterLogs,
+    fields: [
+      "time=timestamp@ms",
+      "project=projectId",
+      "deployment=deploymentId",
+      "environment",
+      "source",
+      "level",
+      "method=requestMethod",
+      "path=requestPath",
+      "message",
+    ],
+  },
+  {
+    path: "logging/drains.txt",
+    title: "Drains that send logs elsewhere (settings, not log lines)",
+    category: "logging",
+    empty: "No drains are set up.",
     call: "drains",
     values: (at) => ({ ...team(at), ...project(at, "projectId") }),
     list: "drains",

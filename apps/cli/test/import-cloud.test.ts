@@ -29,6 +29,12 @@ const READS = [
   read("identity/roles.txt", "Roles"),
   read("logging/changes.txt", "Changes", { category: "logging", ranged: true }),
 ];
+/** A log of what an application did, which can hold personal data (decision 0016). */
+const RUNTIME = read("logging/runtime.txt", "Runtime logs", {
+  category: "logging",
+  ranged: true,
+  ownSwitch: "runtimeLogs",
+});
 
 let server: MockModelServer;
 let world: World;
@@ -47,6 +53,7 @@ beforeEach(async () => {
     "identity/users.txt": "name: ana",
     "identity/roles.txt": "name: reader",
     "logging/changes.txt": `event: PutKey ${LEAKED}`,
+    "logging/runtime.txt": `message: signed in with ${LEAKED}`,
   };
   calls = [];
   ranges = [];
@@ -60,7 +67,7 @@ afterEach(async () => {
 });
 
 const cloud = (connector: CloudConnector): CloudReader => ({
-  reads: READS,
+  reads: [...READS, RUNTIME],
   account: async () => {
     calls.push(`${connector} account`);
     return accounts.shift() ?? ok("000000000000");
@@ -128,10 +135,13 @@ describe("importing from a cloud provider", () => {
       if (dialog.kind !== "form") throw new Error("expected a form");
       expect(dialog.fields).toMatchObject([
         { kind: "toggle", label: "Who has access (2 documents)", items: ["Users", "Roles"] },
-        { kind: "toggle", label: "Logs (1 document)", items: ["Changes"] },
+        { kind: "toggle", label: "Logs and log settings (1 document)", items: ["Changes"] },
+        { kind: "toggle", name: "runtimeLogs", label: "Runtime logs", initial: false },
         { kind: "select", label: "Logs from", initial: "30" },
       ]);
+      expect(dialog.message).toContain("Not read: other Regions");
     });
+    expect(calls).not.toContain("logging/runtime.txt");
     expect(said).toContain(`Imported from AWS: ${SOURCE} at 20`);
     expect(said).toContain("1 value that looks like a secret was masked");
     expect(unwrap(await world.keyStore.get(connectorKeyEntryName(id, "aws")))).toBe(KEY);
@@ -162,9 +172,21 @@ describe("importing from a cloud provider", () => {
       });
       if (again.kind !== "form") throw new Error("expected a form");
       expect(again.message).toStartWith("Choose at least one");
-      expect(again.fields[2]).toMatchObject({ initial: "7" });
+      expect(again.fields[3]).toMatchObject({ initial: "7" });
     });
     expect(calls).toEqual(["aws account", "logging/changes.txt"]);
+  });
+
+  test("a log that can hold personal data is read only when its own switch is on", async () => {
+    const said = await inApp(async (a) => {
+      await connect(a);
+      await choose(a, { identity: false, logging: false, runtimeLogs: true, days: "7" });
+    });
+    expect(calls).toEqual(["aws account", "logging/runtime.txt"]);
+    expect(said).toContain("1 value that looks like a secret was masked");
+    const files = await storedEvidence(world, id);
+    expect(files.map(({ path }) => path)).toContain(`${SOURCE}/logging/runtime.txt`);
+    expect(JSON.stringify(files)).not.toContain(LEAKED);
   });
 
   test("a document the key may not read is left out, and the rest are kept", async () => {

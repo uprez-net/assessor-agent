@@ -105,6 +105,9 @@ for that.
   makes only reads, but it cannot see what else most keys may do. Disconnect it when you finish, and
   ask the client to revoke it. Vercel tokens cannot be read-only: use one made by a member with a
   Viewer role, limited to the team in scope.
+- **Turn on Vercel runtime logs only when you need them, and only if the client agrees.** They are
+  what the applications wrote, so they can hold personal data even though visitors' addresses are not
+  asked for and secrets are masked by pattern. Choose the shortest time range that covers the control.
 - **An import shows what the provider said at that time, with the fields it names.** It is not proof
   that a control works, and its record says what was not read.
 

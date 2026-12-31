@@ -4,8 +4,8 @@ import { type AaError, aaError, err, ok, type Result } from "@aa/core";
 export interface PostedRead {
   /** Sent as a web form; JSON otherwise. */
   readonly form?: true;
-  /** What every such body says, such as the operation. */
-  readonly fixed?: Readonly<Record<string, string>>;
+  /** What every such body says, such as the operation or the one list of fields asked for. */
+  readonly fixed?: Readonly<Record<string, string | readonly string[]>>;
   /** What else the caller may give. */
   readonly values?: readonly string[];
 }
