@@ -64,6 +64,17 @@ export interface CloudRead<Call extends string = string> extends Listing<Call> {
   readonly category: CloudCategory;
   /** True for a log, which is asked for by time. */
   readonly ranged?: true;
+  /** For a log the provider keeps for a while only: how many days back it is asked for at most. */
+  readonly keptDays?: number;
+  /**
+   * For a log of what an application did, which can hold personal data (decision 0016): the name
+   * of its own switch in the import form, off until the assessor turns it on.
+   */
+  readonly ownSwitch?: string;
+  /** Said in the document's head, such as how long the provider keeps it. */
+  readonly note?: string;
+  /** Said in place of lines when the provider listed nothing; a general line when not given. */
+  readonly empty?: string;
   readonly each?: readonly Parent<Call>[];
   /** The only fields kept; anything else in the reply is dropped as it is read. */
   readonly fields: readonly string[];

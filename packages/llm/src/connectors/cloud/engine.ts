@@ -197,6 +197,13 @@ export interface DocumentHead {
   readonly source: string;
 }
 
+/** `at`, starting no earlier than the provider keeps the read's log. */
+function keptRange(read: CloudRead, at: ReadAt): ReadAt {
+  if (read.keptDays === undefined) return at;
+  const kept = at.to.subtract({ hours: 24 * read.keptDays });
+  return Temporal.Instant.compare(at.from, kept) < 0 ? { ...at, from: kept } : at;
+}
+
 /**
  * One document: what was asked, which fields were kept, then a line for each item. The same
  * settings give the same bytes, so an import that finds nothing new stores nothing new.
@@ -204,9 +211,10 @@ export interface DocumentHead {
 export async function cloudDocument(
   ask: Ask,
   read: CloudRead,
-  at: ReadAt,
+  asked: ReadAt,
   { provider, source }: DocumentHead,
 ): Promise<Result<CloudDocument>> {
+  const at = keptRange(read, asked);
   const lines = new Lines();
   const listed = await listInto(lines, ask, read, at);
   if (!listed.ok) {
@@ -219,10 +227,11 @@ export async function cloudDocument(
     `Source: ${source}`,
     `Read with: ${[...(read.each ?? []), read].map(({ call }) => call).join(", then ")}`,
     ...(read.ranged === true ? [`Time range asked for: ${at.from} to ${at.to}`] : []),
+    ...(read.note === undefined ? [] : [read.note]),
     `Fields kept, left out of a line where the provider gave none: ${fields}`,
     `Lines: ${lines.lines.length}${lines.cut ? ", cut off here: the provider has more" : ""}`,
     "",
-    ...(lines.lines.length === 0 ? ["The provider listed nothing."] : lines.lines),
+    ...(lines.lines.length === 0 ? [read.empty ?? "The provider listed nothing."] : lines.lines),
     "",
   ].join("\n");
   return ok({ bytes: new TextEncoder().encode(text), cut: lines.cut });

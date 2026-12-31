@@ -30,7 +30,12 @@ describe("the calls of the cloud connectors", () => {
       callsOf(table).flatMap(([name, { post }]) => (post === undefined ? [] : [name])),
     );
     const others = posts.filter((name) => !/^(?:Get|List|Describe|Lookup)[A-Z]/.test(name));
-    expect(others).toEqual(["projects.getIamPolicy", "entries.list", "policySummary"]);
+    expect(others).toEqual([
+      "runtimeLogs",
+      "projects.getIamPolicy",
+      "entries.list",
+      "policySummary",
+    ]);
   });
 
   test("AWS's operation is the one the call is named after", () => {
@@ -92,6 +97,13 @@ describe.each(CLOUDS)("the documents of %s", (connector) => {
     );
     for (const { ranged, path } of reads) {
       if (ranged) expect(path).toMatch(/^(?:logging|compute\/deployments)/);
+    }
+  });
+
+  test("a log that can hold personal data has a switch of its own, named as a form field", () => {
+    for (const { ownSwitch, ranged } of reads.filter((read) => read.ownSwitch !== undefined)) {
+      expect(ownSwitch).toMatch(/^[a-z][A-Za-z0-9]*$/);
+      expect(ranged).toBe(true);
     }
   });
 });

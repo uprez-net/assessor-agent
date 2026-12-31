@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { CloudScope } from "#src/connectors/cloud/types.ts";
 import { vercelReader } from "#src/connectors/vercel/reader.ts";
-import { type Asked, linesOf, optionsFor, provider, textOf, unwrapped } from "./support.ts";
+import {
+  type Asked,
+  linesOf,
+  NOW,
+  optionsFor,
+  provider,
+  textOf,
+  unwrapped,
+} from "./support.ts";
 
 /** Recorded in shape, synthetic in content: no live account is ever asked (Amendment A8). */
 const KEY = "vcp_SYNTHETIC0123456789";
@@ -11,6 +19,16 @@ const TEAM: CloudScope = {
   values: { teamId: "team_1" },
 };
 const ONE: CloudScope = { ...TEAM, values: { teamId: "team_1", projectId: "prj_2" } };
+
+const logLine = (n: number) => ({
+  timestamp: 1_767_225_600_000 + n,
+  projectId: "prj_2",
+  level: "error",
+  requestMethod: "GET",
+  requestPath: `/api/${n}`,
+  message: `failed ${n}`,
+  clientIp: "203.0.113.9",
+});
 
 const REPLIES: Record<string, (asked: Asked) => unknown> = {
   "/v5/user/tokens/current": () => ({ token: { scopes: [{ type: "team", teamId: "team_1" }] } }),
@@ -42,6 +60,11 @@ const REPLIES: Record<string, (asked: Asked) => unknown> = {
       { name: "d", delivery: { endpoint: "https://logs.example.test/receiver/PLANTED?t=1" } },
     ],
   }),
+  // Two pages of runtime logs: the second is asked for with the first page's cursor.
+  "/v1/observability/events": ({ body }) =>
+    JSON.parse(body).cursor === "c2"
+      ? { events: [logLine(2)], pagination: { hasMore: false, nextCursor: null } }
+      : { events: [logLine(0), logLine(1)], pagination: { hasMore: true, nextCursor: "c2" } },
 };
 const play = (replaced: typeof REPLIES = {}) =>
   provider((asked) => {
@@ -124,6 +147,65 @@ describe("the Vercel reader", () => {
     play();
     const text = await textOf(reader(), "logging/drains.txt", TEAM);
     expect(linesOf(text)).toEqual(["name: d; to: https://logs.example.test"]);
+  });
+
+  test("runtime logs are read page by page, for the time range and fields asked", async () => {
+    const requests = play();
+    const text = await textOf(reader(), "logging/runtime-logs.txt", ONE);
+    expect(linesOf(text)).toEqual([0, 1, 2].map((n) => expect.stringContaining(`failed ${n}`)));
+    expect(linesOf(text)[0]).toBe(
+      "time: 2026-01-01T00:00:00.000Z; project: prj_2; level: error; method: GET; path: /api/0; message: failed 0",
+    );
+    expect(text).not.toContain("203.0.113.9");
+    expect(requests.map(({ method }) => method)).toEqual(["POST", "POST"]);
+    const [first, second] = requests;
+    expect(first?.url.searchParams.get("teamId")).toBe("team_1");
+    expect(first?.headers.get("x-vercel-observability-query-reason")).toBe("aa/evidence-import");
+    expect(JSON.parse(first?.body ?? "")).toMatchObject({
+      event: "vercel.log",
+      order: "desc",
+      limit: 100,
+      scope: { ownerId: "team_1", projectIds: ["prj_2"] },
+      timeRange: { start: "2026-01-01T00:00:00Z", end: "2026-01-31T00:00:00Z" },
+    });
+    expect(JSON.parse(first?.body ?? "").select).not.toContain("clientIp");
+    expect(JSON.parse(second?.body ?? "").cursor).toBe("c2");
+  });
+
+  test("runtime logs are never asked for further back than Vercel keeps them", async () => {
+    const requests = play();
+    const read = reader().reads.find(({ path }) => path === "logging/runtime-logs.txt");
+    if (read === undefined) throw new Error("no runtime logs");
+    const range = { from: NOW.subtract({ hours: 24 * 84 }), to: NOW };
+    const document = unwrapped(await reader().document(read, TEAM, range));
+    const text = new TextDecoder().decode(document.bytes);
+    expect(text).toContain("Time range asked for: 2026-01-01T00:00:00Z to 2026-01-31T00:00:00Z");
+    expect(text).toContain("Vercel keeps runtime logs for 1 hour on Hobby");
+    const body = JSON.parse(requests[0]?.body ?? "");
+    expect(body.timeRange.start).toBe("2026-01-01T00:00:00Z");
+    expect(body.scope).toEqual({ ownerId: "team_1" });
+  });
+
+  test.each([402, 403])("runtime logs that may not be read (%p) are refused", async (status) => {
+    provider(() => new Response("{}", { status }));
+    const read = reader().reads.find(({ path }) => path === "logging/runtime-logs.txt");
+    if (read === undefined) throw new Error("no runtime logs");
+    const range = { from: NOW.subtract({ hours: 1 }), to: NOW };
+    const refused = await reader().document(read, TEAM, range);
+    expect(refused.ok ? "" : refused.error.code).toBe("USER_ACCESS_REFUSED");
+  });
+
+  test("an empty log or drain list says what it means", async () => {
+    play({
+      "/v1/drains": () => ({ drains: [] }),
+      "/v1/observability/events": () => ({ events: [], pagination: { hasMore: false } }),
+    });
+    expect(linesOf(await textOf(reader(), "logging/drains.txt", TEAM))).toEqual([
+      "No drains are set up.",
+    ]);
+    expect(linesOf(await textOf(reader(), "logging/runtime-logs.txt", TEAM))).toEqual([
+      "Vercel kept no runtime log lines for this time range.",
+    ]);
   });
 
   test("a project with no firewall settings says so", async () => {

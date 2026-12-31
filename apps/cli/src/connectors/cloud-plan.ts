@@ -3,9 +3,13 @@ import type { LeftOut } from "@aa/ingest";
 import type { CloudConnector, CloudRead, CloudReader, CloudScope, TimeRange } from "@aa/llm";
 import type { CollectionPlan } from "#src/connectors/collect.ts";
 
-/** What an import leaves unread that an assessor could take it to cover, said in its record. */
-const NOT_READ: Readonly<Record<CloudConnector, string>> = {
-  vercel: "Not read: the runtime logs of applications, and the values of environment variables.",
+/**
+ * What an import leaves unread that an assessor could take it to cover, said where they choose what
+ * to read and in its record.
+ */
+export const NOT_READ: Readonly<Record<CloudConnector, string>> = {
+  vercel:
+    "Not read: build logs, the addresses and browsers of visitors, and the values of environment variables.",
   aws: "Not read: other Regions, and what is in the log groups. AWS logs changes to IAM users and roles in us-east-1.",
   "google-cloud": "Not read: the messages of application logs, and machines' metadata.",
   azure:

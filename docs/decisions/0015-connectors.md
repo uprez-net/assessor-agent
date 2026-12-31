@@ -64,7 +64,7 @@ Requests are https with checked certificates, whatever `NODE_TLS_REJECT_UNAUTHOR
 
 **What a cloud import stores.** One text document for each listing, such as the users or the firewall rules: what was asked, which fields were kept, and a line for each item. Nothing else in a reply is kept. The same settings give the same text, so importing again stores only what has changed. A listing past 5,000 lines says that it was cut off. One AWS import is about one Region.
 
-**Left out of the first version.** What is inside CloudWatch log groups and Log Analytics workspaces, the messages of application logs, and Vercel runtime logs: they hold the most personal data and the least about controls. The collection record says so.
+**Left out of the first version.** What is inside CloudWatch log groups and Log Analytics workspaces, the messages of application logs, and Vercel runtime logs: they hold the most personal data and the least about controls. The collection record says so. Decision 0016 adds Vercel runtime logs, behind a switch of their own (#318).
 
 ## Accepted risk
 
