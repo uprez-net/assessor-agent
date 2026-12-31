@@ -1,6 +1,11 @@
 import { type AaError, aaError, err, ok, type Result } from "@aa/core";
 import { cancellableSleep } from "#src/call.ts";
-import { type CallValues, type ConnectorTable, NOT_SET } from "#src/connectors/calls.ts";
+import {
+  type CallValues,
+  type ConnectorTable,
+  NOT_SET,
+  RANGE_REFUSED,
+} from "#src/connectors/calls.ts";
 import { fieldParts, fieldText, found, textAt } from "#src/connectors/cloud/fields.ts";
 import type {
   CloudDocument,
@@ -197,11 +202,35 @@ export interface DocumentHead {
   readonly source: string;
 }
 
-/** `at`, starting no earlier than the provider keeps the read's log. */
-function keptRange(read: CloudRead, at: ReadAt): ReadAt {
-  if (read.keptDays === undefined) return at;
-  const kept = at.to.subtract({ hours: 24 * read.keptDays });
+/** `at`, starting no earlier than `hours` back from its end. */
+function keptRange(at: ReadAt, hours: number | undefined): ReadAt {
+  if (hours === undefined) return at;
+  const kept = at.to.subtract({ hours });
   return Temporal.Instant.compare(at.from, kept) < 0 ? { ...at, from: kept } : at;
+}
+
+/**
+ * The lines of one document, and the range they cover. A log the provider keeps for a while only is
+ * asked for over shorter ranges in turn while the provider refuses the range before any line came.
+ */
+async function linesOfRead(
+  ask: Ask,
+  read: CloudRead,
+  asked: ReadAt,
+): Promise<Result<{ lines: Lines; at: ReadAt }>> {
+  const steps = read.keptHours ?? [undefined];
+  for (const [index, hours] of steps.entries()) {
+    const at = keptRange(asked, hours);
+    const lines = new Lines();
+    const listed = await listInto(lines, ask, read, at);
+    if (listed.ok) return ok({ lines, at });
+    const shorter = index < steps.length - 1 && lines.lines.length === 0;
+    if (listed.error === RANGE_REFUSED && shorter) continue;
+    if (listed.error !== NOT_SET) return listed;
+    lines.add("not set");
+    return ok({ lines, at });
+  }
+  return err(RANGE_REFUSED);
 }
 
 /**
@@ -214,13 +243,14 @@ export async function cloudDocument(
   asked: ReadAt,
   { provider, source }: DocumentHead,
 ): Promise<Result<CloudDocument>> {
-  const at = keptRange(read, asked);
-  const lines = new Lines();
-  const listed = await listInto(lines, ask, read, at);
-  if (!listed.ok) {
-    if (listed.error !== NOT_SET) return listed;
-    lines.add("not set");
+  const why = read.notOffered?.(asked);
+  if (why !== undefined) {
+    const text = [`${provider}: ${read.title}`, `Source: ${source}`, "Not asked", "", why, ""];
+    return ok({ bytes: new TextEncoder().encode(text.join("\n")), cut: false });
   }
+  const done = await linesOfRead(ask, read, asked);
+  if (!done.ok) return done;
+  const { lines, at } = done.value;
   const fields = read.fields.map((field) => fieldParts(field).name).join(", ");
   const text = [
     `${provider}: ${read.title}`,

@@ -42,21 +42,25 @@ async function readCloud(
   { scope, range }: CloudChoice,
   read: CloudRead,
   onCut: () => void,
+  onLeftOut: (why: string) => void,
 ): Promise<Result<Uint8Array | LeftOut>> {
   const document = await reader.document(read, scope, range);
   if (document.ok) {
     if (document.value.cut) onCut();
     return ok(document.value.bytes);
   }
-  const { code } = document.error;
-  if (code === "USER_ACCESS_REFUSED" || code === "USER_NOT_FOUND") {
-    return ok({ leftOut: "no_access" });
-  }
-  if (code === "SECURITY_LIMIT_EXCEEDED") return ok({ leftOut: "input_too_large" });
+  const { code, message } = document.error;
+  const leftOut = (failure: IngestFailure): Result<LeftOut> => {
+    // Our own fixed words, with the provider's name and status and nothing it sent.
+    onLeftOut(message);
+    return ok({ leftOut: failure });
+  };
+  if (code === "USER_ACCESS_REFUSED" || code === "USER_NOT_FOUND") return leftOut("no_access");
+  if (code === "SECURITY_LIMIT_EXCEEDED") return leftOut("input_too_large");
   const left = ABOUT_ONE_SERVICE.get(code);
   if (left === undefined) return document;
   const reached = await reader.account();
-  return reached.ok ? ok({ leftOut: left }) : reached;
+  return reached.ok ? leftOut(left) : reached;
 }
 
 /** What an import of `choice` collects: one text document for each thing listed. */
@@ -73,18 +77,32 @@ export function cloudPlan(reader: CloudReader, choice: CloudChoice): CollectionP
     facts: [
       `Read as: ${account}`,
       `Read at: ${version}`,
-      ...(reads.some(({ ranged }) => ranged) ? [`Logs from: ${range.from} to ${range.to}`] : []),
+      ...(reads.some(({ ranged }) => ranged)
+        ? [`Logs asked for: ${range.from} to ${range.to}; each log says the range it covers`]
+        : []),
       NOT_READ[connector],
     ],
     documents: reads.map((read) => {
       let cut = false;
+      let why: string | undefined;
       return {
         path: read.path,
-        note: () => `${read.title}${cut ? "; cut off, the provider has more" : ""}`,
+        note: () => {
+          const more = cut ? "; cut off, the provider has more" : "";
+          return `${read.title}${more}${why === undefined ? "" : `; left out: ${why}`}`;
+        },
         read: () =>
-          readCloud(reader, choice, read, () => {
-            cut = true;
-          }),
+          readCloud(
+            reader,
+            choice,
+            read,
+            () => {
+              cut = true;
+            },
+            (left) => {
+              why = left;
+            },
+          ),
       };
     }),
   };

@@ -1,5 +1,5 @@
 import { aaError, MiB } from "@aa/core";
-import { type ConnectorTable, NOT_SET } from "#src/connectors/calls.ts";
+import { type ConnectorTable, NOT_SET, RANGE_REFUSED } from "#src/connectors/calls.ts";
 
 /** The one host the Vercel connector contacts. */
 export const VERCEL_HOST = "api.vercel.com";
@@ -48,6 +48,7 @@ export const VERCEL_CALLS = {
       statuses: { 404: NOT_SET },
     },
     domains: { path: "/v5/domains", query: PAGED, maxBytes: 8 * MiB },
+    /** The activity log, asked by ISO times as Vercel's own command line does. */
     events: { path: "/v3/events", query: [...PAGED, "since", "projectIds"], maxBytes: 16 * MiB },
     drains: { path: "/v1/drains", query: ["teamId", "projectId"], maxBytes: 8 * MiB },
     /**
@@ -63,7 +64,8 @@ export const VERCEL_CALLS = {
         values: ["scope", "timeRange", "limit", "cursor"],
       },
       maxBytes: 16 * MiB,
-      statuses: { 402: NOT_IN_PLAN },
+      // Vercel refuses a range that starts before the logs it kept, which depends on the plan.
+      statuses: { 400: RANGE_REFUSED, 402: NOT_IN_PLAN },
     },
     webhooks: { path: "/v1/webhooks", query: ["teamId", "projectId"], maxBytes: 8 * MiB },
     deployments: {
