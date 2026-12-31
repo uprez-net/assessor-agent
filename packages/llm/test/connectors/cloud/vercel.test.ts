@@ -1,15 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CloudScope } from "#src/connectors/cloud/types.ts";
 import { vercelReader } from "#src/connectors/vercel/reader.ts";
-import {
-  type Asked,
-  linesOf,
-  NOW,
-  optionsFor,
-  provider,
-  textOf,
-  unwrapped,
-} from "./support.ts";
+import { type Asked, linesOf, NOW, optionsFor, provider, textOf, unwrapped } from "./support.ts";
 
 /** Recorded in shape, synthetic in content: no live account is ever asked (Amendment A8). */
 const KEY = "vcp_SYNTHETIC0123456789";
