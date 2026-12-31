@@ -14,7 +14,16 @@ const between = ({ from, to }: ReadAt): CallValues => ({
   since: String(from.epochMilliseconds),
   until: String(to.epochMilliseconds),
 });
+/** The same range as ISO times, which the activity log takes. */
+const betweenIso = ({ from, to }: ReadAt): CallValues => ({
+  since: from.toString(),
+  until: to.toString(),
+});
 const older = token("pagination.next", "until");
+/** The plans that do not have access groups, which are a feature of Vercel's Enterprise plan. */
+const WITHOUT_ACCESS_GROUPS = new Set(["hobby", "pro"]);
+/** Hours back that runtime logs are asked for, as Vercel keeps them on each plan, longest first. */
+const RUNTIME_LOG_HOURS = [30 * 24, 3 * 24, 24, 1];
 
 /** The next page of runtime logs, while Vercel says it has more. */
 const laterLogs = (reply: unknown): CallValues | undefined => {
@@ -39,8 +48,10 @@ const logQuery = (at: ReadAt): CallValues => ({
  * millisecond, since others may share it. The engine drops those seen before, by their id.
  */
 const olderEvents = (_: unknown, items: readonly unknown[]): CallValues | undefined => {
-  const oldest = items.length < Number(LIMIT) ? undefined : textAt(items.at(-1), "createdAt");
-  return oldest === undefined ? undefined : { until: String(Number(oldest) + 1) };
+  if (items.length < Number(LIMIT)) return undefined;
+  const oldest = Number(textAt(items.at(-1), "createdAt"));
+  if (!Number.isSafeInteger(oldest)) return undefined;
+  return { until: Temporal.Instant.fromEpochMilliseconds(oldest + 1).toString() };
 };
 
 /** The projects of a team, or the one that was picked. */
@@ -98,6 +109,10 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
     values: paged,
     list: "accessGroups",
     next: token("pagination.next", "next"),
+    notOffered: ({ scope }) =>
+      scope.plan !== undefined && WITHOUT_ACCESS_GROUPS.has(scope.plan)
+        ? `Access groups are a feature of Vercel's Enterprise plan; this team is on ${scope.plan}.`
+        : undefined,
     fields: [
       "name",
       "team roles=teamRoles",
@@ -113,7 +128,7 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
     category: "logging",
     ranged: true,
     call: "events",
-    values: (at) => ({ ...paged(at), ...between(at), ...project(at, "projectIds") }),
+    values: (at) => ({ ...paged(at), ...betweenIso(at), ...project(at, "projectIds") }),
     list: "events",
     id: "id",
     next: olderEvents,
@@ -133,9 +148,9 @@ export const VERCEL_READS: readonly CloudRead<VercelCall>[] = [
     title: "Runtime logs of the applications",
     category: "logging",
     ranged: true,
-    keptDays: 30,
+    keptHours: RUNTIME_LOG_HOURS,
     ownSwitch: "runtimeLogs",
-    note: "Vercel keeps runtime logs for 1 hour on Hobby, 1 day on Pro, 3 days on Enterprise and 30 days with Observability Plus; older lines were not there to read. Messages are as the application wrote them, with values that look like secrets masked. No address or browser of a visitor is asked for.",
+    note: "Vercel keeps runtime logs for 1 hour on Hobby, 1 day on Pro, 3 days on Enterprise and 30 days with Observability Plus; they are asked for from 30 days back, then 3 days, 1 day or 1 hour while Vercel refuses the range, and the range above is the one it took. Messages are as the application wrote them, with values that look like secrets masked. No address or browser of a visitor is asked for.",
     empty: "Vercel kept no runtime log lines for this time range.",
     call: "runtimeLogs",
     values: logQuery,

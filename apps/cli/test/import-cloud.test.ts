@@ -201,6 +201,10 @@ describe("importing from a cloud provider", () => {
     expect(paths).toContain(`${SOURCE}/logging/changes.txt`);
     expect(paths).not.toContain(`${SOURCE}/identity/users.txt`);
     expect(paths).not.toContain(`${SOURCE}/identity/roles.txt`);
+    // The record says why each was left out, in the connector's own words.
+    const record = JSON.stringify(await storedEvidence(world, id));
+    expect(record).toContain("Users; left out: synthetic");
+    expect(record).toContain("Roles; left out: synthetic");
     // The provider was asked whether it still answers at all.
     expect(calls.filter((call) => call === "aws account")).toHaveLength(2);
   });
