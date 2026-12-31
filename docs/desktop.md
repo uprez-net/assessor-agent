@@ -313,7 +313,9 @@ and check this computer and network first, as for GitHub.
    It is kept in this computer's keychain. You do this once for each engagement.
 3. **Pick what the import is about:** a team or project, a Region, or a subscription.
 4. **Check what will be read.** There is a switch for each category, with the name of every document
-   under it. Choose how far back the logs go: 7 days, 30 days or 12 weeks. Then choose **Import**.
+   under it, and the form says what is not read. Vercel's runtime logs have a switch of their own,
+   off until you turn it on, because they can hold personal data. Choose how far back the logs go:
+   7 days, 30 days or 12 weeks. Then choose **Import**.
 
 | Provider | Key to ask the client for | What you paste |
 |---|---|---|
@@ -336,7 +338,7 @@ What each category brings:
 | | Vercel | AWS | Google Cloud | Azure |
 |---|---|---|---|---|
 | **Who has access** | Members, invitations, access groups | Users, MFA, key age, policies, roles, password policy | Project roles, service accounts and their keys, custom roles | Role assignments, roles |
-| **Logs** | Activity log, log drains | CloudTrail changes and sign-ins, trails, log groups | Admin and data access audit logs, times of application errors, log buckets, sinks | Activity log, where it is sent, log workspaces |
+| **Logs and log settings** | Activity log, log drain settings; runtime logs on their own switch, from up to 30 days back | CloudTrail changes and sign-ins, trails, log groups | Admin and data access audit logs, times of application errors, log buckets, sinks | Activity log, where it is sent, log workspaces |
 | **Network** | Firewall, domains, webhooks | Security groups, networks, flow logs | Firewall rules, networks, subnets | Security groups and rules, public addresses |
 | **Data stores and backups** | None | S3 buckets, RDS, disks, KMS keys, secret names, backups | Storage buckets, Cloud SQL, disks, KMS keys | Storage accounts, SQL servers, key vaults |
 | **Applications and machines** | Deployments | EC2, Lambda | Virtual machines, Cloud Run, Kubernetes | Virtual machines, web apps |

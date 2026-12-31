@@ -576,6 +576,11 @@ from memory in `packages/ingest/src/collected.ts`.
   out the fields that are kept. The runtime reads JSON, and a small reader reads the XML of AWS's
   older services: it refuses document types and comments, decodes no entity but XML's own five, and
   bounds depth (`connectors/aws/xml.ts`). Only fields named in the code are kept, each on one line.
+- **Application logs (decision 0016).** Vercel runtime logs are read only when the assessor turns on
+  their own switch, which is off each time the form opens. The query selects a fixed list of fields
+  that leaves out visitors' addresses, countries and browsers, and never starts more than 30 days
+  back. Messages are masked like any collected text, but may still hold personal data or a secret
+  with no known shape.
 - **What a key can still do.** Google takes no read-only token for IAM, Cloud SQL and Cloud KMS, and
   AWS, Azure and Vercel keys carry whatever rights the client gave. There the client's own roles and
   the fixed table are what stop a change, not the key.
