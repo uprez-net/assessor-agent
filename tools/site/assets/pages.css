@@ -143,7 +143,9 @@ summary {
 .toc-inline ul {
   padding-bottom: 0.75rem;
 }
-.menu-button {
+.menu-button,
+.menu-head,
+.backdrop {
   display: none;
 }
 article.prose {
@@ -209,12 +211,17 @@ td {
   background: var(--band);
 }
 .steps small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   color: var(--soft);
 }
 .steps .next {
   grid-column: 2;
   text-align: right;
+}
+.steps .next small {
+  justify-content: flex-end;
 }
 
 /* Tablet: the headings move into the page, and cards stack before they get cramped. */
@@ -238,32 +245,122 @@ td {
   }
 }
 
-/* Phone and small tablet: the menu folds behind a button. */
+/* Phone and small tablet: the top links become a dropdown, the documentation menu a sidebar. */
 @media (max-width: 52rem) {
+  .js .site-menu-button {
+    display: flex;
+  }
+  .tool {
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .tool .label,
+  .tool kbd {
+    display: none;
+  }
+  .js .top nav {
+    position: absolute;
+    top: 100%;
+    right: clamp(1rem, 3vw, 2rem);
+    display: none;
+    width: min(16rem, calc(100vw - 2rem));
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  }
+  .js .top nav.open {
+    display: grid;
+  }
+  .js .top nav a {
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0 0.875rem;
+    border-radius: 8px;
+    color: var(--text);
+  }
+  .js .top nav a:hover,
+  .js .top nav a[aria-current] {
+    background: var(--quiet);
+  }
+
   .wiki {
     display: block;
   }
   .js .menu-button {
-    display: block;
-    width: 100%;
-    min-height: 2.75rem;
-    margin-top: 1rem;
-    padding: 0 1rem;
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 600;
+    position: sticky;
+    top: var(--bar);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: calc(100% + 2 * clamp(1rem, 3vw, 2rem));
+    min-height: 3rem;
+    margin: 0 calc(-1 * clamp(1rem, 3vw, 2rem));
+    padding: 0 clamp(1rem, 3vw, 2rem);
+    background: var(--band);
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.9375rem;
     text-align: left;
     cursor: pointer;
+  }
+  .menu-button > span:not(.icons) {
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .menu-button strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html:has(.menu-button) {
+    scroll-padding-top: calc(var(--bar) + 4rem);
   }
   .menu {
     position: static;
     max-height: none;
-    padding-top: 0.5rem;
+  }
+  .js .menu {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    width: min(20rem, 86vw);
+    padding: 0 0.75rem 2rem;
+    background: var(--bg);
+    border-right: 1px solid var(--line);
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+  .js.menu-open .menu {
+    visibility: visible;
+    transform: none;
+  }
+  .js .menu-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--bar);
+    margin: 0 -0.75rem;
+    padding: 0.35rem 0.75rem 0.35rem 1rem;
+    background: var(--bg);
     border-bottom: 1px solid var(--line);
   }
-  .js .menu:not(.open) {
-    display: none;
+  .menu-open .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    display: block;
+    background: rgb(0 0 0 / 50%);
+  }
+  .menu-open body {
+    overflow: hidden;
   }
   .menu a {
     min-height: 2.75rem;
@@ -287,23 +384,43 @@ td {
   }
 }
 @media (max-width: 40rem) {
-  :root {
-    --bar: 6.25rem;
-  }
-  .top {
-    flex-wrap: wrap;
-    padding-top: 0.5rem;
-  }
-  .top nav {
-    order: 3;
-    width: 100%;
-    margin-left: -0.6rem;
-  }
-  .tool kbd {
-    display: none;
-  }
   .actions .button {
     width: 100%;
+  }
+}
+/* The narrowest phones: the name and the three buttons still fit on one line. */
+@media (max-width: 23rem) {
+  .top,
+  .tools {
+    gap: 0.25rem;
+  }
+  .tool {
+    min-width: 2.5rem;
+    padding: 0;
+  }
+  .brand {
+    gap: 0.4rem;
+    font-size: 0.9375rem;
+  }
+}
+/* Without the script there is no dropdown, so the links take a row of their own. */
+@media (max-width: 40rem) {
+  html:not(.js) {
+    --bar: 6.25rem;
+  }
+  html:not(.js) .top {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 52rem) and (prefers-reduced-motion: no-preference) {
+  .js .menu {
+    transition:
+      transform 0.2s ease-out,
+      visibility 0s 0.2s;
+  }
+  /* Visible at once when it opens, so the keyboard can move into it. */
+  .js.menu-open .menu {
+    transition-delay: 0s;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

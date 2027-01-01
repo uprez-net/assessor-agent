@@ -1,40 +1,51 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { InstallerFormat } from "@aa/core";
 import type { Target } from "@aa/tools-build/targets";
 import { Html, html } from "#src/html.ts";
 
-/** The marks in `icons/`, from Simple Icons 12.4.0 (CC0; docs/website.md). */
-const MARKS = {
-  windows: "Windows",
-  apple: "macOS",
-  linux: "Linux",
-  debian: "Debian",
-  ubuntu: "Ubuntu",
-  fedora: "Fedora",
-  redhat: "Red Hat",
-  alpinelinux: "Alpine",
-} as const;
+/** The marks of systems and GitHub, from Simple Icons 12.4.0 (CC0). They are filled shapes. */
+export type Mark =
+  | "windows"
+  | "apple"
+  | "linux"
+  | "debian"
+  | "ubuntu"
+  | "fedora"
+  | "redhat"
+  | "alpinelinux"
+  | "github";
 
-export type Mark = keyof typeof MARKS;
+/** The drawings in `icons/`, by name. Lucide's (ISC), which the app uses too, are outlines. */
+const FOLDERS = { brands: "icon", lucide: "icon line" } as const;
 
-const FOLDER = join(import.meta.dir, "..", "icons");
 const drawings = new Map(
-  (Object.keys(MARKS) as Mark[]).map((mark) => {
-    const path = /<path d="([^"]+)"/.exec(readFileSync(join(FOLDER, `${mark}.svg`), "utf8"))?.[1];
-    if (path === undefined) throw new Error(`icons/${mark}.svg has no path`);
-    return [mark, path];
+  Object.entries(FOLDERS).flatMap(([folder, look]) => {
+    const path = join(import.meta.dir, "..", "icons", folder);
+    return readdirSync(path)
+      .filter((file) => file.endsWith(".svg"))
+      .map((file): [string, Html] => {
+        const inside = /<svg[^>]*>(?:<title>[^<]*<\/title>)?(.*)<\/svg>/s;
+        const shapes = inside.exec(readFileSync(join(path, file), "utf8"))?.[1] ?? "";
+        const svg = html`<svg class="${look}" viewBox="0 0 24 24">${new Html(shapes)}</svg>`;
+        return [file.replace(/\.svg$/, ""), svg];
+      });
   }),
 );
 
-/** Marks drawn in the text's own colour. The words beside them say the same, so they are hidden. */
-export const icons = (marks: readonly Mark[]): Html =>
-  marks.length === 0
-    ? new Html("")
-    : html`<span class="icons" aria-hidden="true">${marks.map(
-        (mark) =>
-          html`<svg class="icon" viewBox="0 0 24 24"><path d="${drawings.get(mark)}"/></svg>`,
-      )}</span>`;
+/**
+ * Icons drawn in the text's own colour. The words beside them say the same, so they are hidden
+ * from a screen reader. A name with no drawing is a mistake in the code, and stops the build.
+ */
+export function icons(...names: readonly string[]): Html {
+  if (names.length === 0) return new Html("");
+  const drawn = names.map((name) => {
+    const drawing = drawings.get(name);
+    if (drawing === undefined) throw new Error(`no icon named ${name} in tools/site/icons`);
+    return drawing;
+  });
+  return html`<span class="icons" aria-hidden="true">${drawn}</span>`;
+}
 
 /** The systems a file for `target` is for; a package names its distributions, not Linux alone. */
 export function marksOf(target: Target, format?: InstallerFormat): readonly Mark[] {

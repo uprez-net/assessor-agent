@@ -2,7 +2,7 @@ import { type Html, html } from "#src/html.ts";
 import { icons } from "#src/icons.ts";
 import { pageHtml, unsignedNote } from "#src/layout.ts";
 import { renderMarkdown } from "#src/markdown.ts";
-import { groupedFiles, type SiteRelease, sizeText } from "#src/releases.ts";
+import { type FileKind, groupedFiles, type SiteRelease, sizeText } from "#src/releases.ts";
 import { RELEASES_URL, sourceUrl } from "#src/site.ts";
 
 /**
@@ -23,26 +23,34 @@ const sums = (release: SiteRelease): string =>
     .flatMap(({ name, sha256 }) => (sha256 === undefined ? [] : [`${sha256}  ${name}`]))
     .join("\n");
 
+const GROUP_ICONS: Readonly<Record<FileKind["group"], string>> = {
+  Installers: "download",
+  "Desktop app packages": "app-window",
+  Archives: "package",
+  Checks: "shield-check",
+  "Other files": "list",
+};
+
 function releaseSection(release: SiteRelease, open: boolean): Html {
   const digests = sums(release);
   return html`<section class="release" aria-labelledby="${release.tag}">
-<h2 id="${release.tag}">${release.version}${release.date === undefined ? "" : html` <time datetime="${release.date}">${release.date}</time>`}</h2>
+<h2 id="${release.tag}">${icons("tag")}${release.version}${release.date === undefined ? "" : html` <time datetime="${release.date}">${release.date}</time>`}</h2>
 <details${open ? html` open` : ""}>
-<summary>What changed</summary>
+<summary>${icons("list-checks")}What changed</summary>
 <div class="prose">${release.notes.trim() === "" ? html`<p>No notes.</p>` : renderMarkdown(release.notes, NOTES).body}</div>
 </details>
 <details${open ? html` open` : ""}>
-<summary>Files (${release.files.length})</summary>
+<summary>${icons("folder-down")}Files (${release.files.length})</summary>
 ${release.files.length === 0 ? html`<p>Its files are not attached yet.</p>` : ""}
 ${groupedFiles(release).map(
-  ({ group, files }) => html`<h3>${group}</h3>
+  ({ group, files }) => html`<h3>${icons(GROUP_ICONS[group])}${group}</h3>
 <ul class="rows">
 ${files.map(
   ({
     label,
     marks,
     file,
-  }) => html`<li><span>${icons(marks)}${label}</span><a href="${file.url}">${file.name}</a><small>${sizeText(file.size)}</small></li>
+  }) => html`<li><span>${icons(...marks)}${label}</span><a href="${file.url}">${file.name}</a><small>${sizeText(file.size)}</small></li>
 `,
 )}</ul>
 `,
@@ -50,10 +58,10 @@ ${files.map(
 ${
   digests === ""
     ? ""
-    : html`<details><summary>SHA-256 of each file</summary><pre tabindex="0"><code>${digests}</code></pre></details>`
+    : html`<details><summary>${icons("shield-check")}SHA-256 of each file</summary><pre tabindex="0"><code>${digests}</code></pre></details>`
 }
 </details>
-<p><a href="${release.page}">This release on GitHub</a></p>
+<p>${icons("github")} <a href="${release.page}">This release on GitHub</a></p>
 </section>
 `;
 }

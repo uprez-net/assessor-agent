@@ -15,6 +15,7 @@ export interface HomeInput {
 }
 
 interface Point {
+  readonly icon: string;
   readonly heading: string;
   readonly text: string;
   readonly image: string;
@@ -24,6 +25,7 @@ interface Point {
 
 const POINTS: readonly Point[] = [
   {
+    icon: "message-circle-question-mark",
     heading: "Ask, and see where the answer came from",
     text: "Put a question in your own words. Each part of the answer names the file, page and lines it rests on. A quote that isn't in the source, word for word, is left out and you are told.",
     image: "ask-answer",
@@ -31,6 +33,7 @@ const POINTS: readonly Point[] = [
     link: ["docs/desktop/#how-ask-answers", "How Ask works"],
   },
   {
+    icon: "clipboard-check",
     heading: "Review every control with its evidence beside it",
     text: "The model proposes an outcome and highlights the words behind it. You accept, edit or reject. Nothing counts until you do, and your reason is recorded.",
     image: "review-edit",
@@ -38,6 +41,7 @@ const POINTS: readonly Point[] = [
     link: ["docs/analysis-and-review/", "Mapping, gaps and review"],
   },
   {
+    icon: "file-search",
     heading: "Find what the client left out",
     text: "Fixed rules build the evidence register, check dates and coverage, follow every cross-reference and draft the requests. They need no model and give the same result every time.",
     image: "analysis-gaps-result",
@@ -48,6 +52,7 @@ const POINTS: readonly Point[] = [
     ],
   },
   {
+    icon: "package-check",
     heading: "Hand over a report that can be checked",
     text: "Export the controls matrix and a report draft in ASD's layouts, then seal them into a signed pack. Anyone can check offline that nothing changed since.",
     image: "outputs-check",
@@ -67,7 +72,7 @@ const card = (
   base: string,
   { os, name, mark, guide, note, downloads }: DownloadCard,
 ): Html => html`<section class="card ${os}" aria-labelledby="get-${os}">
-<h3 id="get-${os}">${icons([mark])}${name}</h3>
+<h3 id="get-${os}">${icons(mark)}${name}</h3>
 <p>${note}</p>
 <ul class="files">
 ${downloads.map(
@@ -80,10 +85,10 @@ ${downloads.map(
     fits === undefined
       ? ""
       : html` data-os="${os}" data-arch="${fits.arch}" data-says="${fits.says}"`
-  }>${icons(marks)}<span>${label}</span><small>.${file.name.split(".").at(-1)}, ${sizeText(file.size)}</small></a></li>
+  }>${icons(...marks)}<span>${label}</span><small>.${file.name.split(".").at(-1)}, ${sizeText(file.size)}</small></a></li>
 `,
 )}</ul>
-<p><a href="${base}${guide}">How to install on ${name}</a></p>
+<p>${icons("book-open")} <a href="${base}${guide}">How to install on ${name}</a></p>
 </section>
 `;
 
@@ -111,14 +116,14 @@ export function homePage({ base, release, imageSize }: HomeInput): string {
 <div>
 <h1>Assess against the ISM with <mark>every answer quoted from the evidence</mark></h1>
 <p class="lead">Assessor Agent reads the documents a client hands over, lines them up with the ISM controls and drafts the matrix. It runs on your computer, encrypts everything it keeps, and leaves every outcome to you.</p>
-<p class="actions"><a class="button" href="#download" data-download>${release === undefined ? "Download" : `Download version ${release.version}`}</a> <a class="button quiet" href="${base}docs/getting-started/">Get started</a></p>
-<ul class="systems">${SYSTEMS.map(([os, mark, name]) => html`<li><a href="#get-${os}">${icons([mark])}${name}</a></li>`)}</ul>
+<p class="actions"><a class="button" href="#download" data-download>${icons("download")}${release === undefined ? "Download" : `Download version ${release.version}`}</a> <a class="button quiet" href="${base}docs/getting-started/">${icons("rocket")}Get started</a></p>
+<ul class="systems">${SYSTEMS.map(([os, mark, name]) => html`<li><a href="#get-${os}">${icons(mark)}${name}</a></li>`)}</ul>
 <p class="fine">Free. The installers are not signed yet, so your device might not trust them. <a href="#download">See what to do</a>.</p>
 </div>
 ${shot("review-proposal", "The review screen: a proposed outcome, with the quoted words highlighted in the client's file", false)}
 </section>
 <section id="download" class="band">
-<h2>Download</h2>
+<h2>${icons("download")}Download</h2>
 ${downloads(base, release)}
 </section>
 <section>
@@ -126,7 +131,7 @@ ${downloads(base, release)}
 <div class="points">
 ${POINTS.map(
   (point) => html`<article>
-<div><h3>${point.heading}</h3>
+<div><h3>${icons(point.icon)}${point.heading}</h3>
 <p>${point.text}</p>
 <p><a href="${base}${point.link[0]}">${point.link[1]}</a></p></div>
 ${shot(point.image, point.alt, true)}
@@ -136,28 +141,28 @@ ${shot(point.image, point.alt, true)}
 <p class="fine">The pictures show the real app on made-up evidence for a fictional organisation. A scripted stand-in took the place of the AI model.</p>
 </section>
 <section class="band">
-<h2>Where your data goes</h2>
+<h2>${icons("shield-check")}Where your data goes</h2>
 <dl class="facts">
-<div><dt>On your disk</dt><dd>Evidence, file names, search index, notes, decisions and the audit log are all encrypted. No setting turns that off.</dd></div>
-<div><dt>To your model server</dt><dd>The text a task needs goes to the model you chose, by default on your own computer or network.</dd></div>
-<div><dt>To a hosted AI service</dt><dd>Only for non-classified work, and only after you agree. It is refused for OFFICIAL: Sensitive and above.</dd></div>
-<div><dt>To us</dt><dd>Nothing. There is no account, no telemetry and no crash upload.</dd></div>
+<div><dt>${icons("hard-drive")}On your disk</dt><dd>Evidence, file names, search index, notes, decisions and the audit log are all encrypted. No setting turns that off.</dd></div>
+<div><dt>${icons("server")}To your model server</dt><dd>The text a task needs goes to the model you chose, by default on your own computer or network.</dd></div>
+<div><dt>${icons("cloud")}To a hosted AI service</dt><dd>Only for non-classified work, and only after you agree. It is refused for OFFICIAL: Sensitive and above.</dd></div>
+<div><dt>${icons("eye-off")}To us</dt><dd>Nothing. There is no account, no telemetry and no crash upload.</dd></div>
 </dl>
 <p><a href="${base}docs/security-notes/">Security notes for assessors</a> and the <a href="${base}docs/threat-model/">threat model</a> have the detail.</p>
 </section>
 <section>
 <h2>Use it your way</h2>
 <div class="pair">
-<article><h3>The desktop app</h3><p>A window with a screen for each part of the work, in light, dark and high contrast.</p>
+<article><h3>${icons("app-window")}The desktop app</h3><p>A window with a screen for each part of the work, in light, dark and high contrast.</p>
 ${shot("evidence-library", "The evidence library in the desktop app", true)}
 <p><a href="${base}docs/desktop/">Desktop guide, step by step</a></p></article>
-<article><h3>The terminal app</h3><p>The same engine from the keyboard, plus single commands with JSON output for scripts.</p>
+<article><h3>${icons("terminal")}The terminal app</h3><p>The same engine from the keyboard, plus single commands with JSON output for scripts.</p>
 ${shot("tui-answer", "An answer with its sources in the terminal app", true)}
 <p><a href="${base}docs/tui/">Terminal guide</a> and <a href="${base}docs/cli/">command reference</a></p></article>
 </div>
 </section>
 <section class="band">
-<h2>Early days</h2>
+<h2>${icons("flag")}Early days</h2>
 <p>Assessor Agent is in early releases and changes often. No local model is recommended yet, and the security owner's sign-off is still open. <a href="${base}docs/overview/#where-it-stands">Where it stands</a> lists what to know before you rely on it.</p>
 </section>`;
   return pageHtml({

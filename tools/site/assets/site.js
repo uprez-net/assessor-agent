@@ -48,24 +48,70 @@ async function startDownload() {
   const fit = document.querySelector(`[data-os="${computer.os}"][data-arch="${computer.arch}"]`);
   if (fit === null) return;
   button.href = fit.href;
-  button.textContent = `Download for ${fit.dataset.says}`;
-  const icon = fit.closest(".card")?.querySelector("h3 .icons")?.cloneNode(true);
-  if (icon) button.prepend(icon);
+  const icon = fit.querySelector(".icons").cloneNode(true);
+  button.replaceChildren(icon, `Download for ${fit.dataset.says}`);
   fit.closest(".card")?.classList.add("yours");
 }
 
-/** The documentation menu on a small screen. */
-function startMenu() {
-  const button = document.querySelector(".menu-button");
-  const menu = document.querySelector("#menu");
-  button?.addEventListener("click", () => {
-    const open = menu.classList.toggle("open");
+/** Below this width the links at the top are a dropdown and the documentation menu a sidebar. */
+const small = matchMedia("(max-width: 52rem)");
+
+/** The links at the top, as a dropdown on a small screen. */
+function startSiteMenu() {
+  const button = document.querySelector(".site-menu-button");
+  const nav = document.querySelector("#site-menu");
+  const show = (open) => {
+    nav.classList.toggle("open", open);
     button.setAttribute("aria-expanded", String(open));
+  };
+  button.addEventListener("click", () => show(!nav.classList.contains("open")));
+  nav.addEventListener("click", () => show(false));
+  document.addEventListener("click", (event) => {
+    if (!nav.contains(event.target) && !button.contains(event.target)) show(false);
   });
-  const here = menu?.querySelector("[aria-current]");
-  if (here && menu.scrollHeight > menu.clientHeight) {
-    menu.scrollTop = here.offsetTop - menu.clientHeight / 3;
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !nav.classList.contains("open")) return;
+    show(false);
+    button.focus();
+  });
+}
+
+/**
+ * The documentation menu: always there on a wide screen, and a sidebar that slides in on a small
+ * one. While it is open the rest of the page cannot be reached, by a pointer or by the keyboard.
+ */
+function startDocsMenu() {
+  const menu = document.querySelector("#menu");
+  if (menu === null) return;
+  const button = document.querySelector(".menu-button");
+  const rest = document.querySelectorAll(".top, .menu-button, article.prose, .foot");
+  const showCurrent = () => {
+    const here = menu.querySelector("[aria-current]");
+    if (here) menu.scrollTop = here.offsetTop - menu.clientHeight / 3;
+  };
+  const show = (open) => {
+    root.classList.toggle("menu-open", open);
+    button.setAttribute("aria-expanded", String(open));
+    for (const part of rest) part.inert = open;
+  };
+  const close = () => {
+    if (!root.classList.contains("menu-open")) return;
+    show(false);
+    button.focus();
+  };
+  button.addEventListener("click", () => {
+    show(true);
+    showCurrent();
+    menu.querySelector("[data-menu-close]").focus();
+  });
+  for (const part of document.querySelectorAll("[data-menu-close]")) {
+    part.addEventListener("click", close);
   }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  small.addEventListener("change", () => show(false));
+  showCurrent();
 }
 
 /** Loads the search index the first time it is needed. */
@@ -192,6 +238,7 @@ function startReleases() {
 
 startTheme();
 startDownload();
-startMenu();
+startSiteMenu();
+startDocsMenu();
 startSearch();
 startReleases();
