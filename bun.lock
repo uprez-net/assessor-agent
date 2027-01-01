@@ -317,6 +317,14 @@
         "@aa/tools-checks": "workspace:*",
       },
     },
+    "tools/site": {
+      "name": "@aa/tools-site",
+      "version": "0.0.0",
+      "dependencies": {
+        "@aa/core": "workspace:*",
+        "@aa/tools-build": "workspace:*",
+      },
+    },
     "tools/spike": {
       "name": "@aa/tools-spike",
       "version": "0.0.0",
@@ -369,6 +377,8 @@
     "@aa/tools-checks": ["@aa/tools-checks@workspace:tools/checks"],
 
     "@aa/tools-release": ["@aa/tools-release@workspace:tools/release"],
+
+    "@aa/tools-site": ["@aa/tools-site@workspace:tools/site"],
 
     "@aa/tools-spike": ["@aa/tools-spike@workspace:tools/spike"],
 

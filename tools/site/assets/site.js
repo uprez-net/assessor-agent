@@ -1,0 +1,197 @@
+const root = document.documentElement;
+const base = root.dataset.base ?? "/";
+
+/** Light and dark: the system's own until the visitor chooses. */
+function startTheme() {
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+    const now = root.dataset.theme ?? (dark.matches ? "dark" : "light");
+    const next = now === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {
+      // Storage is off: the choice lasts for this page.
+    }
+  });
+}
+
+/** The visitor's system and processor, as far as the browser says. */
+async function thisComputer() {
+  const agent = navigator.userAgent;
+  if (/Android|iPhone|iPad|CrOS/.test(agent) || navigator.maxTouchPoints > 1) {
+    if (!/Windows/.test(agent)) return undefined;
+  }
+  const os = /Windows/.test(agent)
+    ? "windows"
+    : /Macintosh/.test(agent)
+      ? "macos"
+      : /Linux/.test(agent)
+        ? "linux"
+        : undefined;
+  let hint = "";
+  try {
+    hint = (await navigator.userAgentData?.getHighEntropyValues(["architecture"]))?.architecture;
+  } catch {
+    // The browser keeps it to itself: use what most computers of the kind have.
+  }
+  const usual = os === "macos" || /aarch64|arm64/i.test(agent) ? "arm64" : "x64";
+  const arch = hint === "arm" ? "arm64" : hint === "x86" ? "x64" : usual;
+  return { os, arch };
+}
+
+/** Points the front page's button at the installer that fits; every other one stays listed. */
+async function startDownload() {
+  const button = document.querySelector("[data-download]");
+  const computer = button && (await thisComputer());
+  if (!computer?.os) return;
+  const fit = document.querySelector(`[data-os="${computer.os}"][data-arch="${computer.arch}"]`);
+  if (fit === null) return;
+  button.href = fit.href;
+  button.textContent = `Download for ${fit.dataset.says}`;
+  const icon = fit.closest(".card")?.querySelector("h3 .icons")?.cloneNode(true);
+  if (icon) button.prepend(icon);
+  fit.closest(".card")?.classList.add("yours");
+}
+
+/** The documentation menu on a small screen. */
+function startMenu() {
+  const button = document.querySelector(".menu-button");
+  const menu = document.querySelector("#menu");
+  button?.addEventListener("click", () => {
+    const open = menu.classList.toggle("open");
+    button.setAttribute("aria-expanded", String(open));
+  });
+  const here = menu?.querySelector("[aria-current]");
+  if (here && menu.scrollHeight > menu.clientHeight) {
+    menu.scrollTop = here.offsetTop - menu.clientHeight / 3;
+  }
+}
+
+/** Loads the search index the first time it is needed. */
+let index;
+const searchIndex = () => {
+  index ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = `${base}assets/search.js`;
+    script.onload = () => resolve(window.SITE_SEARCH);
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  return index;
+};
+
+/** How well an entry fits: a word in a title counts for more than one in the text. */
+function scoreOf(entry, words) {
+  let score = 0;
+  for (const word of words) {
+    const inPage = entry.p.toLowerCase().includes(word);
+    const inHeading = entry.h.toLowerCase().includes(word);
+    const inText = entry.t.toLowerCase().includes(word);
+    if (!inPage && !inHeading && !inText) return 0;
+    score += (inPage ? 6 : 0) + (inHeading ? 8 : 0) + (inText ? 1 : 0);
+  }
+  return score;
+}
+
+/** The text around the first word found. */
+function excerpt(text, words) {
+  const at = Math.max(0, text.toLowerCase().indexOf(words[0]));
+  const from = Math.max(0, at - 50);
+  return `${from > 0 ? "…" : ""}${text.slice(from, from + 150)}${text.length > from + 150 ? "…" : ""}`;
+}
+
+function resultItem(entry, words) {
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = base + entry.u;
+  const title = document.createElement("strong");
+  title.textContent = entry.h ? `${entry.p}: ${entry.h}` : entry.p;
+  const text = document.createElement("span");
+  text.textContent = excerpt(entry.t, words);
+  link.append(title, text);
+  item.append(link);
+  return item;
+}
+
+function startSearch() {
+  const dialog = document.querySelector("dialog.search");
+  const input = dialog.querySelector("input");
+  const status = dialog.querySelector(".search-status");
+  const results = dialog.querySelector(".results");
+
+  const show = async () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      results.replaceChildren();
+      status.textContent = "";
+      return;
+    }
+    let entries;
+    try {
+      entries = await searchIndex();
+    } catch {
+      status.textContent = "Search could not be loaded. Use the list of pages instead.";
+      return;
+    }
+    const found = entries
+      // The index is in the menu's order, guides first: a page near its end counts for less.
+      .map((entry, at) => ({
+        entry,
+        score: scoreOf(entry, words) * (1 - (0.8 * at) / entries.length),
+      }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score);
+    results.replaceChildren(...found.slice(0, 20).map(({ entry }) => resultItem(entry, words)));
+    status.textContent =
+      found.length === 0
+        ? "Nothing found. Try another word."
+        : found.length > 20
+          ? `The best 20 of ${found.length} places`
+          : `${found.length} ${found.length === 1 ? "place" : "places"}`;
+  };
+
+  const open = () => {
+    dialog.showModal();
+    input.select();
+    searchIndex().catch(() => {});
+  };
+  document.querySelector("[data-search]")?.addEventListener("click", open);
+  input.addEventListener("input", show);
+  // Enter goes to the first result, in place of closing the dialog.
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    results.querySelector("a")?.click();
+  });
+  results.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  document.addEventListener("keydown", (event) => {
+    const typing = /^(?:INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+    const asked =
+      (event.key === "/" && !typing) || (event.key === "k" && (event.metaKey || event.ctrlKey));
+    if (!asked || dialog.open) return;
+    event.preventDefault();
+    open();
+  });
+}
+
+/** Opens the folded parts of a release that a link points at. */
+function startReleases() {
+  const openTarget = () => {
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    for (const part of target?.closest(".release")?.querySelectorAll(":scope > details") ?? []) {
+      part.open = true;
+    }
+  };
+  openTarget();
+  addEventListener("hashchange", openTarget);
+}
+
+startTheme();
+startDownload();
+startMenu();
+startSearch();
+startReleases();
