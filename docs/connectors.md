@@ -9,20 +9,23 @@ command for it.
 
 ## What to know first
 
+> [!IMPORTANT]
+> **Your network is involved.** The client's data travels over the internet to this computer. Get the
+> client's written agreement, and make sure this computer and its network are authorised for the system's
+> classification. `aa` asks you to confirm each time and records your answer.
+
 - **They only read.** `aa` makes only the calls in a fixed list for each service, and none of them changes
   anything there.
 - **They run only when you start one.** No model, schedule or screen can start an import.
-- **Your network is involved.** The client's data travels over the internet to this computer. Get the
-  client's written agreement, and make sure this computer and its network are authorised for the system's
-  classification. `aa` asks you to confirm each time and records your answer.
 - **Keys stay in your keychain**, or in an environment variable you name. A key is never written into the
   engagement, and a variable's value is never stored.
 - **Secrets are masked.** Passwords and keys `aa` recognises in plain text are masked before anything is
   kept. A document that can't be masked is left out.
 - **The client can see it.** Reads show up in the service's own logs.
 
-An import shows what the service said at that moment. It is not proof that a control works, and its
-collection record lists what was not read.
+> [!NOTE]
+> An import shows what the service said at that moment. It is not proof that a control works, and its
+> collection record lists what was not read.
 
 ## Importing from GitHub
 

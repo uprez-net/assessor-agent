@@ -3,6 +3,7 @@
 For Windows 10 and 11, on Intel/AMD (x64) and ARM (arm64). You need no administrator rights for your
 own account.
 
+> [!WARNING]
 > **The installer is not signed.** The project has no code-signing certificate yet, so Windows does not
 > recognise the publisher and will warn you, or may not trust the file at all. Check the file first, as
 > in step 2. If your organisation blocks unsigned installers, ask your IT team.

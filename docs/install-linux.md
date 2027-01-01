@@ -3,6 +3,7 @@
 For x64 and arm64. Use the package for your distribution, or `install.sh`, which needs no root and works
 on any glibc distribution. Alpine has its own files.
 
+> [!WARNING]
 > **The packages are not signed.** Your package manager may warn about that, and Alpine needs a flag to
 > go on. Check the file against the release's signed checksums first, as in step 2.
 

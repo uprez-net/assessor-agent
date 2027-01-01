@@ -143,10 +143,10 @@ ${shot(point.image, point.alt, true)}
 <section class="band">
 <h2>${icons("shield-check")}Where your data goes</h2>
 <dl class="facts">
-<div><dt>${icons("hard-drive")}On your disk</dt><dd>Evidence, file names, search index, notes, decisions and the audit log are all encrypted. No setting turns that off.</dd></div>
+<div class="ok"><dt>${icons("hard-drive")}On your disk</dt><dd>Evidence, file names, search index, notes, decisions and the audit log are all encrypted. No setting turns that off.</dd></div>
 <div><dt>${icons("server")}To your model server</dt><dd>The text a task needs goes to the model you chose, by default on your own computer or network.</dd></div>
-<div><dt>${icons("cloud")}To a hosted AI service</dt><dd>Only for non-classified work, and only after you agree. It is refused for OFFICIAL: Sensitive and above.</dd></div>
-<div><dt>${icons("eye-off")}To us</dt><dd>Nothing. There is no account, no telemetry and no crash upload.</dd></div>
+<div class="care"><dt>${icons("cloud")}To a hosted AI service</dt><dd>Only for non-classified work, and only after you agree. It is refused for OFFICIAL: Sensitive and above.</dd></div>
+<div class="ok"><dt>${icons("eye-off")}To us</dt><dd>Nothing. There is no account, no telemetry and no crash upload.</dd></div>
 </dl>
 <p><a href="${base}docs/security-notes/">Security notes for assessors</a> and the <a href="${base}docs/threat-model/">threat model</a> have the detail.</p>
 </section>

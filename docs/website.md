@@ -15,6 +15,9 @@ it loads nothing from another site, sets no cookies and has no analytics.
 | Other icons | `tools/site/icons/lucide`: drawings from [Lucide](https://lucide.dev) 1.95.0 (ISC and MIT, licence beside them), the set the apps use |
 | Everything else | [`tools/site`](../tools/site) |
 
+A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` is shown as a
+coloured note, on the site and on GitHub alike.
+
 To add a page, write a Markdown file in `docs/` and add a line for it to `docs/README.md`. The build stops if
 a page is not in the menu, or if a link, a heading or a picture it points to does not exist. The website
 workflow builds the site for every pull request that touches documentation, so a mistake shows before it is

@@ -13,6 +13,7 @@ import { searchIndex } from "#src/search.ts";
 import { SiteError } from "#src/site.ts";
 
 const ASSETS = join(import.meta.dir, "..", "assets");
+const FUZZY = join(import.meta.dir, "client", "fuzzy.ts");
 const ICON = "apps/desktop/src-tauri/icons/128x128.png";
 const IMAGES = "docs/images";
 
@@ -37,6 +38,12 @@ async function imageSizes(root: string): Promise<Map<string, ImageSize>> {
   }
   return sizes;
 }
+
+/** A TypeScript file as the plain module a browser runs. */
+const browserScript = async (path: string): Promise<string> =>
+  new Bun.Transpiler({ loader: "ts", target: "browser" }).transformSync(
+    await Bun.file(path).text(),
+  );
 
 function inRepo(root: string, path: string): "file" | "folder" | undefined {
   const full = join(root, path);
@@ -86,6 +93,7 @@ export async function buildSite({ root, outDir, base, releases }: SiteInput): Pr
     ["releases/index.html", releasesPage(base, releases)],
     ["404.html", notFoundPage(base)],
     ["assets/search.js", searchIndex(rendered.filter(({ page }) => page.source !== DOCS_INDEX))],
+    ["assets/fuzzy.js", await browserScript(FUZZY)],
     ...rendered.map(({ page, rendered: body }): [string, string] => [
       `${page.url}index.html`,
       docPage(base, pages, page, body),

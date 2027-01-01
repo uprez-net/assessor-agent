@@ -7,6 +7,10 @@ other OpenAI-compatible services) are an opt-in trial mode for **non-classified 
 ([Amendment A1](BUILD-SPEC.md#amendment-a1-15-december-2026-code-style-and-hosted-model-providers),
 [decision 0002](decisions/0002-hosted-model-providers.md)).
 
+> [!WARNING]
+> A hosted provider gets the text of the evidence a task needs. `aa` refuses one for any engagement
+> classified OFFICIAL: Sensitive or above.
+
 | Command | What it does |
 |---|---|
 | `aa model set --engagement <id> --provider <id> [--role chat\|embeddings] [--model] [--base-url] [--key-env] [--allow-hosted]` | Sets the model for one role (default `chat`) |

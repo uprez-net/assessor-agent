@@ -14,9 +14,10 @@ assessment from install to a sealed pack. After it comes the reference: each scr
 shortcuts, where data lives and what is never stored. The app has a short version of the steps
 that works offline: **System**, Help, **An assessment, step by step**.
 
-The pictures show the real app on the project's made-up evidence, for a fictional organisation. A small
-scripted stand-in took the place of the AI model, so your model's wording will differ. They show the
-window's contents, without your system's title bar.
+> [!NOTE]
+> The pictures show the real app on the project's made-up evidence, for a fictional organisation. A small
+> scripted stand-in took the place of the AI model, so your model's wording will differ. They show the
+> window's contents, without your system's title bar.
 
 ## An assessment, step by step
 

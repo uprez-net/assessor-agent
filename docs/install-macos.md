@@ -3,6 +3,7 @@
 For Macs with Apple silicon (M1 and later) and Intel Macs. The installer asks for an administrator's
 password, because it installs for the whole computer.
 
+> [!WARNING]
 > **The installer is not signed or notarised.** The project has no Apple Developer ID yet, so macOS says
 > it cannot check the app and will not open it on a double-click. Check the file first, as in step 2. If
 > your organisation manages your Mac, it may not allow this at all: ask your IT team.

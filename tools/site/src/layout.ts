@@ -48,7 +48,7 @@ export function pageHtml({ base, title, description, active, main }: PageFrame):
 <link rel="stylesheet" href="${base}assets/site.css">
 <link rel="stylesheet" href="${base}assets/pages.css">
 <script src="${base}assets/theme.js"></script>
-<script src="${base}assets/site.js" defer></script>
+<script src="${base}assets/site.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>

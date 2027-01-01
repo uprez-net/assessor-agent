@@ -109,6 +109,14 @@ describe("rendering", () => {
     ]);
   });
 
+  test("gives a marked quote its colour, icon and title, and leaves another quote alone", () => {
+    const { body } = renderMarkdown("> [!WARNING]\n> Check it.\n\n> Said by someone", same);
+    expect(body.text).toContain('<blockquote class="note warning"><p class="note-title"><span');
+    expect(body.text).toContain("Warning</p>\n<p>Check it.");
+    expect(body.text).toContain("<blockquote>");
+    expect(body.text).not.toContain("[!");
+  });
+
   test("lets a wide table scroll inside itself", () => {
     const { body } = renderMarkdown("| a | b |\n|---|---|\n| 1 | 2 |", same);
     expect(body.text).toContain('<div class="scroll" tabindex="0"><table>');

@@ -1,3 +1,5 @@
+import { createSearch, excerpt, pieces } from "./fuzzy.js";
+
 const root = document.documentElement;
 const base = root.dataset.base ?? "/";
 
@@ -114,48 +116,43 @@ function startDocsMenu() {
   showCurrent();
 }
 
-/** Loads the search index the first time it is needed. */
-let index;
-const searchIndex = () => {
-  index ??= new Promise((resolve, reject) => {
+/** The most results shown at once. */
+const MOST = 20;
+
+/** The search, with its index loaded the first time it is needed. */
+let search;
+const loadSearch = () => {
+  search ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = `${base}assets/search.js`;
-    script.onload = () => resolve(window.SITE_SEARCH);
+    script.onload = () => resolve(createSearch(window.SITE_SEARCH));
     script.onerror = reject;
     document.head.append(script);
   });
-  return index;
+  return search;
 };
 
-/** How well an entry fits: a word in a title counts for more than one in the text. */
-function scoreOf(entry, words) {
-  let score = 0;
-  for (const word of words) {
-    const inPage = entry.p.toLowerCase().includes(word);
-    const inHeading = entry.h.toLowerCase().includes(word);
-    const inText = entry.t.toLowerCase().includes(word);
-    if (!inPage && !inHeading && !inText) return 0;
-    score += (inPage ? 6 : 0) + (inHeading ? 8 : 0) + (inText ? 1 : 0);
+/** Text with the words that were found marked in it. */
+function marked(tag, text, words) {
+  const element = document.createElement(tag);
+  for (const piece of pieces(text, words)) {
+    if (!piece.hit) {
+      element.append(piece.text);
+      continue;
+    }
+    const mark = document.createElement("mark");
+    mark.textContent = piece.text;
+    element.append(mark);
   }
-  return score;
+  return element;
 }
 
-/** The text around the first word found. */
-function excerpt(text, words) {
-  const at = Math.max(0, text.toLowerCase().indexOf(words[0]));
-  const from = Math.max(0, at - 50);
-  return `${from > 0 ? "…" : ""}${text.slice(from, from + 150)}${text.length > from + 150 ? "…" : ""}`;
-}
-
-function resultItem(entry, words) {
+function resultItem({ entry, words }) {
   const item = document.createElement("li");
   const link = document.createElement("a");
   link.href = base + entry.u;
-  const title = document.createElement("strong");
-  title.textContent = entry.h ? `${entry.p}: ${entry.h}` : entry.p;
-  const text = document.createElement("span");
-  text.textContent = excerpt(entry.t, words);
-  link.append(title, text);
+  const title = entry.h ? `${entry.p}: ${entry.h}` : entry.p;
+  link.append(marked("strong", title, words), marked("span", excerpt(entry.t, words), words));
   item.append(link);
   return item;
 }
@@ -167,40 +164,28 @@ function startSearch() {
   const results = dialog.querySelector(".results");
 
   const show = async () => {
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
-      results.replaceChildren();
-      status.textContent = "";
-      return;
-    }
-    let entries;
+    const query = input.value;
+    let found;
     try {
-      entries = await searchIndex();
+      found = (await loadSearch())(query);
     } catch {
       status.textContent = "Search could not be loaded. Use the list of pages instead.";
       return;
     }
-    const found = entries
-      // The index is in the menu's order, guides first: a page near its end counts for less.
-      .map((entry, at) => ({
-        entry,
-        score: scoreOf(entry, words) * (1 - (0.8 * at) / entries.length),
-      }))
-      .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score);
-    results.replaceChildren(...found.slice(0, 20).map(({ entry }) => resultItem(entry, words)));
-    status.textContent =
-      found.length === 0
-        ? "Nothing found. Try another word."
-        : found.length > 20
-          ? `The best 20 of ${found.length} places`
-          : `${found.length} ${found.length === 1 ? "place" : "places"}`;
+    // Something else was typed while the index loaded: that search shows its own results.
+    if (query !== input.value) return;
+    results.replaceChildren(...found.slice(0, MOST).map(resultItem));
+    dialog.scrollTop = 0;
+    if (query.trim() === "") status.textContent = "";
+    else if (found.length === 0) status.textContent = "Nothing found. Try another word.";
+    else if (found.length > MOST) status.textContent = `The best ${MOST} of ${found.length} places`;
+    else status.textContent = found.length === 1 ? "1 place" : `${found.length} places`;
   };
 
   const open = () => {
     dialog.showModal();
     input.select();
-    searchIndex().catch(() => {});
+    loadSearch().catch(() => {});
   };
   document.querySelector("[data-search]")?.addEventListener("click", open);
   input.addEventListener("input", show);
@@ -209,6 +194,14 @@ function startSearch() {
     if (event.key !== "Enter") return;
     event.preventDefault();
     results.querySelector("a")?.click();
+  });
+  // The arrow keys go through the results, and back up to the box.
+  dialog.addEventListener("keydown", (event) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const stops = [input, ...results.querySelectorAll("a")];
+    stops[stops.indexOf(document.activeElement) + step]?.focus();
   });
   results.addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {

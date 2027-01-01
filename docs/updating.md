@@ -63,6 +63,9 @@ aa destroy --engagement <id>
 Or choose **Destroy…** on the desktop app's Home screen. It asks for the passphrase or the recovery code,
 erases the keys and then the files, and keeps a small signed record that it did.
 
+> [!CAUTION]
+> This can't be undone: once the keys are gone, nobody can read the engagement's data again.
+
 It can't reach copies made earlier: backups, snapshots, sync folders, and anything you wrote out with
 `--out`. Remove those yourself, and destroy the recovery code once you no longer need it.
 

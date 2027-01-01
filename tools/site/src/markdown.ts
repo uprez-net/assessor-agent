@@ -1,4 +1,5 @@
-import { Html } from "#src/html.ts";
+import { Html, html } from "#src/html.ts";
+import { icons } from "#src/icons.ts";
 
 export interface Heading {
   readonly level: number;
@@ -92,6 +93,27 @@ function outline(markup: string): Pick<Rendered, "headings" | "sections"> {
   };
 }
 
+/** The kinds of note GitHub's Markdown has, each with its icon. Their colours are in site.css. */
+const NOTES: Readonly<Record<string, string>> = {
+  note: "info",
+  tip: "lightbulb",
+  important: "message-square-exclamation-point",
+  warning: "triangle-exclamation-point",
+  caution: "octagon-exclamation-point",
+};
+
+/** Turns a quote that starts with `[!NOTE]` or its like into a note with a title. */
+const colourNotes = (markup: string): string =>
+  markup.replace(
+    /<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/g,
+    (_, name: string) => {
+      const kind = name.toLowerCase();
+      const title = `${name.slice(0, 1)}${kind.slice(1)}`;
+      return html`<blockquote class="note ${kind}"><p class="note-title">${icons(NOTES[kind] ?? "info")}${title}</p>
+<p>`.text;
+    },
+  );
+
 /** Sends each link and picture where the site has it, and lets a wide table scroll by itself. */
 function rewrite(markup: string, resolver: Resolver): string {
   return new HTMLRewriter()
@@ -127,11 +149,13 @@ function rewrite(markup: string, resolver: Resolver): string {
  * notes from GitHub cannot bring in a script.
  */
 export function renderMarkdown(markdown: string, resolver: Resolver): Rendered {
-  const markup = Bun.markdown.html(markdown, {
-    headings: { ids: true },
-    autolinks: true,
-    noHtmlBlocks: true,
-    noHtmlSpans: true,
-  });
+  const markup = colourNotes(
+    Bun.markdown.html(markdown, {
+      headings: { ids: true },
+      autolinks: true,
+      noHtmlBlocks: true,
+      noHtmlSpans: true,
+    }),
+  );
   return { body: new Html(rewrite(markup, resolver)), ...outline(markup) };
 }

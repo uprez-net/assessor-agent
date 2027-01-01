@@ -61,8 +61,11 @@ An engagement is one assessment of one system, with its own encryption key. In t
 
 ![The new engagement form](images/new-engagement.webp)
 
-For practice, choose non-classified (NC). Pick a passphrase of at least 12 characters, and write down
-the recovery code when it is shown: it appears once, and nobody can recover the passphrase for you.
+For practice, choose non-classified (NC) and pick a passphrase of at least 12 characters.
+
+> [!IMPORTANT]
+> Write down the recovery code when it is shown. It appears once, and nobody can recover the passphrase for
+> you.
 
 In a terminal:
 

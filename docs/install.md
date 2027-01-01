@@ -7,6 +7,7 @@ install from an archive, follow `INSTALL.md` ([docs/offline-install.md](offline-
 instead. For one system at a time, with every step and what to do when something goes wrong, see the
 guides for [Windows](install-windows.md), [macOS](install-macos.md) and [Linux](install-linux.md).
 
+> [!WARNING]
 > **The installers are unsigned and unverified for now.** There are no code-signing
 > certificates yet: no Authenticode certificate for Windows, no Apple Developer ID for macOS.
 > Your device might not trust them: Windows SmartScreen and macOS Gatekeeper warn that the publisher

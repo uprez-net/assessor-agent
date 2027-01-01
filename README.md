@@ -6,6 +6,7 @@
 
 ![The review screen: a proposed outcome for a control, with the quoted words highlighted in the client's file](docs/images/review-proposal.webp)
 
+> [!NOTE]
 > **Status: early releases (0.x), under active development.** There are installers for every platform. They are not signed yet, so your device might not trust them: see [Install](#install). [`changelog/`](changelog) says what each release changed, and what comes next is in the [issues](https://github.com/uprez-net/assessor-agent/issues).
 >
 > **New here?** [An assessment, step by step](docs/desktop.md#an-assessment-step-by-step) goes from install to a sealed pack on synthetic evidence, with a picture of each step.
@@ -65,6 +66,7 @@ One binary per target, built with `bun build --compile`: Linux x64 and arm64 (pl
 Get the installer for your computer from the [website](https://uprez-net.github.io/assessor-agent/#download): download one file, run it, and it
 puts `aa` on your `PATH` and opens the setup steps.
 
+> [!WARNING]
 > **The installers are not signed yet, so your device might not trust them.** The project has no code-signing
 > certificates, so Windows and macOS warn that the publisher cannot be verified. Check the file against the
 > release's `SHA256SUMS` before you run it. The guides say how, and what to choose when the warning appears.

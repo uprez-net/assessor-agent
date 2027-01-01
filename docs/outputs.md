@@ -3,6 +3,7 @@
 Everything `aa` holds is encrypted. This page covers the three things you can take out of it, and how you or
 anyone else can check them later.
 
+> [!WARNING]
 > **Anything you write out is not encrypted.** Exports, sealed packs and audit trails are ordinary files in
 > the folder you name. Keep and send them as their classification requires.
 
