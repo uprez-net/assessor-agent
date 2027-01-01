@@ -54,9 +54,9 @@ These are the statements section 7 asks someone to accept before the threat mode
   `engagement.toml` (backups, snapshots, sync tools, SSD blocks); with the passphrase or recovery
   code such a copy still opens surviving data. `aa destroy` tells the user so. Evidence:
   section 5.10; `apps/cli/src/engagement/destroy.ts`.
-- [ ] **8. The hardening pass (P6-T4, #56).** The idle lock covers only the review screen; the
-  redaction review in section 5.9 found no change needed; `aa doctor` reports wide permissions but
-  does not fix them. Evidence: sections 5.9 and 5.11; `apps/cli/test/idle.test.ts`,
+- [ ] **8. The hardening pass (P6-T4, #56).** The idle lock covers the review screen and, since they
+  were added, the terminal app and the desktop app; the redaction review in section 5.9 found no change
+  needed; `aa doctor` reports wide permissions and narrows them only with `--fix-permissions`. Evidence: sections 5.9 and 5.11; `apps/cli/test/idle.test.ts`,
   `review.test.ts`, `redaction.test.ts`, `crash-report.test.ts` and `doctor-host.test.ts` pass.
 - [ ] **Threat model reviewed (#57, P6-T5 "Reviewed by the security owner").** Tick when the
   eight statements above are decided. Then the "Status" paragraph at the top of the threat model

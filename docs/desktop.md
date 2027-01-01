@@ -14,6 +14,10 @@ assessment from install to a sealed pack. After it comes the reference: each scr
 shortcuts, where data lives and what is never stored. The app has a short version of the steps
 that works offline: **System**, Help, **An assessment, step by step**.
 
+The pictures show the real app on the project's made-up evidence, for a fictional organisation. A small
+scripted stand-in took the place of the AI model, so your model's wording will differ. They show the
+window's contents, without your system's title bar.
+
 ## An assessment, step by step
 
 Each step says what to do, what you should see, and what to do if you don't. To practise, use the
@@ -23,7 +27,8 @@ on a connected machine, unpack it, and use the folder `packages/eval/fixtures/pa
 
 You need a model server on this computer or your network, such as llama.cpp's `llama-server` or
 Ollama, with a chat model and an embeddings model. [model-setup.md](model-setup.md) sets one up,
-also offline. Install the app first, as [Install](#install) below says.
+also offline. Install the app first: see [Windows](install-windows.md), [macOS](install-macos.md) or
+[Linux](install-linux.md).
 
 ### 1. Set up this computer
 
@@ -34,6 +39,8 @@ model.
 
 **You should see** a summary with each check marked **Passed**, and **Create your first
 engagement**.
+
+![The setup summary](images/setup-summary.webp)
 
 **If not,** the page says what to do next.
 
@@ -59,6 +66,8 @@ shown once. Tick **I have stored the recovery code**, then **Continue**.
 
 **You should see** the engagement's name and classification at the top of the window.
 
+![The new engagement form](images/new-engagement.webp)
+
 **If not,** the field that needs a change says so. Hosted providers are offered only for NC. If
 you closed the app before it opened, the engagement is listed on Home: open it with its passphrase.
 
@@ -66,13 +75,15 @@ you closed the app before it opened, the engagement is listed on Home: open it w
 
 **Do this.** Go to **Evidence**. Drop files, folders or ZIP archives on the page, or choose **Add
 files…** or **Add folders…**. If the client uses GitHub, Vercel, AWS, Google Cloud or Azure, choose
-it under **Import from** ([GitHub](#importing-from-github),
-[the others](#importing-from-a-cloud-provider)). For practice, add the `policies` folder. Give the
+it under **Import from** ([GitHub](connectors.md#importing-from-github),
+[the others](connectors.md#importing-from-a-cloud-provider)). For practice, add the `policies` folder. Give the
 **Classification of this evidence** and who it was **Supplied by** if you know, then choose **Add
 the evidence**. You can use other screens while it runs.
 
 **You should see** "Added 1 of 1 path." and the files in the evidence library, the new ones
 marked. Open a row to read the pieces the app will quote from.
+
+![The evidence library](images/evidence-library.webp)
 
 **If not:**
 
@@ -95,6 +106,10 @@ ends.
 **You should see** a proposed outcome for each control with the quotes it rests on. Gaps then
 lists what is missing, out of date or inconsistent, and drafts requests to the client.
 
+![Map: a proposed outcome for each control, with its quotes](images/analysis-map-result.webp)
+
+![Gaps: what the rules found](images/analysis-gaps-result.webp)
+
 **If not:**
 
 - The model does not answer: go to **Models** and choose **Test**.
@@ -109,6 +124,8 @@ lists what is missing, out of date or inconsistent, and drafts requests to the c
 **Assessment cutoff (optional)** if the answer depends on a date.
 
 **You should see** an answer in parts, each with the exact passage it quotes and where that is.
+
+![An answer with its quotes](images/ask-answer.webp)
 
 **If not,** the app says what the evidence does not show instead of guessing. Try **Search** with
 an exact word, name or number, ask in other words, or add the missing document. A part whose quote
@@ -125,6 +142,8 @@ to fix.
 **You should see** each control marked with your decision. The model only proposes: nothing is an
 outcome until you decide it.
 
+![The review queue, with the quoted words highlighted in the source](images/review-proposal.webp)
+
 **If not:**
 
 - "Nothing to accept": there is no proposed outcome. Choose **Edit** and set one yourself.
@@ -139,6 +158,8 @@ text to the client yourself. Record what they say under **Answer**, then **Close
 
 **You should see** each request in the **Log** with its number, from RFI-001, and those still open.
 
+![The request log](images/rfi-log.webp)
+
 **If not,** and there is nothing to raise from the gaps, run Gaps first. When the client sends more
 documents, add them as evidence and map those controls again.
 
@@ -150,6 +171,8 @@ classification requires.
 
 **You should see** the controls matrix (XLSX) and the report drafts (DOCX and Markdown).
 **Reveal in folder** opens them. They are drafts: read and finish the report yourself.
+
+![What an export wrote](images/outputs-export-result.webp)
 
 **If not:**
 
@@ -165,6 +188,8 @@ encrypted**: keep it and send it as the classification requires. Then open **Che
 it that folder. When you finish, choose **Lock** at the top of the window.
 
 **You should see** the pack reported as "intact" and, after the lock, "No engagement open".
+
+![A sealed pack, checked](images/outputs-check.webp)
 
 **If not:**
 
@@ -188,7 +213,8 @@ WebKitGTK 4.1 on Linux). The app is built for Windows x64, macOS (Apple silicon 
 glibc Linux x64.
 
 The installers are unsigned for now, so Windows and macOS warn that the publisher cannot be
-verified. Check the file against the release's `SHA256SUMS` before you run it.
+verified, and your device may not trust them. Check the file against the release's `SHA256SUMS` before
+you run it.
 
 ## First run
 
@@ -211,6 +237,8 @@ a step. The rail along the top marks each step done, current or to do.
   explains it, with **Check again**.
 - **The summary** lists what is ready and offers **Create your first engagement**, which opens
   the new engagement form with the provider you chose filled in (at NC for a hosted one).
+
+![Choosing where the model runs](images/setup-provider.webp)
 
 You can load answers from a JSON file, as `aa setup --from` does, or choose **Skip for now**.
 Setup stays reachable from Settings and System (**Run setup again**). It stores nothing.
@@ -244,6 +272,8 @@ of the window and stay until you choose **Dismiss**. With nothing open, Home sho
 | Settings | Theme, text size, idle lock, data folder, your name, rule settings, setup again | `aa rules`, `aa setup` |
 | System | Updates, checks of this machine, a support report with no client data, help and About | `aa update`, `aa doctor`, `aa support` |
 
+![The command palette](images/palette.webp)
+
 The command palette (**Run an action**, Ctrl-K, or Cmd-K on a Mac) lists every action the terminal app has, found by
 the same fuzzy match. Each opens as a form with the same choices as its flags. Fields that are
 not needed are under **More options**; required fields and any problem stay in view.
@@ -256,117 +286,17 @@ path removed. Enter or **Add** puts them in the list. Each item shows whether it
 ZIP archive or a file; a path that does not exist or cannot be read is flagged and is not sent.
 The options are shown before anything is listed, and a summary follows the run. The window never
 reads a file: only the paths go to the engine, which checks and reads them as `aa ingest` does.
+[Evidence](evidence.md) lists the file types, the limits and what each status means.
 
-## Importing from GitHub
+![Adding evidence](images/evidence-add.webp)
 
-Reads documents straight from a client's private or public repository, so nobody has to download and
-send them. It takes documents (README, SECURITY, architecture, decision records, runbooks and
-policies), and can make one **security profile of the code**. The code itself is not kept.
+## Importing from a service
 
-**Before you start:** get the client's written agreement, and make sure this computer and its network
-are authorised for the engagement's classification. The app asks you to confirm that each time and
-records your answer.
+On **Evidence**, **Import from** reads documents, settings and logs from a client's GitHub, Vercel, AWS,
+Google Cloud or Azure account, with a read-only key you paste once. [Connectors](connectors.md) has the
+steps for each, the key to ask the client for and what each import brings.
 
-1. **Get a key.** On GitHub, open Settings, Developer settings, Personal access tokens, and make a
-   fine-grained token. Choose only the repositories in scope, give **Contents** read-only access and
-   set an expiry date. A classic token that can also change things is refused.
-2. **Connect.** On **Evidence**, choose **GitHub** under **Import from**, agree, then paste the key. It
-   is kept in this computer's keychain. You do this once for each engagement.
-3. **Pick the repository** from the list, or type it as `owner/name`.
-4. **Check the list of documents.** Each folder has a switch with the name of every file under it;
-   switch off what you do not need, and type the path of any other document you want. Source code,
-   settings files and archives are refused there.
-5. **Keep or switch off the security profile of the code.** It reads up to 200 files of code and
-   settings, and quotes the lines that show how the system signs people in, encrypts, logs, is built
-   and is run, each with its file and line number. Fixed rules make it, not the model. A quoted line
-   shows what is in the code, not that a control works.
-6. Choose **Import**. One import takes up to 200 documents.
-
-**You should see** "Imported from GitHub" with the commit, and the documents in the evidence library
-with a collection record that says what was asked for and what was left out. Importing again later
-takes only what has changed.
-
-**If not:**
-
-- **The key did not work.** It may be expired, or not cover that repository. The app offers to connect
-  again with a new one.
-- **A document is marked `holds_secret`.** It is a Word, PDF or similar file with a password or key in
-  it, so it was left out. Ask the client for a clean copy. In plain text files the secret is masked
-  instead, and the result says how many were.
-- **A document is marked `not_checked` or `in_git_lfs`.** Not all of its text could be read, such as a
-  scan, or the repository holds only a pointer to it. Ask for the file, look at it yourself, then add
-  it as a file.
-- **The import did not finish.** What was read is kept and marked partial under **Needs a look**.
-  Import again for the rest, or keep it as it is under **Connections**.
-
-When you finish the assessment, choose **Connections**, then **Disconnect GitHub**, and ask the client
-to revoke the key: removing it from this computer does not.
-
-## Importing from a cloud provider
-
-Reads settings and logs straight from the client's Vercel, AWS, Google Cloud or Azure account, so
-nobody has to take screenshots. It only reads: nothing is changed there. Get the client's agreement
-and check this computer and network first, as for GitHub.
-
-1. **Get a key** made for this assessment, from the table below. Give it an expiry date if you can.
-2. **Connect.** On **Evidence**, choose the provider under **Import from**, agree, then paste the key.
-   It is kept in this computer's keychain. You do this once for each engagement.
-3. **Pick what the import is about:** a team or project, a Region, or a subscription.
-4. **Check what will be read.** There is a switch for each category, with the name of every document
-   under it, and the form says what is not read. Vercel's runtime logs have a switch of their own,
-   off until you turn it on, because they can hold personal data. Choose how far back the logs go:
-   7 days, 30 days or 12 weeks. Then choose **Import**.
-
-| Provider | Key to ask the client for | What you paste |
-|---|---|---|
-| Vercel | A token whose scope is the client's team, not the full account, made by a member with the **Viewer** role. Vercel has no read-only tokens | The token |
-| AWS | An IAM user or role with only the policy **SecurityAudit**. A root user's key is refused | `ID:SECRET`, or `ID:SECRET:SESSION` for a temporary key |
-| Google Cloud | A service account with only **Viewer**, **Security Reviewer** and **Private Logs Viewer** on the project | Its whole JSON key file |
-| Azure | An app registration with only **Reader** and **Security Reader** on the subscription | `TENANT:CLIENT:SECRET` |
-
-If a key may not read something, the import leaves that document out, says so in the collection record
-and goes on. Two cases to know:
-
-- **AWS Regions.** A key that may not list the account's Regions is shown all of them, marked "may not
-  be switched on". Nothing can be read from one that is not.
-- **Azure policy results.** If the collection record says the key had no access to
-  `configuration/policy-results.txt`, ask the client for an export of Policy compliance instead of a
-  wider role.
-
-What each category brings:
-
-| | Vercel | AWS | Google Cloud | Azure |
-|---|---|---|---|---|
-| **Who has access** | Members, invitations, access groups | Users, MFA, key age, policies, roles, password policy | Project roles, service accounts and their keys, custom roles | Role assignments, roles |
-| **Logs and log settings** | Activity log, log drain settings; runtime logs on their own switch, from up to 30 days back | CloudTrail changes and sign-ins, trails, log groups | Admin and data access audit logs, times of application errors, log buckets, sinks | Activity log, where it is sent, log workspaces |
-| **Network** | Firewall, domains, webhooks | Security groups, networks, flow logs | Firewall rules, networks, subnets | Security groups and rules, public addresses |
-| **Data stores and backups** | None | S3 buckets, RDS, disks, KMS keys, secret names, backups | Storage buckets, Cloud SQL, disks, KMS keys | Storage accounts, SQL servers, key vaults |
-| **Applications and machines** | Deployments | EC2, Lambda | Virtual machines, Cloud Run, Kubernetes | Virtual machines, web apps |
-| **Settings and checks** | Team, projects, names of environment variables | Config, GuardDuty, Security Hub | Services switched on | Resources, policies, Defender for Cloud |
-
-Each becomes one text document with a line for each item. Values of secrets, passwords and
-environment variables are never kept, and an address that logs or webhooks go to is cut to its host.
-
-**You should see** "Imported from" with the provider's name, and the documents in the evidence library
-with a collection record that says what was asked for, what was left out and what was not read at all.
-Settings that have not changed are not stored twice.
-
-**If not:**
-
-- **A document is marked `no_access`.** The key may not read it, or the client does not use that
-  service. If it is in scope, ask for read access and import again.
-- **A document is marked `rate_limited`.** The provider kept asking `aa` to slow down. Import again
-  later; the other documents are already in.
-- **A Region is missing from the AWS list.** Only Regions the account has switched on are offered.
-- **The key is too long for the Windows keychain.** This can happen with a temporary AWS key. Put it
-  in an environment variable and give the variable's name instead.
-- **A document says "cut off here".** It holds the first 5,000 lines. For a log, choose fewer days.
-- **AWS shows no changes to users or roles.** AWS logs those in N. Virginia (us-east-1): import that
-  Region too, with only **Logs** on.
-- **Azure shows no users or sign-ins.** Microsoft Entra ID is not read. Ask the client to export them.
-- For a key that does not work, or an import that did not finish, see [GitHub](#importing-from-github).
-
-When you finish, disconnect it under **Connections** and ask the client to revoke the key.
+![The app asks you to confirm before it contacts a service](images/import-github.webp)
 
 ## Working while a job runs
 
@@ -395,6 +325,16 @@ The app asks GitHub only when you press the button. To have it ask once each tim
 **Check for updates when the app starts** in Settings; Home then shows a banner when there is a newer
 version. Nothing is installed until you say so.
 
+## Light, dark and high contrast
+
+**Settings**, Theme follows your system or stays on one. High contrast is a theme of its own.
+
+| Dark | High contrast |
+|---|---|
+| ![Ask in the dark theme](images/ask-dark.webp) | ![Ask in the high contrast theme](images/ask-contrast.webp) |
+
+![Settings](images/settings.webp)
+
 ## Help and the glossary
 
 Every screen, tab, action and field has a one-line description, and the info buttons beside
@@ -404,7 +344,26 @@ index, map, gaps, proposal, outcome, RFI, scope, seal, audit log, recovery key a
 provider. Icon-only buttons, badges and header facts have tooltips, shown on hover or keyboard
 focus and closed with Esc. Statuses are never shown by colour alone: each has words and an icon.
 
-Ask shows the answer in parts, each with its verified quotes and their source coordinates such as attachment paths, pages, lines and cells. A part that fails its check is left out, and the answer is marked partial with how many parts were left out and why. What the evidence does not show is listed under **Not shown in the evidence**, and a correction from the policy review check sits under its part, labelled, without changing the model's text. A question asked right after an answer is a follow-up that carries the last two answered turns. Enter an **Assessment cutoff** for a policy review or specify an unambiguous ISO date in the question; otherwise the engagement's assessment date, else today, is used, and the answer says which. If the retrieved evidence is insufficient, search by exact identifier, rephrase the question or add evidence. When the engine withholds a draft, the screen displays the guard reason and directs you to the source. If the provider fails, check the model configuration.
+![The steps of an assessment, under Help](images/help-walkthrough.webp)
+
+## How Ask answers
+
+An answer comes in parts, each with its quotes and where they are: the attachment path, page, lines or
+cells. A part that fails its check is left out, and the answer is marked partial, with how many were left
+out and why.
+
+- **Not shown in the evidence** lists what the evidence does not say.
+- **A correction** from the policy review check sits under its part, labelled. The model's own text is left
+  as it was.
+- **A follow-up** asked right after an answer carries the last two questions and answers with it.
+- **Assessment cutoff** is the date a policy review is judged at. Without one, `aa` uses an unambiguous ISO
+  date in your question, else the engagement's assessment date, else today. The answer says which.
+
+If the evidence found is not enough, search for an exact identifier, ask in other words or add evidence. If
+the whole draft is withheld, the screen says why and points you to the source. If the model does not answer,
+check it under **Models**.
+
+![The Models screen](images/models.webp)
 
 ## Shortcuts
 

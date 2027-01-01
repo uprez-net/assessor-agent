@@ -287,7 +287,7 @@ address that is not local; it is then hosted, with all the rules above.
 ## Structured output
 
 Where a provider honours `response_format: { type: "json_schema" }` (local servers, `openai`,
-`gemini`), `aa` sends the schema that way. For the others (`anthropic`, `openrouter`,
+`gemini`, `vercel-gateway`), `aa` sends the schema that way. For the others (`anthropic`, `openrouter`,
 `openai-compatible`) it adds a JSON-only instruction carrying the same schema to the system
 message instead. A server that refuses the `json_schema` request with HTTP 400 (some
 self-hosted servers do) is asked once more with the instruction; both calls are audited. Either
@@ -321,7 +321,7 @@ Common refusals:
 | Plain http to a LAN model server needs --insecure-lan at aa init; use https or a loopback address | 2 | Serve the endpoint over https |
 | A hosted model provider must be reached over https | 2 | Use the service's `https` base URL (an `openai-compatible` host given as `http`) |
 | A proxy variable (HTTP_PROXY, HTTPS_PROXY or ALL_PROXY) would carry local model calls off the machine; unset it or add the endpoint's address to NO_PROXY | 2 | Unset the proxy variables in that shell, or list the address in every `NO_PROXY`/`no_proxy` that is set |
-| This provider has no embeddings endpoint; use a local server or another provider for embeddings | 1 | Set embeddings to a local server, `openai` or `gemini` |
+| This provider has no embeddings endpoint; use a local server or another provider for embeddings | 1 | Set embeddings to a local server, or to a hosted provider the table above marks yes |
 | The named environment variable holds no API key | 1 | Set the variable in the shell that runs `aa` |
 | No API key is stored in the OS keychain for this provider and endpoint | 1 | Run `aa model set` again at a terminal and choose the keychain |
 | The OS keychain is not available; name an environment variable that holds the API key instead | 3 | Use `--key-env` |

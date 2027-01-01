@@ -3,7 +3,8 @@
 Task P7-T1. The pipeline builds every target twice from clean runners, proves the two builds are
 byte for byte identical, writes a CycloneDX SBOM, a licence report and `SHA256SUMS`, signs what
 the owner has given it keys for, and leaves a **draft release as a workflow artefact**. On a tag
-run it then attaches the bundle to the tag's GitHub release.
+run it then attaches the bundle to the tag's GitHub release. When it finishes, the website is built
+again so its download buttons point at the new files ([The website](website.md)).
 
 Releases are driven by a changelog file (see [Cutting a release](#cutting-a-release)): every pull
 request from `staging` into `main` adds `changelog/v<version>.md`, whose `bump` decides the

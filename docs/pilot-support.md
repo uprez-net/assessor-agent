@@ -42,7 +42,7 @@ anything else.
 
 | Field | Example | Where it comes from |
 |---|---|---|
-| `aa` version | `0.1.0` | the binary |
+| `aa` version | `0.9.1` | the binary |
 | Platform and architecture | `linux x64 (glibc)` | the operating system; only the six supported values |
 | Bun version | `1.4.4` | the runtime inside the binary |
 | Doctor checks | `sandbox: ok` | `aa doctor --offline`, name and status only |
@@ -71,7 +71,7 @@ and macOS; on Windows, your profile's permissions). It holds exactly these field
 |---|---|---|
 | `format` | `2` | the report's format version |
 | `at` | `2026-12-16` | the day it crashed (UTC); never the time |
-| `version`, `platform`, `arch`, `bun` | `0.1.0`, `linux`, `x64`, `1.4.4` | left out when not one of the known values |
+| `version`, `platform`, `arch`, `bun` | `0.9.1`, `linux`, `x64`, `1.4.4` | left out when not one of the known values |
 | `command` | `init` | the `aa` command that ran, only if it is one of `aa`'s own commands; never an argument or option value |
 | `error.name` | `TypeError` | a built-in error class, or `[redacted]` for any other name |
 | `error.code` | `ENOENT` | one of `aa`'s own error codes or a short list of operating-system codes; left out otherwise |
