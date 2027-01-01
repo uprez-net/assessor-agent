@@ -53,13 +53,18 @@ tests. The widest need of any path decides:
 | The change touches | Runs |
 |---|---|
 | Only documentation: `docs/`, `changelog/`, `.github/ISSUE_TEMPLATE/`, root Markdown, the pull request template, `CODEOWNERS` | Nothing |
-| Only files that cannot change the binary: a package's `test/` folder, `tools/checks`, `tools/release`, `tools/spike`, workflows other than `ci.yml`, `biome.json` | Static checks and tests |
+| Only files that cannot change the binary: a package's `test/` folder, `tools/checks`, `tools/release`, `tools/site`, `tools/spike`, workflows other than `ci.yml`, `biome.json` | Static checks and tests |
 | Anything else, including any path the lists do not name | Everything |
 
-Documents that code or tests read always run CI: `README.md`, `docs/providers.md`,
-`docs/offline-install.md`, `docs/model-setup.md` and `docs/pilot-support.md`. When code starts
+Documents that code or tests read always run CI: `README.md`, `docs/providers.md`, `docs/desktop.md`,
+`docs/cli.md`, `docs/glossary.md` and the guides the offline bundle ships (`docs/install.md`,
+`docs/offline-install.md`, `docs/model-setup.md` and `docs/pilot-support.md`). When code starts
 reading another document, add it to `DOCS_READ_BY_CODE` in the same pull request. Markdown inside
 `packages/`, `apps/` and `tools/` is measured by the repo checks, so it always runs CI too.
+
+The website has its own workflow, [`pages.yml`](../.github/workflows/pages.yml). A pull request that touches
+documentation or `tools/site` builds the site without publishing it, so a broken link or a missing picture
+fails there even when the rest of CI has nothing to do ([The website](website.md)).
 
 ## A tree is checked once
 

@@ -8,6 +8,8 @@ aa tui --engagement e1   # open straight to one engagement's unlock screen
 aa tui --data-dir ./data # use another data folder
 ```
 
+![The terminal app, open on an engagement](images/tui-open.webp)
+
 `aa tui` needs a terminal for both input and output. With either redirected it stops with exit code 1 and says to run the commands one by one.
 
 ## The screen
@@ -18,6 +20,8 @@ aa tui --data-dir ./data # use another data folder
 - **Footer:** the keys you are most likely to need, and what the app is doing now.
 
 Answers are not streamed word by word. The model's answer is shown only after every quote in it has been checked against its source (FR-21), so the footer shows each stage instead: "Searching the evidence", "Asking <model>", "Checking every quote against its source".
+
+![An answer with its sources](images/tui-answer.webp)
 
 An answer comes in parts, each with its own quotes, checked one by one. A part whose quote or claim fails its check, even after one retry, is left out and the answer says how many parts were left out and why ("partial"); the parts that passed are still shown. What the evidence does not show is listed apart, under "Not shown in the evidence". If the policy review check finds a part's dates wrong, the correction appears under that part as "Correction (checked against the cited fields)"; the model's own text stays as it wrote it. Search hits next to each other in a file are shown as one passage.
 
@@ -35,11 +39,15 @@ The first screen lists your engagements, newest first. Choose one and type its p
 
 Every command opens as a short form with the same choices as its flags; Tab moves between fields and Enter runs it. The palette (Ctrl-K) lists all of them with fuzzy search.
 
+| Typing `/` | The palette, Ctrl-K |
+|---|---|
+| ![The list of commands](images/tui-commands.webp) | ![The command palette](images/tui-palette.webp) |
+
 | Command | Does | Same as |
 |---|---|---|
 | (a question) or `/ask` | Asks from the evidence. `/ask` has an assessment cutoff field | `aa ask` |
 | `/ingest` | Adds evidence from a folder or file | `aa ingest` |
-| `/import` | Imports documents, settings and logs from GitHub, Vercel, AWS, Google Cloud or Azure, after you choose which (steps for [GitHub](desktop.md#importing-from-github) and [the others](desktop.md#importing-from-a-cloud-provider)) | |
+| `/import` | Imports documents, settings and logs from GitHub, Vercel, AWS, Google Cloud or Azure, after you choose which (see [connectors](connectors.md)) | |
 | `/connections` | Disconnects a service, or keeps an import that did not finish | |
 | `/search` | Keyword and semantic search | `aa search` |
 | `/reindex` | Rebuilds the search index | `aa index rebuild` |
@@ -63,11 +71,15 @@ Each command runs the same code as its `aa` command, with the same checks, the s
 
 ## Choosing a model
 
+![Choosing a model with Ctrl-O](images/tui-model.webp)
+
 Ctrl-O opens the model dropdown. Choose the role (chat or embeddings), then the provider and its key, then the model from the list the provider gives for that role (or **Other…** to type its name). Type to filter a long list. Each entry shows its kind and, on a local server, whether it is loaded, with its context window, size and quantisation as a hint. The app only reads a local server's list: it never loads or unloads a model. Hosted providers are refused for any engagement classified OFFICIAL: Sensitive or above, exactly as `aa model set` refuses them. For a non-classified engagement the app asks first, as `--allow-hosted` would, and records the choice in the audit trail (see [providers](providers.md)). An API key is read from your OS keychain or from an environment variable you name; the app never shows or stores it anywhere else. The change is audited and the header updates at once.
 
 ## Keys
 
 This list is the app's own help screen (press `?` on an empty input box).
+
+![The help screen](images/tui-help.webp)
 
 **Anywhere**
 
@@ -106,6 +118,35 @@ This list is the app's own help screen (press `?` on an empty input box).
 | ← → or Space | change a choice or a yes/no field |
 
 Pasting text with line breaks puts it on one line; it never sends it by itself.
+
+## Reviewing proposals
+
+Ctrl-R opens the review screen, the same one as `aa review`. The list is on the left and the selected
+control on the right, with the quoted words highlighted in the source.
+
+![The review screen](images/tui-review.webp)
+
+| Keys | Does |
+|---|---|
+| Up/Down, j/k | move |
+| PgUp/PgDn | page |
+| Home/End, g/G | first or last |
+| a | accept the proposal |
+| e | edit: set your outcome |
+| r | reject, with a reason |
+| d | details: implementation, responsibility, methods, remediation |
+| f, o | filter by status, or by outcome |
+| [ ] | scroll the evidence |
+| ? | help |
+| q | quit |
+
+[Mapping, gaps and review](analysis-and-review.md) explains the outcomes and what to look for.
+
+## Settings
+
+Ctrl-S opens settings: the models, the rule settings, the scope, your name and the idle lock.
+
+![Settings](images/tui-settings.webp)
 
 ## Locking
 

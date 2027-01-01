@@ -7,7 +7,7 @@ network, and proving the install with `aa doctor --offline`. Setting up the mode
 
 On a machine that can run an installer, `INSTALLERS.md` (next to this file) is shorter: each
 release has an installer per platform that does the steps below and opens `aa setup`. The
-installers are unsigned for now. This guide stays the way to install on an air-gapped machine or
+installers are unsigned for now, so your device may not trust them. This guide stays the way to install on an air-gapped machine or
 from an archive.
 
 Nothing in the bundle reaches the network. `aa` never downloads anything; the OCR engine and its
@@ -52,7 +52,7 @@ Do this where you downloaded the bundle, before you copy it to the offline machi
    which minisign 0.12 and earlier cannot verify:
 
    ```sh
-   minisign -Vm SHA256SUMS -x SHA256SUMS.minisig -P <public key>
+   minisign -Vm SHA256SUMS -x SHA256SUMS.minisig -P U0zzoYJGNULHmAfnC1Ve8FYRkVrNxa9ZXtF1l0rrO/y1vyVL/QBQNeXc
    ```
 
    It must print `Signature and comment signature verified`. A bundle without
@@ -149,16 +149,16 @@ xattr -d com.apple.quarantine /opt/assessor-agent/bun-darwin-arm64/aa 2>/dev/nul
 echo 'export PATH="/opt/assessor-agent/bun-darwin-arm64:$PATH"' >> ~/.zprofile
 ```
 
-Use `bun-darwin-x64` on an Intel Mac. Release binaries are signed with a Developer ID and
-notarised, but a standalone binary cannot carry its notarisation ticket, so macOS looks the ticket
-up online the first time a quarantined file runs. With no network that check fails; removing the
-quarantine attribute (the `xattr` line) is the offline alternative. Only do this after the
-checksum and signature checks above passed.
+Use `bun-darwin-x64` on an Intel Mac. Release binaries are not signed with a Developer ID or notarised
+yet, so macOS refuses to run a file marked as downloaded (quarantined). The `xattr` line removes that
+mark. Only do this after the checksum and signature checks above passed: they are what shows that the
+file is the project's.
 
-A test build (no `SHA256SUMS.minisig`) is not signed. Its `bun-darwin-x64/aa` carries a signature
-that no longer matches and must be re-signed ad hoc (`codesign --force --sign - aa`) before it
-can use the keychain; that changes the file, so `aa doctor` then reports the bundle check as
-failed. Release builds need no re-signing.
+**Intel Macs and the keychain.** Until releases are signed with a Developer ID, `bun-darwin-x64/aa`
+carries a signature that no longer matches it, and macOS can refuse it the keychain. `aa` still works and
+asks for the passphrase each time. To use the keychain, sign your copy yourself
+(`codesign --force --sign - aa`, in the binary's folder). That changes the file, so `aa doctor` then
+reports the bundle check as failed, which is expected. Apple silicon is not affected.
 
 ### Windows
 
