@@ -4,16 +4,20 @@ This guide ships in the release bundle as `INSTALLERS.md` (in the repository it 
 `docs/install.md`). Each release has one installer per platform: download it, check it, run it.
 The installer puts `aa` on your `PATH` and opens `aa setup`. For an air-gapped machine, or to
 install from an archive, follow `INSTALL.md` ([docs/offline-install.md](offline-install.md))
-instead.
+instead. For one system at a time, with every step and what to do when something goes wrong, see the
+guides for [Windows](install-windows.md), [macOS](install-macos.md) and [Linux](install-linux.md).
 
+> [!WARNING]
 > **The installers are unsigned and unverified for now.** There are no code-signing
 > certificates yet: no Authenticode certificate for Windows, no Apple Developer ID for macOS.
-> Windows SmartScreen and macOS Gatekeeper will warn that the publisher cannot be verified.
+> Your device might not trust them: Windows SmartScreen and macOS Gatekeeper warn that the publisher
+> cannot be verified.
 > **Before you run an installer, check it against `SHA256SUMS` from the same release** (below).
 > If you would rather not run an unsigned installer, use the archives and `INSTALL.md`.
 
-Nothing an installer does reaches the network. `aa` has no telemetry and looks for
-updates only when you ask it to. Installing, upgrading and uninstalling never touch your settings or engagements.
+Nothing an installer does reaches the network. `aa` has no telemetry. It looks for
+updates only when you ask or have turned that on, and reads from a service such as GitHub only when you
+start an import. Installing, upgrading and uninstalling never touch your settings or engagements.
 
 ## Which file
 

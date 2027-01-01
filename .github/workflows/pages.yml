@@ -1,0 +1,84 @@
+# The website on GitHub Pages: downloads, releases and the docs as a wiki (docs/website.md).
+#
+# - A pull request that touches what the site is made of builds it and stops there, so a broken link
+#   or a missing picture fails before the merge. Only the deploy job can publish, and it never runs
+#   for a pull request.
+# - It publishes when main changes, when the Release workflow finishes (that is when a release's
+#   files are attached), and by hand.
+# - No secret is used. The build job only reads the repo; its token is given only to the step that
+#   lists the releases.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "changelog/**"
+      - "*.md"
+      - "packages/**/README.md"
+      - "tools/site/**"
+      - ".github/workflows/pages.yml"
+
+# Publishing waits its turn rather than being cut off half way.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build the site
+    # Release also runs nightly and for pull requests; only its run on a version tag attaches files.
+    if: >-
+      github.event_name != 'workflow_run'
+      || (github.event.workflow_run.event != 'pull_request'
+      && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      # main for a finished release, which a workflow_run would check out anyway.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: list the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > dist/releases.json
+      - run: bun run build:site --releases dist/releases.json
+      - name: keep the site for the deploy job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+
+  deploy:
+    name: publish
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

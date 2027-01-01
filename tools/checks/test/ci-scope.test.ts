@@ -35,8 +35,10 @@ const TESTS_ONLY = [
   "tools/build/test/command.test.ts",
   "tools/checks/src/ci-scope.ts",
   "tools/release/src/cli.ts",
+  "tools/site/src/cli.ts",
   "tools/spike/src/build.ts",
   ".github/workflows/eval.yml",
+  ".github/workflows/pages.yml",
   ".github/workflows/release.yml",
   "biome.json",
 ];

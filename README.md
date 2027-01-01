@@ -1,10 +1,15 @@
 # Assessor Agent
 
-**A local-first command-line assistant for IRAP assessors.** Assessor Agent (`aa`) reads the evidence an assessed organisation hands over, maps it to ISM controls, finds the gaps and drafts the controls matrix, all against a model the assessor runs on hardware they trust. Every byte of client evidence is encrypted at rest, none of it goes anywhere except the model endpoint the assessor configures, and the assessor decides every outcome.
+**A local-first assistant for IRAP assessors, as a desktop app, a terminal app and a command line.** Assessor Agent (`aa`) reads the evidence an assessed organisation hands over, maps it to ISM controls, finds the gaps and drafts the controls matrix, all against a model the assessor runs on hardware they trust. Every byte of client evidence is encrypted at rest, none of it goes anywhere except the model endpoint the assessor configures, and the assessor decides every outcome.
 
-> **Status: early releases (0.x), under active development.** Installers for every platform are on the [releases page](https://github.com/uprez-net/assessor-agent/releases/latest), unsigned for now; [`changelog/`](changelog) says what each release changed. The build follows [`docs/BUILD-SPEC.md`](docs/BUILD-SPEC.md), and what comes next is in the [issues](https://github.com/uprez-net/assessor-agent/issues).
+**[Website and downloads](https://uprez-net.github.io/assessor-agent/)** · [Documentation](docs/README.md) · [Releases](https://github.com/uprez-net/assessor-agent/releases) · [Getting started](docs/getting-started.md)
+
+![The review screen: a proposed outcome for a control, with the quoted words highlighted in the client's file](docs/images/review-proposal.webp)
+
+> [!NOTE]
+> **Status: early releases (0.x), under active development.** There are installers for every platform. They are not signed yet, so your device might not trust them: see [Install](#install). [`changelog/`](changelog) says what each release changed, and what comes next is in the [issues](https://github.com/uprez-net/assessor-agent/issues).
 >
-> **New here?** [An assessment, step by step](docs/desktop.md#an-assessment-step-by-step) goes from install to a sealed pack on synthetic evidence.
+> **New here?** [An assessment, step by step](docs/desktop.md#an-assessment-step-by-step) goes from install to a sealed pack on synthetic evidence, with a picture of each step.
 
 ## Why
 
@@ -16,7 +21,7 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 
 | | Principle | In practice |
 |---|---|---|
-| P1 | Local first | Works with no internet. The only network peers are the model endpoint you configure and, for the update checks you ask for or turn on, GitHub. No telemetry. |
+| P1 | Local first | Works with no internet. The only network peers are the model endpoint you configure, GitHub for the update checks you ask for or turn on, and a service you choose to import evidence from. No telemetry. |
 | P2 | Encrypted at rest, always | Evidence copies, extracted text, file names, search tokens, vectors, proposals and audit payloads are all encrypted (AES-256-GCM). There is no plaintext mode. |
 | P3 | Data security over features | Hostile files are parsed in a separate killable process; the model only gets read-only tools; secrets never reach logs. |
 | P4 | Human decides | The model proposes. Only an assessor's action creates an outcome, and nothing unreviewed is exported. |
@@ -30,22 +35,25 @@ Assessor Agent takes on the repetitive, rule-following work deterministically, u
 | Command | Purpose | Model needed |
 |---|---|---|
 | Desktop app (optional) | The same engine in a window: every screen and every command, keyboard first, light, dark and high contrast ([guide](docs/desktop.md)) | for questions |
-| `aa` / `aa tui` | The interactive app: unlock once, ask questions, run every command, choose models and change settings from one screen ([guide](docs/tui.md)) | for questions |
+| `aa` / `aa tui` | The terminal app: unlock once, ask questions, run every command, choose models and change settings from one screen ([guide](docs/tui.md)) | for questions |
+| `aa setup` | First-run steps: model server, models, keychain and a check of the install | no |
 | `aa init` | Create an engagement (classification, ISM release, model endpoint, keys) | no |
-| `aa ingest <path>` | Hash, encrypt, parse and index evidence | embeddings only |
-| `aa controls list` | Controls in scope for the engagement's classification | no |
-| `aa search <query>` | Hybrid keyword and semantic search with citations | optional |
-| `aa gaps --rules-only` | Evidence register, coverage gaps, currency, cross-references | no |
+| `aa model` | Choose, list and test the models an engagement uses ([providers](docs/providers.md)) | no |
+| `aa ingest <path>` | Hash, encrypt, parse and index evidence ([file types and limits](docs/evidence.md)) | embeddings only |
+| Import (in the apps) | Read evidence from GitHub, Vercel, AWS, Google Cloud or Azure, when you ask ([connectors](docs/connectors.md)) | embeddings only |
+| `aa controls` | The controls in scope, the differences between ISM releases, and scope decisions | no |
+| `aa search <query>` | Hybrid keyword and semantic search with citations; `aa index rebuild` after a change of embeddings model | optional |
+| `aa gaps --rules-only` | Evidence register, coverage gaps, currency, cross-references; `aa rules` sets what the rules expect | no |
 | `aa map` / `aa ask` | Proposed outcomes and answers with verified evidence quotes and source locations | yes |
-| `aa review` | Keyboard-driven review screen: accept, edit or reject each proposal, with a justification for each edit and reject; `d` records a control's implementation, responsibility, assessment methods and remediation | no |
-| `aa rfi` | RFI log and chase list | no |
-| `aa export --out <path>` | Controls matrix (XLSX, with a sheet in ASD's SSP annex columns) and report drafts (DOCX, Markdown); `--degree` states the assessment's degree | no |
-| `aa seal` / `aa audit verify` | Sign the engagement and verify it offline | no |
-| `aa doctor` | Check the bundle, platform, keychain, SQLite, folder permissions and model endpoint | no |
-| `aa support` | Prepare an issue report with no client data; nothing is sent | no |
-| `aa destroy` | Crypto-shred an engagement | no |
+| `aa review` | Accept, edit or reject each proposal, with a justification for each edit and reject ([guide](docs/analysis-and-review.md)) | no |
+| `aa rfi` / `aa memory` | RFI log and chase list; notes kept with the engagement | no |
+| `aa export --out <path>` | Controls matrix (XLSX, with a sheet in ASD's SSP annex columns) and report drafts (DOCX, Markdown) ([outputs](docs/outputs.md)) | no |
+| `aa seal` / `aa audit` | Sign the engagement; verify it and its audit log offline | no |
+| `aa update` | Show what changed in newer releases and install one, if you agree ([updating](docs/updating.md)) | no |
+| `aa doctor` / `aa support` | Check the install; prepare an issue report with no client data, which nothing sends | no |
+| `aa unlock` / `aa lock` / `aa destroy` | Check a passphrase, forget the saved key, or crypto-shred an engagement | no |
 
-Every command supports `--json` and stable exit codes (0 success, 1 user error, 2 security refusal, 3 internal error).
+The [command reference](docs/cli.md) has every option. Every command supports `--json` and stable exit codes (0 success, 1 user error, 2 security refusal, 3 internal error).
 
 For a policy review, use `aa ask --as-of YYYY-MM-DD "<question>"` or name the cutoff in the question. Ask reports when the retrieved evidence is insufficient and explains when a draft is withheld. With `--json`, use `sourceLocation` for source coordinates and `span` for offsets within a chunk.
 
@@ -55,17 +63,21 @@ One binary per target, built with `bun build --compile`: Linux x64 and arm64 (pl
 
 ## Install
 
-From v0.2.1 each release has an installer for every platform: download one file, run it, and it
-puts `aa` on your `PATH` and opens `aa setup`. See [docs/install.md](docs/install.md).
+Get the installer for your computer from the [website](https://uprez-net.github.io/assessor-agent/#download): download one file, run it, and it
+puts `aa` on your `PATH` and opens the setup steps.
 
-Each installer can also install the optional desktop app (Windows x64, macOS, glibc Linux x64),
-which runs the same `aa`; it is off unless you choose it. See [docs/desktop.md](docs/desktop.md).
-On Debian, Ubuntu, Fedora and RHEL it is a second package,
+> [!WARNING]
+> **The installers are not signed yet, so your device might not trust them.** The project has no code-signing
+> certificates, so Windows and macOS warn that the publisher cannot be verified. Check the file against the
+> release's `SHA256SUMS` before you run it. The guides say how, and what to choose when the warning appears.
+
+Guides with every step: [Windows](docs/install-windows.md), [macOS](docs/install-macos.md),
+[Linux](docs/install-linux.md), [machines with no internet](docs/offline-install.md), and
+[silent installs](docs/install.md#silent-and-managed-installs).
+
+Each installer can also install the optional desktop app (Windows x64, macOS, glibc Linux x64), which runs the
+same `aa`; it is off unless you choose it. On Debian, Ubuntu, Fedora and RHEL it is a second package,
 `assessor-agent-desktop-<version>-linux-x64.deb` / `.rpm`, installed beside the CLI's.
-
-> The installers are **unsigned and unverified** for now: there are no code-signing certificates
-> yet, so Windows and macOS warn that the publisher cannot be verified. Check the file against the
-> release's `SHA256SUMS` before you run it, or use an archive as below.
 
 | Platform | Download |
 |---|---|
@@ -135,9 +147,10 @@ Requires [Bun](https://bun.sh) 1.4.4 or later (pinned in `.bun-version`).
 
 ```sh
 bun install --frozen-lockfile
-bun run verify        # typecheck, lint and tests (repo checks join in P0-T3)
+bun run verify        # typecheck, lint, repo checks and tests
 bun run aa --version  # run the CLI from source
 bun run build:host    # compile a single binary for this machine into dist/host/aa
+bun run build:site    # build the website into dist/site (docs/website.md)
 ```
 
 Repository layout:
@@ -149,6 +162,7 @@ packages/core/       zod schemas, ids, errors, Result type, ports
 packages/crypto/     key hierarchy, AEAD, file encryption, token blinding (the only crypto)
 packages/store/      encrypted SQLite store (the only SQL)
 packages/audit/      hash-chained, signed audit log
+packages/assets/     bundled ISM releases, templates and OCR data
 packages/controls/   ISM OSCAL catalogue, baselines, applicability
 packages/parse/      file parsers, run only inside the sandbox
 packages/sandbox/    isolated parse process: framing, timeouts, memory watchdog
@@ -163,22 +177,21 @@ packages/agent/      read-only tools and the propose-verify-record loop
 packages/export/     controls matrix, report drafts, sealed package
 packages/ui/         Ink review screen and the interactive app's shell
 packages/eval/       synthetic evidence pack and evaluation suite
-tools/               repo checks and release tooling (from P0-T3)
-docs/                build spec, PRD, implementation plan, decision records
+tools/               build, repo checks, release pipeline and the website
+docs/                guides, security notes, build spec, decision records; docs/images has the pictures
 ```
 
 ## Documents
 
-- [Build specification](docs/BUILD-SPEC.md): the single source of truth for how this repo is built.
-- [Product requirements](docs/PRD.md): what the product must do (FR- and SR- ids).
-- [Implementation plan](docs/IMPLEMENTATION-PLAN.md): why TypeScript on Bun, and the milestones.
-- [The interactive app](docs/tui.md): `aa tui`, its commands and keys.
-- [The desktop app](docs/desktop.md): an assessment step by step, then its screens, shortcuts, where its data lives and what it never stores.
-- [Model providers](docs/providers.md): pointing `aa` at a local model server, or at a hosted provider by API key (NC engagements only).
-- [Model server setup](docs/model-setup.md): installing a local model server offline.
+[`docs/README.md`](docs/README.md) lists every page, and the [website](https://uprez-net.github.io/assessor-agent/docs/) has them with search. The ones
+most people want:
+
+- [What it does](docs/overview.md), [Getting started](docs/getting-started.md) and the [glossary](docs/glossary.md).
+- [The desktop app](docs/desktop.md), [the terminal app](docs/tui.md) and the [command reference](docs/cli.md).
+- [Setting up a model server](docs/model-setup.md) and [model providers](docs/providers.md).
 - [Security notes for assessors](docs/security-notes.md), the [threat model](docs/threat-model.md) and a [template AI usage policy and AI impact note](docs/ai-usage-policy-template.md).
-- [Getting help during the pilot](docs/pilot-support.md) and the [pilot checklist](docs/pilot-checklist.md).
-- [Decision records](docs/decisions/).
+- [Troubleshooting](docs/troubleshooting.md), [getting support](docs/pilot-support.md) and the [pilot checklist](docs/pilot-checklist.md).
+- For contributors: the [build specification](docs/BUILD-SPEC.md), [product requirements](docs/PRD.md), [implementation plan](docs/IMPLEMENTATION-PLAN.md) and [decision records](docs/decisions/).
 
 ## Contributing
 

@@ -198,10 +198,11 @@ Accepted leakage, which a person with a copy of the folder can learn without a k
 (`secure_delete`, `temp_store=MEMORY`, `trusted_schema` off, foreign keys) and enforces STRICT
 tables, in an in-memory database; and that no folder or file under the data root has a group or
 other permission bit (POSIX; links are not followed; Windows is skipped and relies on the
-profile's inherited ACL). It reports a wide path and does not change it; the store narrows an
-engagement's own files each time it opens them (`packages/store/src/host-check.ts`,
-`apps/cli/src/doctor/host-checks.ts`). Not yet done: the spec's refusal to create an engagement on a Windows network share without
-`--allow-network-share` is not implemented.
+profile's inherited ACL). It reports a wide path, and narrows it to owner only when run with
+`--fix-permissions`; the store also narrows an engagement's own files each time it opens them
+(`packages/store/src/host-check.ts`, `apps/cli/src/doctor/host-checks.ts`). Not yet done: the spec's
+refusal to create an engagement on a Windows network share without `--allow-network-share` is not
+implemented.
 
 Rows in the other tables (#102, decision 0006): each lock records, in its `engagement.locked`
 entry, a count and a SHA-256 over the sealed bytes of every row of each table the engagement
@@ -363,7 +364,7 @@ Not yet done: PRD SR-1's start-up refusal when the machine can reach the interne
   code 2, at setup and again before every model call, failing closed on any unknown value
   (`hosted-policy.ts`). This follows the Australian Government guidance that security-classified
   and OFFICIAL: Sensitive information must not be entered into public generative AI services.
-- https only. A fixed provider id (OpenAI, Anthropic, Gemini, OpenRouter) is served only from its
+- https only. A fixed provider id (OpenAI, Anthropic, Gemini, OpenRouter, Vercel AI Gateway) is served only from its
   pinned base URL (`provider-hosts.ts`); an API key is never sent over plain http off the machine.
 - API keys come only from the OS keychain, in an entry bound to the provider id and the
   endpoint's origin so a key is never returned for another host, or from an environment variable
@@ -394,9 +395,9 @@ before it is recorded (`guards.ts`):
   AI system, or if its rationale repeats such text (`injection.ts`).
 
 A failing proposal gets one retry with the guards' messages, then is marked for the assessor.
-The guards never change a proposal. Today they run in the evaluation suite; the agent loop that
-runs them in the product, with read-only tools and evidence wrapped as quoted data, is P5-T3
-(#49), and the review screen where a human accepts, edits or rejects is P5-T5 (#51).
+The guards never change a proposal. They run in the evaluation suite and in the product's agent loop
+(`packages/agent/src/propose.ts`, P5-T3, #49), which has read-only tools and wraps evidence as quoted
+data. A human then accepts, edits or rejects on the review screen (P5-T5, #51).
 
 Ask verifies every citation against a chunk sent in the request and screens both the quoted evidence and the draft. Its source locations come from stored chunk metadata. An insufficient-evidence result describes the retrieved context. Withheld answers expose fixed reason codes. The model may state a review state for a cited revision as a claim. Each claim is checked against the complete metadata lines of its citation and the assessor's cutoff. A claim that contradicts those fields has the answer replaced by the conclusion the fields support. An answer that assesses a policy's approval or review currency without claims that verify is withheld. Operating effectiveness requires separate evidence. Other free-form answers still require the assessor to check the conclusion against the cited sources.
 
@@ -425,8 +426,10 @@ no write tool, cannot set an outcome, and every proposal goes to a human.
 - The model server and model weights are the assessor's, not shipped
   ([`model-setup.md`](model-setup.md)).
 
-Open item: the offline install guide says the minisign public key is published in
-`SECURITY.md`; it is not there yet.
+The minisign public key is published in [`SECURITY.md`](../SECURITY.md) and in the install guides, and is
+built into the binary for `aa update`. Releases are not code-signed yet: no Developer ID or Authenticode
+certificate is in the release environment, so the signed checksums are what ties a download to the
+project (decision 0009).
 
 **Updates from the app (Amendment A7, decision 0014).** Whoever controls the network, or the GitHub
 release, must not be able to run code on the assessor's machine. The minisign signature over
@@ -493,7 +496,7 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
   manifest records the audit head and entry count, which `aa audit verify --expect-head` can
   check against a later log (#100).
 - **Idle lock (P6-T4, #56).** Each `aa` process is one session and locks when its command ends.
-  The review screen, the one command that waits on the assessor, also locks after 15 minutes
+  The review screen, the one single command that waits on the assessor, also locks after 15 minutes
   with no key (`AA_IDLE_LOCK_MINUTES`, 1 to 1,440): it records `engagement.locked` with reason
   `idle`, closes the store, drops DK and every derived key, and closes the screen; a decision
   tried after that is refused (`apps/cli/src/engagement/idle.ts`, `review/run.ts`).
@@ -527,7 +530,7 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
 - **The webview.** It loads only the bundled assets, under a strict content security policy
   (`default-src 'self'`, no inline script, `connect-src` limited to Tauri's IPC). Navigation to
   any other origin, new windows and deep links are refused (`window.rs`), the prototype is frozen,
-  and the shell has no updater, shell, deep-link or devtools feature. Only the dialog, opener and
+  and the shell has no updater of its own (the engine checks and installs updates, section 5.8), shell, deep-link or devtools feature. Only the dialog, opener and
   single-instance plugins are used; the main window's capability allows only starting the
   sidecar, its events, open and save dialogs and reveal in folder (`capabilities/main.json`).
 - **Native dialogs.** Open and save dialogs return a path the assessor picked; the path goes to
@@ -536,7 +539,7 @@ opens any surviving copy of the data. `aa destroy` says so when it finishes.
   file manager there and runs nothing.
 - **WebView storage.** Engagement data is held in memory only and cleared on lock, quit and the
   idle lock. Local storage holds one key of app settings (theme, text size, idle minutes, data
-  folder, setup finished), checked by a schema; it holds no client data, not even the assessor's
+  folder, whether to check for updates at start, setup finished), checked by a schema; it holds no client data, not even the assessor's
   name. On Windows, WebView2 keeps its profile in the app's own folder and writes no crash dumps.
   The end-to-end test searches the data folder and the webview's storage for the engagement name
   and passphrase in clear after a run (`apps/desktop/test/e2e`).
@@ -633,6 +636,6 @@ for the security owner to tick:
    row checks made only at a clean lock (#102), decision 0006.
 6. The residual risk of hosted providers on NC engagements (section 5.6).
 7. The limits of crypto-shredding with older copies of `engagement.toml` (section 5.10).
-8. The hardening pass (P6-T4, #56): the idle lock covering only the review screen, the
-   redaction review in section 5.9, and `aa doctor` reporting wide permissions without fixing
-   them.
+8. The hardening pass (P6-T4, #56): the idle lock covering the review screen, the terminal app and
+   the desktop app, the redaction review in section 5.9, and `aa doctor` changing wide permissions only
+   when run with `--fix-permissions`.

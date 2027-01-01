@@ -22,13 +22,16 @@
 
 /**
  * Documents that code or tests read, so a change to one can fail CI: the provider guide test
- * reads docs/providers.md and the README, the walkthrough test docs/desktop.md, and the offline
- * bundle ships the three guides.
+ * reads docs/providers.md and the README, the walkthrough test docs/desktop.md, the command and
+ * word lists docs/cli.md and docs/glossary.md, and the offline bundle ships the other guides.
  */
 export const DOCS_READ_BY_CODE: readonly string[] = [
   "README.md",
   "docs/providers.md",
   "docs/desktop.md",
+  "docs/cli.md",
+  "docs/glossary.md",
+  "docs/install.md",
   "docs/offline-install.md",
   "docs/model-setup.md",
   "docs/pilot-support.md",
@@ -43,8 +46,8 @@ const DOCS_FILES = new Set([".github/pull_request_template.md", ".github/CODEOWN
 /** A Markdown file at the repo root (AGENTS.md, CONTRIBUTING.md, SECURITY.md and the like). */
 const ROOT_MARKDOWN = /^[^/]+\.md$/;
 
-/** Tools that are never compiled into the binary: repo checks, release tool, platform spike. */
-const TOOLS_OUTSIDE_BINARY = ["tools/checks/", "tools/release/", "tools/spike/"];
+/** Tools that are never compiled into the binary: repo checks, release tool, website, platform spike. */
+const TOOLS_OUTSIDE_BINARY = ["tools/checks/", "tools/release/", "tools/site/", "tools/spike/"];
 
 /** A test folder inside a workspace package: `<packages|apps|tools>/<name>/test/...`. */
 const PACKAGE_TEST_DIR = /^(packages|apps|tools)\/[^/]+\/test\//;

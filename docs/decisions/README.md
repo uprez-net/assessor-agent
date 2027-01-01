@@ -18,3 +18,4 @@ One file per decision, numbered in order (`0001-platform-spike.md`, ...). Each r
 - [0014](0014-in-app-updates.md): checking GitHub for a newer version when asked, and installing it from the app after checking its signature (Amendment A7).
 - [0015](0015-connectors.md): connectors that collect evidence, read-only, from GitHub, Vercel, AWS, Google Cloud and Azure (Amendment A8, #303).
 - [0016](0016-vercel-runtime-logs.md): Vercel runtime logs, read only when their own switch is turned on, with no visitor addresses (#318).
+- [0017](0017-website.md): the website on GitHub Pages, built from `docs/` and the releases by a small tool with no new package.

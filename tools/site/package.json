@@ -1,0 +1,14 @@
+{
+  "name": "@aa/tools-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds the project's website (GitHub Pages): downloads, releases and the docs as a wiki",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "dependencies": {
+    "@aa/core": "workspace:*",
+    "@aa/tools-build": "workspace:*"
+  }
+}

@@ -34,7 +34,8 @@
     "build:all": "bun tools/build/src/build.ts --all",
     "build:target": "bun tools/build/src/build.ts --target",
     "release": "bun tools/release/src/cli.ts",
-    "build:desktop-ui": "bun tools/build/src/desktop-ui.ts"
+    "build:desktop-ui": "bun tools/build/src/desktop-ui.ts",
+    "build:site": "bun tools/site/src/cli.ts"
   },
   "dependencies": {
     "commander": "15.1.0",

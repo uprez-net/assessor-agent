@@ -45,7 +45,7 @@
     },
     "apps/cli": {
       "name": "@aa/cli",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "bin": {
         "aa": "./src/main.ts",
       },
@@ -73,7 +73,7 @@
     },
     "apps/desktop": {
       "name": "@aa/desktop",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@aa/core": "workspace:*",
         "@aa/ui": "workspace:*",
@@ -317,6 +317,14 @@
         "@aa/tools-checks": "workspace:*",
       },
     },
+    "tools/site": {
+      "name": "@aa/tools-site",
+      "version": "0.0.0",
+      "dependencies": {
+        "@aa/core": "workspace:*",
+        "@aa/tools-build": "workspace:*",
+      },
+    },
     "tools/spike": {
       "name": "@aa/tools-spike",
       "version": "0.0.0",
@@ -369,6 +377,8 @@
     "@aa/tools-checks": ["@aa/tools-checks@workspace:tools/checks"],
 
     "@aa/tools-release": ["@aa/tools-release@workspace:tools/release"],
+
+    "@aa/tools-site": ["@aa/tools-site@workspace:tools/site"],
 
     "@aa/tools-spike": ["@aa/tools-spike@workspace:tools/spike"],
 

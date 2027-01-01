@@ -63,8 +63,8 @@ for that.
 
 ### While you work
 
-9. **Run one `aa` command at a time per engagement.** Two processes writing the same engagement
-   at once are not yet prevented (#103).
+9. **Work in one place at a time.** Only one `aa` process can have an engagement open to change it.
+   A second one is refused with "The engagement is open in another aa process" until the first locks.
 10. **Treat evidence as hostile.** Do not open client files with other tools on the same machine
     unless you have to; `aa` parses them in its sandbox, other programs may not.
 11. **Review every proposal.** Read the cited text, not just the summary. A proposal that rests on
@@ -101,7 +101,7 @@ for that.
   that and records your answer; it cannot check it. If they are not authorised, have the client run
   the export and hand you the files.
 - **Use a key made for this assessment, read-only, limited to the systems in scope and set to
-  expire.** [`desktop.md`](desktop.md#importing-from-a-cloud-provider) says which to ask for. `aa`
+  expire.** [`connectors.md`](connectors.md#importing-from-a-cloud-provider) says which to ask for. `aa`
   makes only reads, but it cannot see what else most keys may do. Disconnect it when you finish, and
   ask the client to revoke it. Vercel tokens cannot be read-only: use one made by a member with a
   Viewer role, limited to the team in scope.
@@ -134,10 +134,12 @@ for that.
   audit entries there are, their approximate sizes, when files changed, the engagement's
   classification and ISM version, and how often each (blinded) search term occurs.
 - Someone who can write the data folder and has an older copy of it can put the whole older copy
-  back without `aa audit verify` noticing (#100).
-- Each `aa` command unlocks the engagement and locks it again when it ends. The review screen
-  also locks after 15 minutes without a key (set `AA_IDLE_LOCK_MINUTES` to change it); run
-  `aa review` again to go on. Your decisions are kept.
+  back. To catch that, keep the `record` line that `aa audit verify` prints somewhere outside the data
+  folder, and give it to the next check with `--expect-head <entries>:<hash>`. Without it, an older copy
+  that is whole still verifies.
+- Each `aa` command unlocks the engagement and locks it again when it ends. The review screen, the
+  terminal app and the desktop app also lock after 15 minutes without use (`AA_IDLE_LOCK_MINUTES`, or
+  Settings in the desktop app, changes it). Your decisions are kept.
 - `aa doctor` checks the keychain, SQLite, that nothing in the data folder is open to other
   users, and, with `--engagement`, that the model server answers and its TLS certificate is
   valid. Run it after an install or a move, and fix any `failed` line before you start.
